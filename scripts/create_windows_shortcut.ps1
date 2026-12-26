@@ -33,6 +33,10 @@ if (-not (Test-Path -LiteralPath $LauncherScript)) {
     throw "未找到启动入口：$LauncherScript"
 }
 
+$HiddenVbs = Join-Path $ProjectPath "scripts\launch_hidden.vbs"
+$WscriptExe = Join-Path $env:SystemRoot "System32\wscript.exe"
+$UseHiddenVbs = (Test-Path -LiteralPath $HiddenVbs) -and (Test-Path -LiteralPath $WscriptExe)
+
 $IconPath = Join-Path $ProjectPath "assets\brain.ico"
 if (-not (Test-Path -LiteralPath $IconPath)) {
     $IconPath = Join-Path $ProjectPath "brain.ico"
@@ -63,16 +67,22 @@ function New-StarskyShortcut {
     $sc.Save()
 }
 
-$ArgsStr = "`"$LauncherScript`""
+if ($UseHiddenVbs) {
+    $TargetExe = $WscriptExe
+    $ArgsStr = "//nologo `"$HiddenVbs`""
+} else {
+    $TargetExe = $PythonwExe
+    $ArgsStr = "`"$LauncherScript`""
+}
 
 if ($DesktopDir) {
     $DesktopLnk = Join-Path $DesktopDir "$AppName.lnk"
-    New-StarskyShortcut -ShortcutPath $DesktopLnk -TargetPath $PythonwExe -Arguments $ArgsStr -WorkingDirectory $ProjectPath -IconLocation $IconPath
+    New-StarskyShortcut -ShortcutPath $DesktopLnk -TargetPath $TargetExe -Arguments $ArgsStr -WorkingDirectory $ProjectPath -IconLocation $IconPath
     Write-Host "[OK] 桌面快捷方式已创建：$DesktopLnk"
 }
 
 if (-not $NoStartMenu -and $StartMenuDir) {
     $StartMenuLnk = Join-Path $StartMenuDir "$AppName.lnk"
-    New-StarskyShortcut -ShortcutPath $StartMenuLnk -TargetPath $PythonwExe -Arguments $ArgsStr -WorkingDirectory $ProjectPath -IconLocation $IconPath
+    New-StarskyShortcut -ShortcutPath $StartMenuLnk -TargetPath $TargetExe -Arguments $ArgsStr -WorkingDirectory $ProjectPath -IconLocation $IconPath
     Write-Host "[OK] 开始菜单快捷方式已创建：$StartMenuLnk"
 }

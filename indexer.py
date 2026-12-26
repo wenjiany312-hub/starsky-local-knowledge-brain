@@ -66,7 +66,20 @@ IGNORE_DIRS = {
     "Recovery",
     "PerfLogs",
     "MSOCache",
+    "WindowsApps",
+    "Config.Msi",
+    "$Windows.~BT",
+    "$WinREAgent",
+    "OneDriveTemp",
     "Caches",
+    ".cache",
+    ".npm",
+    ".cargo",
+    ".rustup",
+    ".gradle",
+    ".m2",
+    "site-packages",
+    "dist-packages",
     "__MACOSX",
     ".Spotlight-V100",
     ".Trashes",
@@ -1086,12 +1099,15 @@ def build_index(
             _inspect_and_add_file(fp, os.path.basename(fp), os.path.basename(os.path.dirname(fp)) or "知识库")
     else:
         walk_errors: List[Tuple[str, str]] = []
+        visited_dirs = 0
+        last_heartbeat = time.perf_counter()
 
         def _on_walk_error(err: OSError) -> None:
             bad_p = getattr(err, "filename", "") or ""
             walk_errors.append((bad_p, str(err)))
 
-        for s_path in sources:
+        total_sources = max(1, len(sources))
+        for s_idx, s_path in enumerate(sources, 1):
             if is_cancelled():
                 scan_report["cancelled"] = True
                 msg = "目录遍历阶段已安全取消（已有本地索引保持完整未受损）。"
@@ -1099,12 +1115,35 @@ def build_index(
                 return False, msg
 
             abs_source = os.path.abspath(s_path)
+            src_label = os.path.basename(abs_source.rstrip("/\\")) or abs_source
+            src_pct = 12 + int(((s_idx - 1) / total_sources) * 9)
+            emit(
+                "scanning",
+                src_pct,
+                f"正在扫描目录 [{s_idx}/{total_sources}] {src_label}（已遍历 {visited_dirs} 个子目录，发现 {len(candidate_files)} 份文档）...",
+                {"visited_dirs": visited_dirs, "files_count": len(candidate_files), "current_dir": abs_source},
+            )
+            last_heartbeat = time.perf_counter()
+
             for root, dirs, files in os.walk(abs_source, followlinks=False, onerror=_on_walk_error):
+                visited_dirs += 1
                 if is_cancelled():
                     scan_report["cancelled"] = True
                     msg = "目录遍历阶段已安全取消（已有本地索引保持完整未受损）。"
                     emit("cancelled", 18, msg, {"cancelled": True, "processed": 0, "total": 0, "scan_report": scan_report})
                     return False, msg
+
+                now_hb = time.perf_counter()
+                if now_hb - last_heartbeat >= 0.6:
+                    last_heartbeat = now_hb
+                    cur_label = os.path.basename(root.rstrip("/\\")) or root
+                    hb_pct = min(21, 12 + int(((s_idx - 0.5) / total_sources) * 9))
+                    emit(
+                        "scanning",
+                        hb_pct,
+                        f"正在扫描 [{s_idx}/{total_sources}] {src_label} / {cur_label} · 已遍历 {visited_dirs} 个目录，发现 {len(candidate_files)} 份文档...",
+                        {"visited_dirs": visited_dirs, "files_count": len(candidate_files), "current_dir": root},
+                    )
 
                 kept_dirs: List[str] = []
                 for d in dirs:
