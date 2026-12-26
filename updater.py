@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlparse, urlunparse
 
-APP_VERSION = "0.5.0"
+APP_VERSION = "0.6.0"
 REPO_ROOT = Path(__file__).resolve().parent
 
 _URL_CRED_RE = re.compile(r"(https?://)([^/\s@]+)@", re.IGNORECASE)

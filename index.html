@@ -1543,7 +1543,12 @@
       z-index: 20;
       font-size: 12.5px;
     }
-    .floating-batch-bar.visible { display: flex; }
+    .floating-batch-bar.visible {
+      display:flex; width:max-content; max-width:calc(100% - 16px); flex-wrap:wrap;
+      justify-content:center; border-radius:14px; bottom:8px; gap:5px;
+    }
+    #batchSelectedCount { white-space:nowrap; }
+    #panelSearch:has(.floating-batch-bar.visible) #searchResultsBody { padding-bottom:112px; }
     .floating-batch-bar .btn { height: 28px; font-size: 12px; }
 
     /* AI 整理模式 */
@@ -3444,6 +3449,23 @@
       .ai-feed { padding:10px; }
       .export-grid { grid-template-columns:1fr; }
     }
+    .task-strip,.work-tab,.task-name,.history-shortcuts,#taskTabs { display:flex; align-items:center; gap:6px; }
+    .task-strip,.history-shortcuts { padding:7px 12px; border-bottom:1px solid var(--border); flex-shrink:0; }
+    .history-shortcuts .btn { flex:1; height:28px; }
+    #taskTabs { overflow-x:auto; min-width:0; scrollbar-width:thin; }
+    .work-tab { flex:none; border-radius:8px; border:1px solid var(--border); color:var(--ink-secondary); padding:0 5px; }
+    .work-tab.active { color:var(--accent); border-color:var(--accent); background:var(--accent-soft); }
+    .work-tab button { font-size:12px; color:inherit; padding:5px 3px; }
+    .task-name span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; max-width:min(15vw,158px); }
+    .task-name small { white-space:nowrap; }
+    .task-strip>.btn { flex:none; height:28px; }
+    #addTask { font-size:18px; }
+    #closedTasks { max-height:54vh; }
+    #historyDay { min-width:0; max-width:100%; }
+    #btnLoadMore { margin:8px auto 18px; flex-shrink:0; }
+    .search-select-bar,.search-select-left,.history-actions,.search-action-btns { flex-wrap:wrap; }
+    .search-action-btns .btn { white-space:normal; height:auto; padding:6px 9px; }
+    @media(max-width:820px){ .task-name span { max-width:90px; } .task-strip { padding:5px 8px; } }
   </style>
 </head>
 <body>
@@ -3616,6 +3638,10 @@
         </details>
       </div>
 
+      <div class="history-shortcuts">
+        <button class="btn btn-xs" id="leftSearchHistory">搜索历史</button>
+        <button class="btn btn-xs" id="leftChatHistory">历史对话</button>
+      </div>
       <div class="tree-header">
         <span id="scopeCountHint"></span>
         <div class="tree-controls">
@@ -3655,6 +3681,11 @@
 
     <!-- 中央主工作台 -->
     <main class="main-stage">
+      <nav class="task-strip" aria-label="独立任务">
+        <div id="taskTabs"></div>
+        <button class="btn btn-xs" id="addTask" title="新建独立搜索与对话" aria-label="新建任务">＋</button>
+        <button class="btn btn-xs" id="showClosed">已关闭</button>
+      </nav>
       <!-- 模式 A：纯本地极速直搜 -->
       <section class="view-panel active" id="panelSearch">
         <div class="search-header">
@@ -3669,7 +3700,7 @@
             </div>
             <div class="search-meta-bar">
               <div class="scope-pills" id="searchScopePills">
-                <span id="searchLatencyMeta">纯本地离线检索 · 绝不外发数据</span>
+                <strong id="scopeChanged" hidden>范围已变，重新直搜后生效</strong><span id="searchLatencyMeta">纯本地离线检索 · 绝不外发数据</span>
               </div>
               <div style="display:flex;gap:8px;align-items:center">
                 <label class="dedupe-toggle-label" title="同一份文档命中多处切片时自动合并为 1 张卡片并支持展开其余片段">
@@ -3843,18 +3874,20 @@
       <!-- 查找历史面板 -->
       <div class="drawer-pane" id="paneHistory">
         <div class="history-toolbar">
+          <select class="field-select" id="historyType" aria-label="记录类型"><option value="search">本地搜索历史</option><option value="ai">旧版 AI 提问记录</option></select>
+          <input type="date" class="field-input" id="historyDay" aria-label="按搜索日期筛选">
           <input type="text" class="field-input" id="historySearchInput" placeholder="筛选历史检索词或分类...">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">
             <div class="tag-pills" id="historyStarFilterPills">
               <button type="button" class="tag-pill active" data-starred="">全部</button>
               <button type="button" class="tag-pill" data-starred="1">仅收藏</button>
             </div>
-            <button type="button" class="btn btn-xs" id="btnClearSearchHistory">清空历史</button>
+            <button type="button" class="btn btn-xs" id="btnClearSearchHistory">清空未收藏</button>
           </div>
           <div class="tag-pills" id="historyCategoryPills"></div>
         </div>
         <div class="history-list" id="searchHistoryList">
-          <div class="empty-hint">暂无查找历史。<br>每次本地直搜或 AI 整理都会自动沉淀到此，方便一键复查与收藏归类。</div>
+          <div class="empty-hint">暂无查找历史。<br>本机保存每次直搜，AI 问答请看历史对话。</div>
         </div>
       </div>
     </aside>
@@ -4391,6 +4424,12 @@
       </div>
     </div>
   </div>
+  <div class="modal-backdrop" id="taskArchive">
+    <div class="modal modal-sm">
+      <div class="modal-head"><h2>已关闭的任务</h2><button class="icon-btn" data-close-modal="taskArchive">✕</button></div>
+      <div id="closedTasks" class="history-list"></div>
+    </div>
+  </div>
   <div class="modal-backdrop" id="chatsModal">
     <div class="modal modal-sm">
       <div class="modal-head"><h2>历史对话</h2><button class="icon-btn" data-close-modal="chatsModal" aria-label="关闭">✕</button></div>
@@ -4722,7 +4761,7 @@
         const steps = [
           { n: "1", t: "选资料", d: "点击左上角「+ 导入」，支持选择本地文件夹、粘贴路径、常用区安全向导，或直接拖入单个/多个文件。" },
           { n: "2", t: "扫描整理", d: "选择文件夹后点「扫描整理」。以后只处理新增或变动的资料。照片不入库。" },
-          { n: "3", t: "本地直搜与原文溯源", d: "搜索已扫描资料，点「定位」找原文件。按主题只归类当前展示项，按文件名、路径和分类关键词匹配。文件旁「⋯」可手动改主题或确认仅发文件名给模型。清除选择不会删文件。" },
+          { n: "3", t: "本地直搜与原文溯源", d: "搜索已扫描资料，点「加载更多」继续浏览。＋ 新建独立任务，左栏可找搜索历史和对话。点「定位」找原文件。按主题只归类当前展示项，按文件名、路径和分类关键词匹配。文件旁「⋯」可手动改主题或确认仅发文件名给模型。清除选择不会删文件。" },
           { n: "4", t: "AI 整理、人工核对与导出", d: "直搜勾选后先预览。发送前核对本机或第三方模型。历史对话中点标题继续，导出整段保留各轮来源。便签可单条或勾选合并导出。" }
         ];
         steps.forEach((st) => {
@@ -5104,7 +5143,7 @@
       }
 
       async function saveReaderMarkdownEdit(silent) {
-        if (chatBusy || state.isStreaming) return false;
+        if (current.saving || state.isStreaming) return false;
         if (!state.readerIsAiReport || state.readerTurnIdx < 0 || !state.history[state.readerTurnIdx]) return false;
         const editedMd = $("readerMarkdownEditor").value;
         if (!editedMd.trim()) { showToast("请保留回答内容"); return false; }
@@ -5927,7 +5966,14 @@
         }
       }
 
+      function updateScopeNotice() {
+        const paths = state.lastSearch?.request?.scope_paths;
+        $("scopeChanged").hidden = !paths || (paths.length === state.scopePaths.size &&
+          paths.every(p => state.scopePaths.has(p)));
+      }
+
       function updateScopeIndicators() {
+        updateScopeNotice();
         const count = state.scopePaths.size;
         $("scopeCountHint").textContent = count > 0 ? "（已限定 " + count + " 项）" : "";
         $("aiScopeSummary").textContent = count > 0 ? "范围：已限定 " + count + " 项目录/文档" : "范围：全部已入库文档";
@@ -6361,6 +6407,7 @@
           showToast("请先勾选至少 1 篇文档，或直接点击生成深度方案按钮", "info");
           return;
         }
+        items = items.slice(0, 30);
         const chunks = [];
         // 第一轮：确保每一篇被勾选/全选的文档都有核心命中片段进入上下文（最多 30 篇，不再死卡 5 条）
         items.slice(0, 30).forEach((item) => {
@@ -6402,38 +6449,76 @@
       }
 
       // --- 纯本地直搜 ---
-      async function runLocalSearch() {
-        const q = $("localSearchInput").value.trim();
-        $("btnClearSearch").style.display = q ? "inline-flex" : "none";
-        if (!q) {
+      function paintSearch(t) {
+        if (t !== current) return;
+        $("btnClearSearch").style.display = t.query ? "inline-flex" : "none";
+        updateScopeNotice();
+        if (t.lastSearch) renderSearchResults(t.lastSearch);
+        else {
           $("searchWelcome").style.display = "block";
           $("searchResultsList").style.display = "none";
+          $("searchResultsList").replaceChildren();
           $("btnExportSearchAll").style.display = "none";
-          $("searchLatencyMeta").textContent = "纯本地离线检索 · 绝不外发数据";
-          state.selectedResultIds.clear();
-          updateBatchBar();
-          return;
+          $("searchLatencyMeta").textContent = t.searching ? "正在搜索…" : "纯本地离线检索";
         }
+        updateBatchBar();
+      }
 
+      async function runLocalSearch(more = false) {
+        if (!loaded || current.closing) return;
+        let t = current;
+        capture(t);
+        const query = t.query.trim();
+        // Changing topics must never silently reuse a previous model conversation.
+        if (more !== true && query && (t.history.length || t.isStreaming || t.aiSelectedChunks.length || t.prompt)
+            && query !== t.lastSearch?.request.query) {
+          if (!canSwitch()) return;
+          $("localSearchInput").value = t.lastSearch?.request.query || "";
+          t = newTask({query, scopePaths:t.scopePaths, dedupeByFile:t.dedupeByFile, depthMode:t.depthMode});
+        }
+        const prev = t.lastSearch;
+        if (more === true && (!prev?.cursor || t.searching)) return;
+        const seq = ++t.searchSeq;
+        const request = more === true ? prev.request : {
+          query:t.query.trim(), top_k:18, browse:true, task_id:t.id,
+          scope_paths:[...t.scopePaths], dedupe_by_file:t.dedupeByFile
+        };
+        if (more !== true) {
+          t.lastSearch = null;
+          t.selectedResultIds.clear();
+          t.activeSourceItem = null;
+          $("sourceViewerContent").textContent = "";
+          if (request.query) t.title = request.query.slice(0,100);
+        }
+        t.message = "";
+        t.searching = !!request.query;
+        paintSearch(t);
+        renderTabs();
+        changed(t);
+        if (!request.query) return;
         try {
-          const payload = {
-            query: q,
-            top_k: 18,
-            scope_paths: Array.from(state.scopePaths),
-            dedupe_by_file: state.dedupeByFile
-          };
-          const res = await apiJson("/api/search", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-          });
-          state.lastSearch = res;
-          state.selectedResultIds.clear();
-          updateBatchBar();
-          renderSearchResults(res);
-          refreshSearchHistory();
+          const res = await post("/api/search", {...request, cursor:more === true ? prev.cursor : null});
+          if (t.searchSeq !== seq) return;
+          if (more === true) {
+            prev.results.push(...res.results);
+            prev.cursor = res.cursor;
+            prev.search_ms = Math.round(prev.search_ms + res.search_ms);
+          } else t.lastSearch = {...res,request};
+          if (t !== current) t.message = "已完成";
         } catch (err) {
-          showToast("检索失败：" + err.message, "error");
+          if (t.searchSeq !== seq) return;
+          t.message = "搜索失败";
+          showToast(t.title + " · " + err.message, "error");
+        } finally {
+          refreshSearchHistory();
+          if (t.searchSeq === seq) {
+            t.searching = false;
+            const scroll = $("searchResultsBody").scrollTop;
+            paintSearch(t);
+            if (current === t) $("searchResultsBody").scrollTop = more === true ? scroll : 0;
+            renderTabs();
+            saveTask(t);
+          }
         }
       }
 
@@ -6451,11 +6536,11 @@
         } else if (res.fts_strategy === "fts_and_or") {
           modeText = "纯本地 SQLite FTS5 倒排直搜 · 交集优先+实词扩展";
         }
-        const dedupeNote = res.dedupe_by_file && res.raw_hit_count > res.results.length
-          ? "（从 " + res.raw_hit_count + " 处切片按文件去重）"
-          : "";
+        const unit = res.dedupe_by_file ? "篇" : "条片段";
         $("searchLatencyMeta").textContent =
-          "找到 " + res.results.length + " 篇命中文档" + dedupeNote + " · 实测耗时 " + res.search_ms + " ms · " + modeText;
+          "已显示 " + res.results.length + " " + unit +
+          (res.cursor ? " · 还有更多" : res.legacy_index ? " · 旧索引仅预览" : " · 无更多关键词匹配") +
+          " · " + res.search_ms + " ms · " + modeText;
         $("btnExportSearchAll").style.display = res.results.length ? "inline-flex" : "none";
 
         const noiseCnt = Number((state.catalog && state.catalog.disabled_dev_files_count) || 0);
@@ -6497,7 +6582,7 @@
         btnToggleAll.type = "button";
         btnToggleAll.className = "btn btn-sm";
         btnToggleAll.id = "btnToggleSelectAllResults";
-        btnToggleAll.textContent = "全选全部命中 (" + totalHits + ")";
+        btnToggleAll.textContent = "全选已显示 (" + totalHits + ")";
         btnToggleAll.addEventListener("click", () => toggleSelectAllSearchResults());
 
         const selCounter = document.createElement("span");
@@ -6542,6 +6627,7 @@
           const cb = document.createElement("input");
           cb.type = "checkbox";
           cb.checked = state.selectedResultIds.has(uid);
+          card.classList.toggle("selected", cb.checked);
           cb.title = "勾选此文档用于批量 AI 整理或导出";
           cb.addEventListener("change", () => {
             if (cb.checked) state.selectedResultIds.add(uid);
@@ -6585,19 +6671,19 @@
             const hitBtn = document.createElement("button");
             hitBtn.type = "button";
             hitBtn.className = "hit-count-pill";
-            hitBtn.textContent = "命中 " + hitCount + " 处 ▾";
+            hitBtn.textContent = "另有 " + extraHits.length + " 处 ▾";
             hitBtn.title = "点击展开同文档其余 " + extraHits.length + " 处命中片段";
             hitBtn.addEventListener("click", () => {
               if (!extraBox) return;
               const open = extraBox.classList.toggle("open");
-              hitBtn.textContent = "命中 " + hitCount + " 处 " + (open ? "▴" : "▾");
+              hitBtn.textContent = "另有 " + extraHits.length + " 处 " + (open ? "▴" : "▾");
             });
             top.appendChild(hitBtn);
           }
 
           const scoreTag = document.createElement("span");
           scoreTag.className = "meta-tag score";
-          scoreTag.textContent = "相关度 " + Math.round((item.score || 0) * 100) + "%";
+          scoreTag.textContent = item.match_mode === "index_order" ? "索引匹配" : "相关度 " + Math.round((item.score || 0) * 100) + "%";
           top.appendChild(scoreTag);
 
           const snippet = document.createElement("div");
@@ -6708,6 +6794,15 @@
           card.appendChild(footer);
           list.appendChild(card);
         });
+        if (res.cursor) {
+          const more = document.createElement("button");
+          more.className = "btn btn-sm";
+          more.id = "btnLoadMore";
+          more.textContent = current.searching ? "加载中…" : "加载更多 · 按索引顺序";
+          more.disabled = current.searching;
+          more.onclick = () => runLocalSearch(true);
+          list.append(more);
+        }
       }
 
       function toggleSelectAllSearchResults() {
@@ -6739,11 +6834,12 @@
         const n = state.selectedResultIds.size;
         const defaultTopN = Math.min(8, totalHits);
 
-        $("batchSelectedCount").textContent = "已选 " + n + " 篇文档";
+        const unit = state.lastSearch?.dedupe_by_file === false ? "条片段" : "篇";
+        $("batchSelectedCount").textContent = "已选 " + n + " " + unit;
         $("floatingBatchBar").classList.toggle("visible", n > 0);
         const batchAiBtn = $("btnBatchSendToAi");
         if (batchAiBtn) {
-          batchAiBtn.textContent = "✨ 基于已选 " + n + " 篇生成深度方案";
+          batchAiBtn.textContent = "用所选前 " + Math.min(n,30) + " 项整理（上限 30）";
         }
 
         const toggleAllBtn = $("btnToggleSelectAllResults");
@@ -6751,29 +6847,29 @@
           const allSelected = n >= totalHits;
           toggleAllBtn.textContent = allSelected
             ? "☐ 取消全选 (" + totalHits + ")"
-            : "☑ 全选全部命中 (" + totalHits + ")";
+            : "☑ 全选已显示 (" + totalHits + ")";
         }
 
         const counterEl = $("searchSelectedCounter");
         if (counterEl) {
           counterEl.classList.toggle("has-selection", n > 0);
           counterEl.textContent = n > 0
-            ? "已选 " + n + " / " + totalHits + " 篇"
-            : "已选 0 篇（未勾选默认综合前 " + defaultTopN + " 篇）";
+            ? "已选 " + n + " / " + totalHits + " " + unit
+            : "未勾选默认前 " + defaultTopN + " " + unit;
         }
 
         const genPlanBtn = $("btnGenerateActionPlan");
         if (genPlanBtn && totalHits > 0) {
           genPlanBtn.textContent = n > 0
-            ? "✨ 基于已选 " + n + " 篇生成深度方案"
-            : "✨ 基于前 " + defaultTopN + " 篇命中生成深度方案";
+            ? "采用已选前 " + Math.min(n,30) + " " + unit + "生成方案（上限 30）"
+            : "基于前 " + defaultTopN + " " + unit + "生成深度方案";
         }
       }
 
       // --- 原文溯源面板 ---
-      function showSourceInspector(item) {
+      function showSourceInspector(item, reveal = true) {
         state.activeSourceItem = item;
-        setDrawerTab("source", true);
+        if (reveal) { setDrawerTab("source", true); changed(); }
         const box = $("sourceViewerContent");
         box.textContent = "";
 
@@ -7177,14 +7273,19 @@
       }
 
       // --- 查找历史持久化与回溯 ---
-      async function refreshSearchHistory() {
+      let historySeq = 0;
+      async function refreshSearchHistory(append = false) {
+        const seq = ++historySeq;
         try {
-          const qs = new URLSearchParams();
+          const qs = new URLSearchParams({mode:$("historyType").value, day:$("historyDay").value,
+            offset:String(append === true ? state.searchHistory.length : 0)});
           if (state.historyStarOnly) qs.set("starred", "1");
           if (state.historyCategoryFilter) qs.set("category", state.historyCategoryFilter);
           if (state.historySearchQuery) qs.set("q", state.historySearchQuery);
           const data = await apiJson("/api/search/history" + (qs.toString() ? "?" + qs.toString() : ""));
-          state.searchHistory = data.history || [];
+          if (seq !== historySeq) return;
+          state.searchHistory = append === true ? state.searchHistory.concat(data.history) : data.history || [];
+          state.moreHistory = data.more;
           state.historyCategories = data.categories || [];
           renderHistoryCategories();
           renderSearchHistoryList();
@@ -7240,7 +7341,7 @@
           const qEl = document.createElement("div");
           qEl.className = "history-query";
           qEl.textContent = (item.starred ? "⭐ " : "") + item.query;
-          qEl.title = "点击一键重跑此检索";
+          qEl.title = "恢复任务或在新标签打开搜索词";
           qEl.addEventListener("click", () => replayHistoryItem(item));
 
           const meta = document.createElement("div");
@@ -7249,10 +7350,10 @@
           const timeStr = dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
           meta.textContent =
             (item.mode === "ai" ? "✨ AI 整理" : "⚡ 本地直搜") +
-            " · " + item.hit_count + " 条命中" +
+            (item.status === "failed" ? " · 失败" : item.status === "pending" ? " · 未完成" : " · 首次显示 " + item.hit_count + " 项") +
             (item.search_ms ? " · " + item.search_ms + " ms" : "") +
             (item.scope_summary ? " · " + item.scope_summary : "") +
-            " · " + timeStr;
+            " · " + dt.toLocaleDateString("sv-SE") + " " + timeStr;
 
           const acts = document.createElement("div");
           acts.className = "history-actions";
@@ -7268,7 +7369,7 @@
           const replayBtn = document.createElement("button");
           replayBtn.type = "button";
           replayBtn.className = "btn btn-xs";
-          replayBtn.textContent = "▶ 复查";
+          replayBtn.textContent = "找回";
           replayBtn.addEventListener("click", () => replayHistoryItem(item));
 
           const starBtn = document.createElement("button");
@@ -7281,10 +7382,13 @@
           delBtn.type = "button";
           delBtn.className = "btn btn-xs";
           delBtn.textContent = "✕";
-          delBtn.addEventListener("click", async () => {
-            await apiJson("/api/search/history/" + encodeURIComponent(item.id), { method: "DELETE" });
-            refreshSearchHistory();
-          });
+          delBtn.title = "删除这条记录";
+          delBtn.onclick = () => askConfirm("删除这条记录？", "仅删除「" + item.query.slice(0,80) + "」的历史条目。任务和对话保留。", async () => {
+            try {
+              await apiJson("/api/search/history/" + encodeURIComponent(item.id), { method:"DELETE" });
+              refreshSearchHistory();
+            } catch (err) { showToast(err.message,"error"); }
+          }, true);
 
           btnGroup.appendChild(replayBtn);
           btnGroup.appendChild(starBtn);
@@ -7295,78 +7399,349 @@
           card.appendChild(qEl);
           card.appendChild(meta);
           card.appendChild(acts);
+          if (item.task_id) {
+            const link = document.createElement("button");
+            link.className = "link-btn";
+            link.textContent = "打开关联任务与对话";
+            link.onclick = () => reopen(item.task_id);
+            card.append(link);
+          }
           box.appendChild(card);
         });
-      }
-
-      function replayHistoryItem(item) {
-        if (item.mode === "ai") {
-          setMode("ai");
-          $("aiPromptInput").value = item.query;
-          $("aiPromptInput").focus();
-        } else {
-          setMode("search");
-          $("localSearchInput").value = item.query;
-          runLocalSearch();
+        if (state.moreHistory) {
+          const more = document.createElement("button");
+          more.className = "link-btn";
+          more.textContent = "加载更早记录";
+          more.onclick = () => refreshSearchHistory(true);
+          box.append(more);
         }
       }
 
-      // --- AI 整理对话与流式渲染 ---
-      let chats = null;
-      let chatBusy = false;
-      let unsavedChat = false;
+      async function replayHistoryItem(item) {
+        try {
+          if (item.mode === "ai") return newTask({mode:"ai",prompt:item.query,title:item.query});
+          const existing = tasks.find(t => t.lastSearch?.history_id === item.id);
+          if (existing) return activate(existing,"search");
+          if (item.task_id) {
+            const saved = await apiJson("/api/tasks/" + item.task_id).catch(() => null);
+            if (saved?.snapshot.lastSearch?.history_id === item.id) return reopen(item.task_id,"search");
+          }
+          const settings = await apiJson("/api/search/history/" + item.id);
+          newTask({query:item.query,title:item.query,scopePaths:settings.scope_paths || [],
+            dedupeByFile:settings.dedupe_by_file !== false});
+          showToast(settings.scope_paths ? "已恢复搜索词和范围，点直搜重新查找" : "旧记录仅保存搜索词，请核对范围后直搜");
+        } catch (err) { showToast(err.message,"error"); }
+      }
+
+      // The shared controls point at one task. Async callbacks retain their owner.
+      let chats = null, current = null, loaded = false, chatQueue = Promise.resolve();
+      const tasks = [];
+      const taskKeys = ["mode","scopePaths","selectedResultIds","dedupeByFile","lastSearch","activeSourceItem",
+        "aiSelectedChunks","history","depthMode","isStreaming","inlineEditTurnIdx"];
+      function task(seed = {}) {
+        const t = Object.assign({
+          id: crypto.randomUUID(), created:Date.now(), version:0, title:"新任务", query:"", prompt:"", chatId:"",
+          mode:"search", depthMode:"deep", pipeline:"single", dedupeByFile:true, scopePaths:[],
+          selectedResultIds:[], aiSelectedChunks:[], history:[], lastSearch:null, activeSourceItem:null,
+          inlineEditTurnIdx:-1, isStreaming:false, searchSeq:0, message:"", readerDraft:""
+        }, seed);
+        t.scopePaths = new Set(t.scopePaths);
+        t.selectedResultIds = new Set(t.selectedResultIds);
+        return t;
+      }
+      current = task({depthMode:state.depthMode});
+      for (const key of taskKeys) Object.defineProperty(state, key, {
+        get: () => current[key], set: value => { current[key] = value; }
+      });
+
+      function capture(t) {
+        if (t !== current) return;
+        t.query = $("localSearchInput").value;
+        t.prompt = $("aiPromptInput").value;
+        t.pipeline = $("aiPipelineSelect").value;
+        t.readerDraft = $("readerChatInput").value;
+        t.scroll = $("searchResultsBody").scrollTop;
+      }
+
+      function busy(t) { return t.searching || t.isStreaming || t.saving || t.closing; }
+
+      function snapshot(t) {
+        capture(t);
+        return {
+          created:t.created, title:t.title, chatId:t.chatId, query:t.query, prompt:t.prompt, pipeline:t.pipeline,
+          mode:t.mode, depthMode:t.depthMode, dedupeByFile:t.dedupeByFile,
+          scopePaths:[...t.scopePaths], selectedResultIds:[...t.selectedResultIds],
+          lastSearch:t.lastSearch, activeSourceItem:t.activeSourceItem, aiSelectedChunks:t.aiSelectedChunks,
+          scroll:t.scroll, readerDraft:t.readerDraft, pending:t.pending, message:t.message,
+          interrupted:!!(t.isStreaming || t.searching)
+        };
+      }
+
+      const post = (url, data) => apiJson(url, {method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(data)});
+
+      // Coalesce typing/selection changes. A slow response cannot overwrite a later snapshot.
+      function saveTask(t, closed = false) {
+        if (!loaded || !tasks.includes(t)) return Promise.resolve(false);
+        clearTimeout(t.timer);
+        t.timer = null;
+        t.dirty = true;
+        t.closed = closed;
+        if (t.writing) return t.writing;
+        t.writing = (async () => {
+          try {
+            while (t.dirty) {
+              t.dirty = false;
+              const result = await post("/api/tasks/" + t.id, {snapshot:snapshot(t), version:t.version, closed:t.closed});
+              t.version = result.version;
+              t.saveError = "";
+            }
+            return true;
+          } catch (err) {
+            t.saveError = err.message;
+            showToast("任务未保存 · " + err.message, "error");
+            return false;
+          } finally {
+            t.writing = null;
+            renderTabs();
+          }
+        })();
+        return t.writing;
+      }
+
+      function changed(t = current) {
+        if (!loaded || t.closing) return;
+        clearTimeout(t.timer);
+        t.timer = setTimeout(() => saveTask(t), 240);
+      }
+
+      function renderTabs() {
+        const bar = $("taskTabs");
+        bar.replaceChildren();
+        for (const t of tasks) {
+          const tab = document.createElement("div");
+          tab.className = "work-tab" + (t === current ? " active" : "");
+          const open = document.createElement("button");
+          open.className = "task-name";
+          const status = t.saveError || t.unsaved ? "未保存" : [
+            t.searching ? "搜索中" : "", t.isStreaming ? "生成中" : t.saving ? "保存中" : "",
+            t.message
+          ].filter(Boolean).join(" · ");
+          open.title = t.title + (status ? " · " + status : "");
+          const name = document.createElement("span");
+          name.textContent = t.title;
+          open.append(name);
+          if (status) {
+            const tag = document.createElement("small");
+            tag.textContent = status;
+            open.append(tag);
+          }
+          open.onclick = () => {
+            if (t.unsaved) return persistHistory(t);
+            if (t.saveError) return saveTask(t);
+            activate(t);
+          };
+          const close = document.createElement("button");
+          close.title = "关闭标签，保留任务";
+          close.textContent = "×";
+          close.onclick = () => closeTask(t);
+          tab.append(open,close);
+          bar.append(tab);
+        }
+        bar.querySelector(".active")?.scrollIntoView({block:"nearest",inline:"nearest"});
+        $("btnSendAi").disabled = !loaded || current.isStreaming || current.saving;
+        $("btnReaderChatSend").disabled = $("btnSendAi").disabled;
+        $("btnExportChat").disabled = !current.history.length || current.isStreaming;
+        $("chatName").textContent = current.history[0]?.query || "新对话";
+        $("chatName").title = $("chatName").textContent;
+        $("chatStatus").textContent = current.unsaved ? "未保存 · 重试" : "";
+      }
+
+      function canSwitch() {
+        if (!loaded || current.inlineEditTurnIdx >= 0 || state.readerDirty) {
+          showToast(loaded ? "请先保存或取消正文编辑" : "正在读取本机任务"); return false;
+        }
+        return true;
+      }
+
+      function activate(t, mode) {
+        if (!canSwitch() || t.closing) return;
+        if (tasks.includes(current) && !current.closing) {
+          capture(current);
+          if (current.timer) saveTask(current);
+        }
+        if (!tasks.includes(t)) tasks.push(t);
+        current = t;
+        localStorage.setItem("starsky_current_task", t.id);
+        t.message = t.message === "已完成" ? "" : t.message;
+        $("localSearchInput").value = t.query;
+        $("aiPromptInput").value = t.prompt;
+        $("readerChatInput").value = t.readerDraft;
+        $("chkDedupeByFile").checked = t.dedupeByFile;
+        $("aiPipelineSelect").value = t.pipeline;
+        state.readerTurnIdx = -1;
+        $("sourceViewerContent").textContent = "点击本任务的引用或原文溯源查看来源。";
+        if (t.activeSourceItem) showSourceInspector(t.activeSourceItem, false);
+        syncDepthModeUI();
+        renderCatalogTree();
+        updateScopeIndicators();
+        paintSearch(t);
+        renderAiFeed();
+        renderTabs();
+        setMode(mode || t.mode);
+        $("searchResultsBody").scrollTop = t.scroll || 0;
+        if (innerWidth <= 820) $("leftSidebar").classList.add("collapsed");
+        if (innerWidth <= 1120) applyRightDrawerState(true, false);
+      }
+
+      function newTask(seed) {
+        if (!canSwitch()) return;
+        const t = task(seed);
+        activate(t);
+        changed(t);
+        return t;
+      }
+
+      async function closeTask(t) {
+        if (!canSwitch()) return;
+        if (busy(t) || t.unsaved) return showToast("任务仍在运行或未保存。可先切换标签，完成后再关闭。");
+        t.closing = true;
+        const saved = await saveTask(t, true);
+        t.closing = false;
+        if (!saved) return;
+        const pos = tasks.indexOf(t);
+        tasks.splice(pos, 1);
+        if (current === t) activate(tasks[Math.min(pos, tasks.length - 1)] || task());
+        else renderTabs();
+      }
+
+      async function readTask(id) {
+        const {snapshot: saved, version} = await apiJson("/api/tasks/" + id);
+        const t = task({...saved, id, version});
+        if (t.chatId && chats.sessions.some(c => c.id === t.chatId)) {
+          t.history = (await apiJson("/api/chats/" + t.chatId)).turns;
+        } else if (t.chatId) {
+          t.chatId = "";
+          t.aiSelectedChunks = [];
+          t.readerDraft = "";
+          t.activeSourceItem = null;
+          t.title = t.lastSearch?.query || "新任务";
+        }
+        if (saved.interrupted) {
+          t.message = "已中断";
+          if (!t.prompt && t.pending) t.prompt = t.pending;
+          t.pending = "";
+        }
+        return t;
+      }
+
+      async function reopen(id, mode) {
+        if (!canSwitch()) return;
+        try {
+          const t = tasks.find(x => x.id === id) || await readTask(id);
+          const existing = tasks.find(x => x.id === id || (x.chatId && x.chatId === t.chatId));
+          activate(existing || t, mode);
+          closeModal("taskArchive");
+          closeModal("chatsModal");
+          changed();
+        } catch (err) { showToast(err.message,"error"); }
+      }
+
+      async function showArchive() {
+        try {
+          const {tasks: rows} = await apiJson("/api/tasks");
+          const list = $("closedTasks");
+          list.replaceChildren();
+          for (const r of rows.filter(r => r.closed)) {
+            const btn = document.createElement("button");
+            btn.className = "history-card history-query";
+            btn.textContent = r.title + " · " + new Date(r.updated * 1000).toLocaleString();
+            btn.onclick = () => reopen(r.id);
+            list.append(btn);
+          }
+          if (!list.children.length) list.textContent = "关闭的任务会留在这里。";
+          openModal("taskArchive");
+        } catch (err) { showToast(err.message,"error"); }
+      }
+
+      async function loadHistory() {
+        loaded = false;
+        try {
+          chats = await apiJson("/api/chats");
+          const {tasks: rows} = await apiJson("/api/tasks");
+          const open = rows.filter(r => !r.closed).reverse();
+          const restored = await Promise.all(open.map(r => readTask(r.id)));
+          tasks.splice(0, tasks.length, ...restored.sort((a,b) => a.created-b.created));
+          const active = tasks.find(t => t.id === localStorage.getItem("starsky_current_task"));
+          const first = !rows.length && chats.active ? task({chatId:chats.active,
+            title:chats.turns[0].query.slice(0,50), history:chats.turns}) : task();
+          loaded = true;
+          activate(active || tasks.at(-1) || first);
+        } catch (err) {
+          showToast("任务读取失败，原记录未改动 · " + err.message,"error");
+          $("chatStatus").textContent = "读取失败 · 重试";
+        }
+      }
 
       function chatReady() {
-        if (!chats || state.isStreaming || chatBusy || unsavedChat || state.inlineEditTurnIdx >= 0) {
-          showToast("请等待对话加载或生成完成，并先保存修改。", "error");
+        if (!loaded || current.isStreaming || current.saving || current.unsaved || current.closing || current.inlineEditTurnIdx >= 0) {
+          showToast("请等待此任务完成并保存修改，或点 ＋ 新建任务。", "error");
           return false;
         }
         return true;
       }
 
-      async function syncChats(op, id) {
-        if (chatBusy) return false;
-        chatBusy = true;
-        const saving = op === "save";
-        const status = $("chatStatus");
-        status.textContent = saving ? "正在保存…" : "正在读取…";
-        try {
-          const data = await apiJson("/api/chats", op ? {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({op, id, revision: chats.revision,
-              confirm: op === "clear", turns: saving ? state.history : undefined})
-          } : undefined);
-          if (!data.revision || !Array.isArray(data.turns)) throw new Error("对话数据不完整");
-          const switched = !saving && (!op || !chats || op === "select" || data.active !== chats.active);
-          chats = data;
-          unsavedChat = false;
-          if (switched) {
-            state.history = chats.turns;
-            state.aiSelectedChunks = [];
-            state.inlineEditTurnIdx = state.readerTurnIdx = -1;
-            $("aiPromptInput").value = "";
-            $("readerChatInput").value = "";
-            renderAiFeed();
-          }
-          status.textContent = "";
-          const active = chats.sessions.find(s => s.id === chats.active);
-          $("chatName").textContent = active ? active.title : "新对话";
-          $("chatName").title = $("chatName").textContent;
-          $("btnExportChat").disabled = !state.history.length;
-          if ($("chatsModal").classList.contains("visible")) renderChats();
-          return true;
-        } catch (err) {
-          if (saving) unsavedChat = true;
-          status.textContent = saving ? "未保存 · 重试" : "读取失败 · 重试";
-          showToast(err.message, "error");
-          return false;
-        } finally {
-          chatBusy = false;
+      // One versioned archive, independent streams. Commit in response order,
+      // always using the owning tab's ID, never the currently visible one.
+      function syncChats(op, id, t = null) {
+        if (!t && tasks.some(x => (!id || x.chatId === id) && (busy(x) || x.unsaved))) {
+          showToast("相关任务还在运行或未保存，请稍后删除"); return Promise.resolve(false);
         }
+        if (t) t.saving = true;
+        const run = async () => {
+          try {
+            const data = await post("/api/chats", {op, id, revision:chats.revision,
+              confirm:op === "clear", turns:t?.history});
+            chats = data;
+            if (t) {
+              t.chatId = data.active;
+              t.unsaved = false;
+              await saveTask(t);
+            } else {
+              for (const x of tasks) if (x.chatId && (!id || x.chatId === id)) {
+                x.chatId = "";
+                x.history = [];
+                x.title = x.lastSearch?.query || "新任务";
+                x.aiSelectedChunks = [];
+                x.activeSourceItem = null;
+                x.readerDraft = "";
+                if (x === current) {
+                  $("readerChatInput").value = "";
+                  $("sourceViewerContent").textContent = "";
+                  renderAiFeed();
+                }
+                changed(x);
+              }
+            }
+            if ($("chatsModal").classList.contains("visible")) renderChats();
+            return true;
+          } catch (err) {
+            if (t) t.unsaved = true;
+            showToast(err.message, "error");
+            return false;
+          } finally {
+            if (t) t.saving = false;
+            renderTabs();
+          }
+        };
+        chatQueue = chatQueue.then(run,run);
+        return chatQueue;
       }
 
-      function loadHistory() { return syncChats(); }
-      function persistHistory() { return syncChats("save", chats.active); }
+      function persistHistory(t = current) {
+        if (t.saving) return chatQueue;
+        return syncChats("save_task", t.chatId, t);
+      }
 
       function renderChats() {
         const list = $("chatList");
@@ -7384,7 +7759,7 @@
           open.onclick = () => switchChat(item.id);
           const meta = document.createElement("div");
           meta.className = "history-meta";
-          meta.textContent = stamp + " · " + item.count + " 轮" + (item.id === chats.active ? " · 当前" : "");
+          meta.textContent = stamp + " · " + item.count + " 轮" + (item.id === current.chatId ? " · 当前" : "");
           const del = document.createElement("button");
           del.className = "link-btn";
           del.textContent = "删除";
@@ -7412,17 +7787,18 @@
       }
 
       async function switchChat(id) {
-        if (!chatReady()) return;
-        if (id && chats.active === id) return closeModal("chatsModal");
-        const select = async () => {
-          if (await syncChats("select", id)) {
-            closeModal("chatsModal");
-            $("aiPromptInput").focus();
-          }
-        };
-        if ($("aiPromptInput").value.trim() || state.aiSelectedChunks.length) {
-          askConfirm("切换对话？", "将清除未发送的草稿及锁定片段，保留左侧搜索范围。", select);
-        } else await select();
+        if (!canSwitch()) return;
+        closeModal("chatsModal");
+        if (!id) return newTask({mode:"ai"});
+        const found = tasks.find(t => t.chatId === id);
+        if (found) return activate(found,"ai");
+        try {
+          const rows = (await apiJson("/api/tasks")).tasks;
+          const associated = rows.find(r => r.chat_id === id);
+          if (associated) return reopen(associated.id,"ai");
+          const {turns} = await apiJson("/api/chats/" + id);
+          newTask({mode:"ai", chatId:id, title:turns[0].query.slice(0,60), history:turns});
+        } catch (err) { showToast(err.message,"error"); }
       }
 
       function exportNotes(notes, title) {
@@ -7544,7 +7920,7 @@
             editLbl.textContent = state.inlineEditTurnIdx === turnIdx ? "退出编辑" : "核对/编辑";
             btnInlineEdit.appendChild(editLbl);
             btnInlineEdit.addEventListener("click", () => {
-              if (chatBusy || state.isStreaming) return showToast("请等待保存或回答完成");
+              if (current.saving || state.isStreaming) return showToast("请等待保存或回答完成");
               state.inlineEditTurnIdx = state.inlineEditTurnIdx === turnIdx ? -1 : turnIdx;
               renderAiFeed();
             });
@@ -7613,7 +7989,7 @@
               bSave.textContent = "保存修改";
               bSave.addEventListener("click", () => {
                 if (!ta.value.trim()) return showToast("请保留回答内容");
-                if (chatBusy || state.isStreaming) return showToast("请等待保存或回答完成");
+                if (current.saving || state.isStreaming) return showToast("请等待保存或回答完成");
                 turn.answer = ta.value;
                 turn.edited = true;
                 state.inlineEditTurnIdx = -1;
@@ -7762,7 +8138,13 @@
           }
         });
 
-        state.isStreaming = true;
+        const owner = current;
+        owner.message = "";
+        owner.pending = q;
+        if (!owner.lastSearch && !owner.history.length) owner.title = q.slice(0,100);
+        owner.isStreaming = true;
+        renderTabs();
+        saveTask(owner);
         $("btnSendAi").disabled = true;
         if ($("btnReaderChatSend")) $("btnReaderChatSend").disabled = true;
 
@@ -7814,6 +8196,7 @@
           const reader = resp.body.getReader();
           const decoder = new TextDecoder("utf-8");
           let buffer = "";
+          let completed = false;
 
           while (true) {
             const { value, done } = await reader.read();
@@ -7842,6 +8225,8 @@
               } else if (ev.type === "error") {
                 turn.error = ev.message || "模型调用失败";
               }
+              if (ev.type === "done") completed = true;
+              if (owner !== current) continue;
               renderAiFeed();
               if (syncFullscreen && $("readerModal").classList.contains("visible")) {
                 syncFullscreenWithTurn(newTurnIdx);
@@ -7850,21 +8235,19 @@
               }
             }
           }
+          if (!completed && !turn.error) turn.error = "连接中断，请核对已生成部分后重试";
         } catch (err) {
           turn.error = err.message || "流式连接中断";
-          renderAiFeed();
-          if (syncFullscreen && $("readerModal").classList.contains("visible")) {
-            syncFullscreenWithTurn(newTurnIdx);
-          }
         } finally {
-          state.isStreaming = false;
-          $("btnSendAi").disabled = false;
-          if ($("btnReaderChatSend")) $("btnReaderChatSend").disabled = false;
-          renderAiFeed();
-          if (syncFullscreen && $("readerModal").classList.contains("visible")) {
-            syncFullscreenWithTurn(newTurnIdx);
+          owner.isStreaming = false;
+          owner.pending = "";
+          owner.message = turn.error ? "生成失败" : owner !== current ? "已完成" : "";
+          if (owner === current) {
+            renderAiFeed();
+            if (syncFullscreen && $("readerModal").classList.contains("visible")) syncFullscreenWithTurn(newTurnIdx);
           }
-          persistHistory();
+          renderTabs();
+          await persistHistory(owner);
         }
       }
 
@@ -9075,6 +9458,7 @@
 
       function restoreLocalBackupUI(item) {
         if (!item || !item.filename) return;
+        if (tasks.some(t => busy(t) || t.unsaved || t.writing || t.timer)) return showToast("请等待任务完成并保存");
         askConfirm(
           "恢复本地备份（含自动回滚保护）",
           "确定将当前索引、便签、查找历史与对话恢复为「" + item.filename + "」吗？系统会先自动将当前数据保存为 pre_restore_rollback_*.zip 回滚快照，且默认不覆盖您的 config.ini。",
@@ -9979,9 +10363,30 @@
           if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); sendAiQuery(); }
         });
         $("btnNewChat").onclick = () => switchChat("");
-        $("chatStatus").onclick = () => unsavedChat ? persistHistory() : loadHistory();
+        $("chatStatus").onclick = () => current.unsaved ? persistHistory() : loadHistory();
+        document.addEventListener("visibilitychange", () => {
+          if (document.hidden && current.timer && !current.closing) saveTask(current);
+        });
+        $("addTask").onclick = () => newTask();
+        $("showClosed").onclick = showArchive;
+        $("leftSearchHistory").onclick = () => {
+          $("historyType").value = "search";
+          if (innerWidth <= 820) $("leftSidebar").classList.add("collapsed");
+          setDrawerTab("history", true);
+        };
+        $("leftChatHistory").onclick = () => $("btnChatHistory").click();
+        $("historyType").onchange = $("historyDay").onchange = () => refreshSearchHistory();
+        for (const id of ["localSearchInput","aiPromptInput","readerChatInput"]) {
+          $(id).addEventListener("input", () => changed());
+        }
+        document.addEventListener("change", ev => {
+          if (ev.target.closest(".main-stage,#leftSidebar")) changed();
+        });
+        document.addEventListener("click", ev => {
+          if (ev.target.closest("#aiDepthModeGroup,#aiSelectedContextBar,#btnScopeClear,#btnScopeAll,#searchScopePills,#btnBatchClear,#btnToggleSelectAllResults,#btnNotesBatchAi,#btnGenerateActionPlan,#btnBatchSendToAi,#tabModeAi,#tabModeSearch,#fileContextMenu")) changed();
+        });
         $("btnChatHistory").onclick = () => {
-          if (!chatReady()) return;
+          if (!canSwitch()) return;
           $("chatFilter").value = "";
           $("chatManage").open = false;
           renderChats();
@@ -9998,7 +10403,8 @@
             turns: state.history.map(({query, answer, edited, citations, error}) => ({query, answer, edited, citations, error}))});
         };
         window.addEventListener("beforeunload", ev => {
-          if (chatBusy || unsavedChat || state.isStreaming || state.inlineEditTurnIdx >= 0 || state.readerDirty) {
+          for (const t of tasks) if (t.timer) saveTask(t);
+          if (tasks.some(t => busy(t) || t.unsaved || t.writing || t.saveError) || state.inlineEditTurnIdx >= 0 || state.readerDirty) {
             ev.preventDefault();
             ev.returnValue = "";
           }
@@ -10123,11 +10529,14 @@
           }
         });
         $("btnClearSearchHistory").addEventListener("click", () => {
-          askConfirm("清空普通查找历史", "将清空所有未收藏的查找历史（⭐ 收藏的常用检索词会自动保留），是否继续？", async () => {
-            await fetch("/api/search/history?keep_starred=true", { method: "DELETE" });
-            showToast("已清空普通查找历史");
-            refreshSearchHistory();
-          }, true);
+          const mode = $("historyType").value;
+          askConfirm("清空未收藏的" + (mode === "search" ? "搜索记录" : "旧版提问") + "？",
+            "含筛选外的记录。保留收藏、任务和完整对话。", async () => {
+              try {
+                await apiJson("/api/search/history?keep_starred=true&mode=" + mode, { method:"DELETE" });
+                refreshSearchHistory();
+              } catch (err) { showToast(err.message,"error"); }
+            }, true);
         });
 
         // 设置 Modal 4-Tab 与 3 步模型接入 / 内置更新交互

@@ -124,6 +124,7 @@ def _row_to_history(row: sqlite3.Row) -> Dict[str, Any]:
         "query": row["query"],
         "mode": row["mode"] or "search",
         "scope_summary": row["scope_summary"] or "",
+        "task_id": row["task_id"], "status": row["status"],
         "hit_count": int(row["hit_count"] or 0),
         "search_ms": round(float(row["search_ms"] or 0.0), 2),
         "category": row["category"] or "默认",
@@ -162,6 +163,11 @@ def _connect(db_path: Optional[Path] = None) -> sqlite3.Connection:
             CREATE INDEX IF NOT EXISTS idx_notes_category ON sticky_notes(category);
             CREATE INDEX IF NOT EXISTS idx_notes_pinned_updated ON sticky_notes(pinned DESC, updated_at DESC);
 
+            CREATE TABLE IF NOT EXISTS task_tabs (
+                id TEXT PRIMARY KEY, title TEXT NOT NULL, chat_id TEXT NOT NULL,
+                updated REAL NOT NULL, snapshot TEXT NOT NULL, version INTEGER NOT NULL,
+                closed INTEGER NOT NULL DEFAULT 0
+            );
             CREATE TABLE IF NOT EXISTS search_history (
                 id TEXT PRIMARY KEY,
                 query TEXT NOT NULL,
@@ -197,6 +203,10 @@ def _connect(db_path: Optional[Path] = None) -> sqlite3.Connection:
             """
         )
         conn.commit()
+        columns = {r[1] for r in conn.execute("PRAGMA table_info(search_history)")}
+        for column in ("task_id", "settings", "status"):
+            if column not in columns:
+                conn.execute(f"ALTER TABLE search_history ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
         _ensure_model_profiles_schema(conn)
         _maybe_migrate_legacy_notes_json(conn)
     return conn
@@ -449,6 +459,8 @@ def record_search_history(
     search_ms: float = 0.0,
     category: str = "默认",
     db_path: Optional[Path] = None,
+    task_id: str = "",
+    settings: Optional[dict] = None,
 ) -> Optional[Dict[str, Any]]:
     q = (query or "").strip()
     if not q:
@@ -464,19 +476,11 @@ def record_search_history(
             conn.execute(
                 """
                 INSERT INTO search_history
-                    (id, query, mode, scope_summary, hit_count, search_ms, category, starred, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)
+                    (id, query, mode, scope_summary, hit_count, search_ms, category, starred, created_at, task_id, settings, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)
                 """,
-                (hid, q[:300], m, (scope_summary or "")[:120], int(hit_count), round(float(search_ms), 2), cat, now),
-            )
-            # 保留最近 200 条非收藏历史，避免无限膨胀
-            conn.execute(
-                """
-                DELETE FROM search_history
-                WHERE starred = 0 AND id NOT IN (
-                    SELECT id FROM search_history WHERE starred = 0 ORDER BY created_at DESC LIMIT 200
-                )
-                """
+                (hid, q, m, (scope_summary or "")[:120], int(hit_count), round(float(search_ms), 2), cat, now,
+                 task_id, json.dumps(settings or {}, ensure_ascii=False), "pending" if settings else ""),
             )
         row = conn.execute("SELECT * FROM search_history WHERE id = ?", (hid,)).fetchone()
         return _row_to_history(row) if row else None
@@ -490,11 +494,18 @@ def list_search_history(
     q: str = "",
     limit: int = 80,
     db_path: Optional[Path] = None,
+    mode: str = "", day: str = "", offset: int = 0,
 ) -> Dict[str, Any]:
     conn = _connect(db_path)
     try:
         clauses: List[str] = []
         params: List[Any] = []
+        if mode in ("search", "ai"):
+            clauses.append("mode=?")
+            params.append(mode)
+        if day:
+            clauses.append("date(created_at,'unixepoch','localtime')=?")
+            params.append(day)
         if starred is not None:
             clauses.append("starred = ?")
             params.append(1 if starred else 0)
@@ -509,16 +520,18 @@ def list_search_history(
         where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
         lim = max(1, min(int(limit or 80), 200))
         rows = conn.execute(
-            f"SELECT * FROM search_history {where} ORDER BY starred DESC, created_at DESC LIMIT ?",
-            [*params, lim],
+            f"SELECT id,query,mode,scope_summary,hit_count,search_ms,category,starred,created_at,task_id,status "
+            f"FROM search_history {where} ORDER BY starred DESC, created_at DESC,id DESC LIMIT ? OFFSET ?",
+            [*params, lim + 1, max(0,offset)],
         ).fetchall()
-        items = [_row_to_history(r) for r in rows]
+        items = [_row_to_history(r) for r in rows[:lim]]
 
         cat_rows = conn.execute(
-            "SELECT category, COUNT(*) AS cnt FROM search_history GROUP BY category ORDER BY cnt DESC, category ASC"
+            "SELECT category, COUNT(*) AS cnt FROM search_history WHERE (? = '' OR mode=?) "
+            "GROUP BY category ORDER BY cnt DESC, category ASC", (mode, mode)
         ).fetchall()
         categories = [{"name": r["category"] or "默认", "count": int(r["cnt"])} for r in cat_rows]
-        return {"history": items, "categories": categories, "total": len(items)}
+        return {"history": items, "categories": categories, "total": len(items), "more": len(rows) > lim}
     finally:
         conn.close()
 
@@ -557,14 +570,15 @@ def delete_search_history_item(hist_id: str, db_path: Optional[Path] = None) -> 
         conn.close()
 
 
-def clear_search_history(keep_starred: bool = False, db_path: Optional[Path] = None) -> int:
+def clear_search_history(keep_starred: bool = False, db_path: Optional[Path] = None, mode: str = "") -> int:
     conn = _connect(db_path)
     try:
         with conn:
-            if keep_starred:
-                cur = conn.execute("DELETE FROM search_history WHERE starred = 0")
+            where = "starred=0" if keep_starred else "1"
+            if mode in ("search", "ai"):
+                cur = conn.execute(f"DELETE FROM search_history WHERE {where} AND mode=?", (mode,))
             else:
-                cur = conn.execute("DELETE FROM search_history")
+                cur = conn.execute(f"DELETE FROM search_history WHERE {where}")
             return cur.rowcount
     finally:
         conn.close()
@@ -1060,5 +1074,58 @@ def save_topic(source: str, topic: str):
                 conn.execute("INSERT OR REPLACE INTO topic_overrides VALUES (?, ?)", (source, topic))
             else:
                 conn.execute("DELETE FROM topic_overrides WHERE source=?", (source,))
+    finally:
+        conn.close()
+
+
+def save_task(task_id, version, snapshot, closed=False):
+    """Optimistic writes prevent another window from silently replacing a task."""
+    conn = _connect()
+    try:
+        with conn:
+            raw = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":"))
+            now = time.time()
+            values = (snapshot["title"][:120], snapshot.get("chatId", ""), raw, int(closed), now, task_id)
+            if version == 0:
+                changed = conn.execute(
+                    "INSERT OR IGNORE INTO task_tabs(title,chat_id,snapshot,closed,updated,id,version) VALUES(?,?,?,?,?,?,1)",
+                    values)
+            else:
+                changed = conn.execute(
+                    "UPDATE task_tabs SET title=?,chat_id=?,snapshot=?,closed=?,updated=?,version=version+1 "
+                    "WHERE id=? AND version=?", (*values, version))
+            return version + 1 if changed.rowcount else None
+    finally:
+        conn.close()
+
+
+def load_tasks(task_id=None):
+    conn = _connect()
+    try:
+        if task_id:
+            row = conn.execute("SELECT version,snapshot FROM task_tabs WHERE id=?", (task_id,)).fetchone()
+            return {"version": row["version"], "snapshot": json.loads(row["snapshot"])} if row else None
+        return [dict(r) for r in conn.execute(
+            "SELECT id,title,chat_id,updated,closed FROM task_tabs ORDER BY updated DESC,id")]
+    finally:
+        conn.close()
+
+
+def finish_search(hid, results=None):
+    conn = _connect()
+    try:
+        with conn:
+            conn.execute("UPDATE search_history SET hit_count=?,search_ms=?,status=? WHERE id=?",
+                         (len(results["results"]) if results else 0, results.get("search_ms", 0) if results else 0,
+                          "complete" if results else "failed", hid))
+    finally:
+        conn.close()
+
+
+def search_settings(hid):
+    conn = _connect()
+    try:
+        row = conn.execute("SELECT settings FROM search_history WHERE id=?", (hid,)).fetchone()
+        return json.loads(row[0] or "{}") if row else None
     finally:
         conn.close()

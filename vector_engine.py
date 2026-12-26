@@ -1,6 +1,8 @@
 """星空本地知识大脑 · 纯本地极速检索 + 可选向量 RRF 混合检索引擎 + 可控 AI 流式整理。"""
 from __future__ import annotations
 
+import hashlib
+import threading
 import json
 import os
 import re
@@ -297,6 +299,7 @@ def _normalize_chat_history(
 
 class KnowledgeEngine:
     def __init__(self, auto_load: bool = True):
+        self._reload_lock = threading.RLock()
         self.config = load_config()
         self.embed_model = None
         self.vectors: Optional[np.ndarray] = None
@@ -356,6 +359,11 @@ class KnowledgeEngine:
                 print(f"[WARN] 加载 vectors.npy 失败: {e}")
 
     def _check_and_reload(self) -> None:
+        # Parallel tabs share the cached index, but each query opens its own SQL reader.
+        with self._reload_lock:
+            self._reload_if_changed()
+
+    def _reload_if_changed(self) -> None:
         docs_file = get_docs_file()
         vec_file = get_vectors_file()
         db_file = get_db_file()
@@ -458,6 +466,7 @@ class KnowledgeEngine:
         include_dev_formats: bool = True,
         target_files: int = 0,
         total_chunks_hint: int = 0,
+        fast_page: bool = False,
     ) -> Tuple[List[Dict[str, Any]], str]:
         db_file = get_db_file()
         if not db_file.exists():
@@ -532,10 +541,19 @@ class KnowledgeEngine:
             FROM chunks_fts
             JOIN chunks c ON c.id = chunks_fts.rowid
             WHERE chunks_fts MATCH ?{dev_filter_c}
-            ORDER BY rank_score ASC
+            ORDER BY rank_score ASC, c.id ASC
             LIMIT ?
         """
 
+        if fast_page:
+            # Wide terms can match millions of rows. Leave global BM25 sorting
+            # to normal search, rerank only a bounded prefix in paged browsing.
+            fts_sql = f"""
+                SELECT c.id,c.file_path,c.file_name,c.category,c.location,c.chunk_index,c.content
+                FROM chunks_fts JOIN chunks c ON c.id=chunks_fts.rowid
+                WHERE chunks_fts MATCH ?{dev_filter_c}
+                ORDER BY chunks_fts.rowid LIMIT ?
+            """
         try:
             # 阶段 1：去停用词后的实词 AND 精准交集直搜（倒排表交集，百万切片毫秒级）
             stage1_hits = 0
@@ -555,7 +573,7 @@ class KnowledgeEngine:
             allow_like = len(candidates) == 0 or (
                 total_chunks_hint > 0 and total_chunks_hint <= 50000 and len(candidates) < min(limit, 8)
             )
-            if allow_like and terms:
+            if allow_like and terms and not (fast_page and norm_scopes and and_expr):
                 # 优先使用去停用词后的最长实词做 LIKE 兜底，避免拿整句含“如何”的长问句全表空扫
                 clean_segs = plan["clean_segments"] or terms
                 like_seed = max(clean_segs, key=len) if clean_segs else terms[0]
@@ -703,6 +721,92 @@ class KnowledgeEngine:
         results.sort(key=lambda x: x["score"], reverse=True)
         return results
 
+    def browse(self, *, query, scope_paths, dedupe_by_file, top_k=18, cursor=None,
+               use_vector="auto", include_dev_formats=None):
+        """Rank the first screen normally, then seek through the matching postings.
+
+        Never use the reranker pool as a hit count. A lookahead proves there is
+        another distinct result. Continuations recheck the query and index.
+        """
+        started = time.perf_counter()
+        size = min(50, max(1, int(top_k)))
+        path = get_db_file()
+        if not path.exists() or not query.strip():
+            result = self.search_local(query, top_k=size, scope_paths=scope_paths,
+                                       dedupe_by_file=dedupe_by_file, use_vector=use_vector,
+                                       include_dev_formats=include_dev_formats)
+            result.update(cursor=None, legacy_index=bool(result["results"]))
+            return result
+        scopes = set(_normalize_scope_paths(scope_paths))
+        dev = config_io.is_dev_formats_enabled() if include_dev_formats is None else include_dev_formats
+        stat = path.stat()
+        signature = hashlib.sha256(json.dumps(
+            [query, sorted(scopes), dedupe_by_file, dev, stat.st_mtime_ns, stat.st_size]
+        ).encode()).hexdigest()
+        if cursor and cursor.get("signature") != signature:
+            raise ValueError("索引或搜索范围已变，请重新搜索")
+        key = "source" if dedupe_by_file else "chunk_id"
+        plan = _build_fts_match_plan(query)
+        terms = plan["clean_segments"] or extract_query_terms(query)
+        if not cursor:
+            result = self.search_local(query, top_k=size, scope_paths=scope_paths, use_vector=use_vector,
+                                       dedupe_by_file=dedupe_by_file, include_dev_formats=dev, paged=True)
+            seen = {item[key] for item in result["results"]}
+            after = 0
+            strategy = result["fts_strategy"]
+        else:
+            seen = set(cursor["seen"])
+            after = int(cursor["after"])
+            strategy = cursor["strategy"]
+            result = {"query": query, "dedupe_by_file": dedupe_by_file, "results": [],
+                      "fts_strategy": strategy, "include_dev_formats": dev}
+        items = result["results"]
+        result["cursor"] = None
+        expr = plan["or_expr"] if strategy in ("fts_and_or", "fts_or") else plan["and_expr"]
+        if strategy == "like_fallback" or not expr:
+            seed = max(terms, key=len, default=query)
+            sql = """SELECT id,file_path,file_name FROM chunks WHERE id > ?
+                     AND (content LIKE ? OR file_name LIKE ? OR location LIKE ?) ORDER BY id"""
+            params = (after, *([f"%{seed}%"] * 3))
+        else:
+            sql = """SELECT c.id,c.file_path,c.file_name FROM chunks_fts
+                     JOIN chunks c ON c.id=chunks_fts.rowid
+                     WHERE chunks_fts MATCH ? AND chunks_fts.rowid > ? ORDER BY chunks_fts.rowid"""
+            params = (expr, after)
+
+        conn = sqlite3.connect(str(path), timeout=3)
+        conn.row_factory = sqlite3.Row
+        try:
+            # File selections from the tree have exact index paths. Restrict
+            # the FTS rowid interval before scanning a very common term.
+            if expr and strategy != "like_fallback" and len(scope_paths) == 1:
+                lo, hi = conn.execute("SELECT min(id),max(id) FROM chunks WHERE file_path=?",
+                                      (scope_paths[0],)).fetchone()
+                if lo is not None:
+                    sql = sql.replace("ORDER BY chunks_fts.rowid", "AND chunks_fts.rowid <= ? ORDER BY chunks_fts.rowid")
+                    params = (expr, max(after, lo - 1), hi)
+            for row in conn.execute(sql, params):
+                cid, source, name = row
+                identity = source if dedupe_by_file else cid
+                if identity in seen or not _matches_scope(source, scopes) or (not dev and _is_dev_extension(name, source)):
+                    continue
+                if len(items) == size:
+                    result["cursor"] = {"after": cid - 1, "signature": signature,
+                                        "seen": sorted(seen), "strategy": strategy}
+                    break
+                detail = conn.execute("SELECT category,location,content,chunk_index FROM chunks WHERE id=?", (cid,)).fetchone()
+                seen.add(identity)
+                content = detail["content"]
+                matched = [term for term in terms if term.lower() in content.lower()]
+                items.append(dict(detail, rank=len(seen), chunk_id=cid, source=source, file_name=name,
+                                  ext=_get_file_ext(name, source).lstrip("."), matched_terms=matched,
+                                  snippet=_make_snippet(content, matched or terms), match_mode="index_order",
+                                  extra_hits=[], hit_count=1))
+        finally:
+            conn.close()
+        result["search_ms"] = round((time.perf_counter() - started) * 1000, 2)
+        return result
+
     def search_local(
         self,
         query: str,
@@ -711,6 +815,7 @@ class KnowledgeEngine:
         use_vector: str = "auto",
         dedupe_by_file: bool = True,
         include_dev_formats: Optional[bool] = None,
+        paged: bool = False,
     ) -> Dict[str, Any]:
         """纯本地极速检索（完全不调用外部 LLM）：支持按文件去重聚合、质量加权与可选本地向量 RRF 融合。"""
         t0 = time.perf_counter()
@@ -756,6 +861,7 @@ class KnowledgeEngine:
             include_dev_formats=effective_include_dev,
             target_files=top_k if dedupe_by_file else 0,
             total_chunks_hint=int(stats.get("total_chunks") or 0),
+            fast_page=paged and stats["total_chunks"] > MAX_JSON_CHUNKS,
         )
 
         # 若向量模型已载入内存（或显式请求且本地已缓存），执行 RRF 混合检索；绝不因下载模型阻塞本地直搜

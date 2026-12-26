@@ -699,56 +699,71 @@ def get_mcp_config_api():
 
 
 _search_lock = threading.Lock()
+_browse_slots = threading.BoundedSemaphore(4)
 
 
 @app.post("/api/search")
 def search_local_api(body: Dict[str, Any]):
-    # 同步路由由 FastAPI 在线程池执行。避免并行重载同一引擎，也不阻塞健康探测。
-    if not _search_lock.acquire(blocking=False):
-        raise HTTPException(503, detail="上一次本地检索仍在进行，请稍后重试。")
+    query = str(body.get("query") or "").strip()
+    scope_paths = body.get("scope_paths") or []
+    if not isinstance(scope_paths, list) or not all(isinstance(p, str) for p in scope_paths):
+        raise HTTPException(422, "搜索范围无效")
+    dedupe = bool(body.get("dedupe_by_file", True))
+    cursor = body.get("cursor")
+    browse = body.get("browse") is True
+    entry = None
+    if query and body.get("record_history", True) and not cursor:
+        entry = notes_store.record_search_history(
+            query=query, task_id=str(body.get("task_id") or ""),
+            scope_summary=f"限定 {len(scope_paths)} 项" if scope_paths else "全部文档",
+            settings={"scope_paths": scope_paths, "dedupe_by_file": dedupe})
+    lock = _browse_slots if browse else _search_lock
+    out = None
     try:
-        return _run_local_search(body)
+        if not lock.acquire(timeout=8 if browse else 0):
+            raise HTTPException(503, detail="上一次本地检索仍在进行，请稍后重试。")
+        try:
+            search = engine.browse if browse else engine.search_local
+            out = search(query=query, top_k=int(body.get("top_k") or 12), scope_paths=scope_paths,
+                         use_vector=str(body.get("use_vector") or "auto"), dedupe_by_file=dedupe,
+                         include_dev_formats=body.get("include_dev_formats"),
+                         **({"cursor": cursor} if browse else {}))
+            return dict(out, history_id=entry["id"] if entry else "")
+        finally:
+            lock.release()
     except sqlite3.Error as exc:
         raise HTTPException(503, detail="本地索引读取失败，请检查磁盘空间及索引是否被占用，保留原索引。") from exc
     except MemoryError as exc:
         raise HTTPException(503, detail="本地检索内存不足，请释放内存后再试。") from exc
+    except (ValueError, TypeError, AttributeError, KeyError) as exc:
+        raise HTTPException(409, detail="索引或查询已变，请重新搜索。") from exc
     finally:
-        _search_lock.release()
+        if entry:
+            notes_store.finish_search(entry["id"], out)
 
 
-def _run_local_search(body: Dict[str, Any]):
-    query = str(body.get("query") or "").strip()
-    top_k = int(body.get("top_k") or 12)
-    scope_paths = body.get("scope_paths") or []
-    use_vector = str(body.get("use_vector") or "auto")
-    dedupe_by_file = bool(body.get("dedupe_by_file", True))
-    include_dev_formats = body.get("include_dev_formats", None)
-    if include_dev_formats is not None:
-        include_dev_formats = bool(include_dev_formats)
-    record_history = bool(body.get("record_history", True))
-    if not isinstance(scope_paths, list):
-        scope_paths = []
-    out = engine.search_local(
-        query=query,
-        top_k=top_k,
-        scope_paths=scope_paths,
-        use_vector=use_vector,
-        dedupe_by_file=dedupe_by_file,
-        include_dev_formats=include_dev_formats,
-    )
-    if record_history and query:
-        scope_summary = f"限定 {len(scope_paths)} 项" if scope_paths else "全部文档"
-        try:
-            notes_store.record_search_history(
-                query=query,
-                mode="search",
-                scope_summary=scope_summary,
-                hit_count=len(out.get("results") or []),
-                search_ms=float(out.get("search_ms") or 0.0),
-            )
-        except Exception:
-            pass
-    return out
+@app.get("/api/tasks")
+def task_list():
+    return {"tasks": notes_store.load_tasks()}
+
+
+@app.get("/api/tasks/{task_id}")
+def task_detail(task_id: str):
+    result = notes_store.load_tasks(task_id)
+    if not result:
+        raise HTTPException(404, "找不到任务")
+    return result
+
+
+@app.post("/api/tasks/{task_id}")
+def update_task(task_id: str, body: dict):
+    snapshot = body.get("snapshot")
+    if not isinstance(snapshot, dict) or not isinstance(snapshot.get("title"), str):
+        raise HTTPException(422, "任务格式无效")
+    version = notes_store.save_task(task_id, body.get("version"), snapshot, bool(body.get("closed")))
+    if not version:
+        raise HTTPException(409, "另一窗口已修改任务，未覆盖。请复制草稿后刷新。")
+    return {"version": version}
 
 
 @app.post("/api/ask_stream")
@@ -767,24 +782,6 @@ async def ask_stream_api(req: Request):
         scope_paths = []
     if history is not None and not isinstance(history, list):
         history = None
-
-    if q:
-        if selected_chunks:
-            scope_summary = f"精选 {len(selected_chunks)} 条片段"
-        elif scope_paths:
-            scope_summary = f"限定 {len(scope_paths)} 项"
-        else:
-            scope_summary = "全部文档"
-        try:
-            notes_store.record_search_history(
-                query=q,
-                mode="ai",
-                scope_summary=scope_summary,
-                hit_count=len(selected_chunks) if selected_chunks else 0,
-                search_ms=0.0,
-            )
-        except Exception:
-            pass
 
     return StreamingResponse(
         engine.ask_stream(
@@ -1767,13 +1764,23 @@ def delete_note_api(note_id: str):
 
 
 @app.get("/api/search/history")
-def list_search_history_api(starred: str = "", category: str = "", q: str = "", limit: int = 80):
+def list_search_history_api(starred: str = "", category: str = "", q: str = "", limit: int = 80,
+                            day: str = "", mode: str = "", offset: int = 0):
     starred_bool = None
     if starred.lower() in {"1", "true", "yes"}:
         starred_bool = True
     elif starred.lower() in {"0", "false", "no"}:
         starred_bool = False
-    return notes_store.list_search_history(starred=starred_bool, category=category, q=q, limit=limit)
+    return notes_store.list_search_history(starred=starred_bool, category=category, q=q, limit=limit,
+                                           day=day, mode=mode, offset=offset)
+
+
+@app.get("/api/search/history/{hist_id}")
+def get_search_settings(hist_id: str):
+    settings = notes_store.search_settings(hist_id)
+    if settings is None:
+        raise HTTPException(404, "搜索记录已删除")
+    return settings
 
 
 @app.post("/api/search/history/{hist_id}/star")
@@ -1798,8 +1805,8 @@ def delete_search_history_item_api(hist_id: str):
 
 
 @app.delete("/api/search/history")
-def clear_search_history_api(keep_starred: bool = False):
-    deleted = notes_store.clear_search_history(keep_starred=keep_starred)
+def clear_search_history_api(keep_starred: bool = False, mode: str = ""):
+    deleted = notes_store.clear_search_history(keep_starred=keep_starred, mode=mode)
     return {"status": "ok", "deleted": deleted}
 
 
@@ -1883,7 +1890,7 @@ def change_chat(body: dict):
         op, key = body.get("op"), body.get("id", "")
         if not isinstance(key, str):
             raise HTTPException(422, "对话编号无效")
-        if op == "save" and key == data["active"]:
+        if (op == "save" and key == data["active"]) or (op == "save_task" and (not key or key in sessions)):
             turns = body.get("turns")
             _validate_turns(turns)
             if not turns or len(turns) < len(sessions.get(key, {}).get("turns", [])):
