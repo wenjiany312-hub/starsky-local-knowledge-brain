@@ -578,6 +578,7 @@ class KnowledgeEngine:
                     "citations": citations,
                     "boundary": boundary,
                     "model_name": settings.get("model_name", ""),
+                    "reasoning_effort": settings.get("reasoning_effort", "auto"),
                     "context_policy": policy,
                     "pipeline_mode": p_mode,
                 },

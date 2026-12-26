@@ -200,6 +200,51 @@ CONTEXT_PROFILES: Dict[str, Dict[str, Any]] = {
     },
 }
 
+REASONING_EFFORTS: Dict[str, Dict[str, Any]] = {
+    "auto": {
+        "id": "auto",
+        "name": "自动（默认）",
+        "short_label": "自动",
+        "badge": "",
+        "description": "不附加 reasoning_effort 参数，100% 兼容不支持推理强度的普通模型",
+    },
+    "low": {
+        "id": "low",
+        "name": "低档（快速响应）",
+        "short_label": "低档",
+        "badge": "低档",
+        "description": "轻度思考，响应更快、开销更低",
+    },
+    "medium": {
+        "id": "medium",
+        "name": "中档（均衡）",
+        "short_label": "中档",
+        "badge": "中档",
+        "description": "推理深度与响应速度均衡",
+    },
+    "high": {
+        "id": "high",
+        "name": "高档（深度思考）",
+        "short_label": "高档",
+        "badge": "高档",
+        "description": "最大推理强度，适合复杂综合分析",
+    },
+}
+
+
+def normalize_reasoning_effort(val: Any) -> str:
+    v = str(val or "auto").strip().lower()
+    return v if v in REASONING_EFFORTS else "auto"
+
+
+def _redact_secret(text: str, secret: str) -> str:
+    if not text:
+        return ""
+    s = (secret or "").strip()
+    if s and len(s) >= 4 and s in text:
+        return text.replace(s, "***")
+    return text
+
 PROMPT_PRESETS: Dict[str, Dict[str, str]] = {
     "general": {
         "id": "general",
@@ -517,6 +562,7 @@ def load_model_settings(cfg=None) -> Dict[str, Any]:
     context_profile = cfg.get("AI_MODEL", "context_profile", fallback="auto").strip().lower() or "auto"
     if context_profile not in CONTEXT_PROFILES:
         context_profile = "auto"
+    reasoning_effort = normalize_reasoning_effort(cfg.get("AI_MODEL", "reasoning_effort", fallback="auto"))
     timeout_sec = cfg.getfloat("AI_MODEL", "timeout_sec", fallback=90.0)
 
     mode, provider = _infer_mode_and_provider(api_base, raw_mode, raw_provider)
@@ -530,6 +576,7 @@ def load_model_settings(cfg=None) -> Dict[str, Any]:
         "prompt_preset": prompt_preset if prompt_preset in PROMPT_PRESETS else "general",
         "custom_system_prompt": custom_system_prompt,
         "context_profile": context_profile,
+        "reasoning_effort": reasoning_effort,
         "timeout_sec": timeout_sec,
     }
 
@@ -608,11 +655,13 @@ def get_public_model_config(cfg=None) -> Dict[str, Any]:
         "custom_system_prompt": s["custom_system_prompt"],
         "context_profile": s["context_profile"],
         "context_policy": resolve_context_policy(s),
+        "reasoning_effort": s["reasoning_effort"],
         "timeout_sec": s["timeout_sec"],
         "boundary": compute_data_boundary(s),
         "presets": MODEL_PRESETS,
         "prompt_presets": list(PROMPT_PRESETS.values()),
         "context_profiles": list(CONTEXT_PROFILES.values()),
+        "reasoning_efforts": list(REASONING_EFFORTS.values()),
     }
 
 
@@ -637,6 +686,9 @@ def save_model_settings(payload: Dict[str, Any], cfg_path=None) -> Dict[str, Any
     context_profile = str(payload.get("context_profile") or current.get("context_profile") or "auto").strip().lower()
     if context_profile not in CONTEXT_PROFILES:
         context_profile = "auto"
+    reasoning_effort = normalize_reasoning_effort(
+        payload.get("reasoning_effort") if "reasoning_effort" in payload else current.get("reasoning_effort", "auto")
+    )
     timeout_sec = float(payload.get("timeout_sec", current["timeout_sec"]) or 90.0)
     timeout_sec = max(10.0, min(timeout_sec, 600.0))
 
@@ -664,6 +716,7 @@ def save_model_settings(payload: Dict[str, Any], cfg_path=None) -> Dict[str, Any
             "prompt_preset": prompt_preset,
             "custom_system_prompt": str(custom_system_prompt or "").strip(),
             "context_profile": context_profile,
+            "reasoning_effort": reasoning_effort,
             "timeout_sec": str(int(timeout_sec)),
         },
     )
@@ -820,6 +873,13 @@ def parse_sse_lines(lines: Iterable[str]) -> Generator[Dict[str, Any], None, Non
             yield {"type": ev_type, "content": ev_text}
 
 
+def _is_reasoning_effort_unsupported_error(status_code: int, detail_text: str) -> bool:
+    if status_code != 400:
+        return False
+    low = (detail_text or "").lower()
+    return any(tok in low for tok in ("reasoning_effort", "unknown", "unrecognized", "extra_forbidden"))
+
+
 def stream_chat(
     settings: Dict[str, Any],
     messages: List[Dict[str, str]],
@@ -833,12 +893,15 @@ def stream_chat(
         yield {"type": "error", "message": str(e)}
         return
 
-    payload = {
+    payload: Dict[str, Any] = {
         "model": settings.get("model_name") or "qwen2.5:7b",
         "messages": messages,
         "temperature": temperature,
         "stream": True,
     }
+    effort = normalize_reasoning_effort(settings.get("reasoning_effort", "auto"))
+    if effort in {"low", "medium", "high"}:
+        payload["reasoning_effort"] = effort
 
     own_client = client is None
     if own_client:
@@ -848,43 +911,55 @@ def stream_chat(
             is_local=(settings.get("mode") == "local"),
         )
 
+    api_key_secret = str(settings.get("api_key") or "")
     try:
-        with client.stream("POST", chat_url, headers=headers, json=payload) as resp:
-            if resp.status_code >= 400:
-                body_text = resp.read().decode("utf-8", errors="ignore")[:400]
-                detail = body_text
-                try:
-                    err_json = json.loads(body_text)
-                    if isinstance(err_json, dict) and err_json.get("error"):
-                        eobj = err_json["error"]
-                        detail = eobj.get("message", body_text) if isinstance(eobj, dict) else str(eobj)
-                except Exception:
-                    pass
-                yield {
-                    "type": "error",
-                    "message": f"模型接口返回 HTTP {resp.status_code}：{detail}",
-                }
-                return
+        attempt_payload = dict(payload)
+        for _attempt in range(2):
+            with client.stream("POST", chat_url, headers=headers, json=attempt_payload) as resp:
+                if resp.status_code >= 400:
+                    body_text = resp.read().decode("utf-8", errors="ignore")[:400]
+                    detail = body_text
+                    try:
+                        err_json = json.loads(body_text)
+                        if isinstance(err_json, dict) and err_json.get("error"):
+                            eobj = err_json["error"]
+                            detail = eobj.get("message", body_text) if isinstance(eobj, dict) else str(eobj)
+                    except Exception:
+                        pass
+                    if (
+                        "reasoning_effort" in attempt_payload
+                        and _is_reasoning_effort_unsupported_error(resp.status_code, f"{body_text} {detail}")
+                    ):
+                        attempt_payload.pop("reasoning_effort", None)
+                        continue
+                    safe_detail = _redact_secret(str(detail), api_key_secret)
+                    yield {
+                        "type": "error",
+                        "message": f"模型接口返回 HTTP {resp.status_code}：{safe_detail}",
+                    }
+                    return
 
-            had_error = False
-            for ev in parse_sse_lines(resp.iter_lines()):
-                if ev.get("type") == "error":
-                    had_error = True
-                yield ev
-            if not had_error:
-                yield {"type": "done"}
+                had_error = False
+                for ev in parse_sse_lines(resp.iter_lines()):
+                    if ev.get("type") == "error":
+                        had_error = True
+                    yield ev
+                if not had_error:
+                    yield {"type": "done"}
+                return
     except httpx.ConnectError as e:
+        safe_e = _redact_secret(str(e), api_key_secret)
         if settings.get("mode") == "local":
             yield {
                 "type": "error",
-                "message": f"无法连接本机模型服务 ({chat_url})，请确认 Ollama / LM Studio / llama-server 已启动。详情：{e}",
+                "message": f"无法连接本机模型服务 ({chat_url})，请确认 Ollama / LM Studio / llama-server 已启动。详情：{safe_e}",
             }
         else:
-            yield {"type": "error", "message": f"模型网络连接失败 ({chat_url})：{e}"}
+            yield {"type": "error", "message": f"模型网络连接失败 ({chat_url})：{safe_e}"}
     except httpx.TimeoutException as e:
-        yield {"type": "error", "message": f"模型响应超时，请稍后重试或适当调大超时时间：{e}"}
+        yield {"type": "error", "message": f"模型响应超时，请稍后重试或适当调大超时时间：{_redact_secret(str(e), api_key_secret)}"}
     except Exception as e:
-        yield {"type": "error", "message": f"大模型调用异常：{e}"}
+        yield {"type": "error", "message": f"大模型调用异常：{_redact_secret(str(e), api_key_secret)}"}
     finally:
         if own_client and client is not None:
             client.close()
@@ -896,14 +971,137 @@ def _extract_models_from_payload(data: Any) -> List[str]:
         if isinstance(data.get("data"), list):
             for item in data["data"]:
                 if isinstance(item, dict) and item.get("id"):
-                    models.append(str(item["id"]))
+                    models.append(str(item["id"]).strip())
+                elif isinstance(item, str) and item.strip():
+                    models.append(item.strip())
         if isinstance(data.get("models"), list):
             for item in data["models"]:
                 if isinstance(item, dict):
                     mid = item.get("name") or item.get("model") or item.get("id")
                     if mid:
-                        models.append(str(mid))
-    return sorted(set(models))
+                        models.append(str(mid).strip())
+                elif isinstance(item, str) and item.strip():
+                    models.append(item.strip())
+    elif isinstance(data, list):
+        for item in data:
+            if isinstance(item, dict):
+                mid = item.get("id") or item.get("name") or item.get("model")
+                if mid:
+                    models.append(str(mid).strip())
+            elif isinstance(item, str) and item.strip():
+                models.append(item.strip())
+    return sorted({m for m in models if m})
+
+
+def fetch_endpoint_models(
+    api_base: str,
+    api_key: str = "",
+    mode: str = "cloud_global",
+    strict_offline: bool = False,
+    timeout_sec: float = 10.0,
+    client: Optional[httpx.Client] = None,
+) -> Dict[str, Any]:
+    """一键拉取指定接口（OpenAI 兼容 /models 或 Ollama /api/tags）的可用模型列表。
+
+    - 严格遵守 assert_network_allowed(url, strict_offline)；
+    - 对 loopback 地址无论 mode 为何均强制 trust_env=False 绕过系统代理；
+    - 绝不在返回结构或错误消息中泄露明文 api_key。
+    """
+    models_url = normalize_models_url(api_base)
+    assert_network_allowed(models_url, strict_offline)
+
+    clean_key = (api_key or "").strip()
+    headers: Dict[str, str] = {"Accept": "application/json"}
+    if clean_key and not is_placeholder_key(clean_key):
+        headers["Authorization"] = f"Bearer {clean_key}"
+
+    loopback = is_loopback_url(models_url)
+    eff_timeout = max(1.0, min(float(timeout_sec or 10.0), 30.0))
+    own_client = client is None
+    if own_client:
+        timeout = httpx.Timeout(
+            connect=min(eff_timeout, 10.0),
+            read=eff_timeout,
+            write=10.0,
+            pool=10.0,
+        )
+        # loopback 地址无论 mode 是 local 还是 cloud_global 均强制绕过系统代理
+        client = httpx.Client(trust_env=not loopback, timeout=timeout)
+
+    t0 = time.perf_counter()
+    found_models: List[str] = []
+    status_code: Optional[int] = None
+    last_err = ""
+    succeeded = False
+
+    try:
+        try:
+            resp = client.get(models_url, headers=headers)
+            status_code = resp.status_code
+            if resp.status_code < 400:
+                succeeded = True
+                try:
+                    found_models.extend(_extract_models_from_payload(resp.json()))
+                except Exception:
+                    pass
+            else:
+                detail = resp.text[:300]
+                try:
+                    j = resp.json()
+                    if isinstance(j, dict) and j.get("error"):
+                        eobj = j["error"]
+                        detail = eobj.get("message", detail) if isinstance(eobj, dict) else str(eobj)
+                except Exception:
+                    pass
+                last_err = f"HTTP {resp.status_code}：{_redact_secret(str(detail), clean_key)}"
+        except Exception as e:
+            last_err = _redact_secret(str(e), clean_key)
+
+        # 若为本机 Ollama 端口或本机模式且 /models 失败或为空，自动尝试 /api/tags
+        if loopback and (not succeeded or not found_models) and (":11434" in (api_base or "") or str(mode).lower() == "local"):
+            try:
+                tags_url = _normalize_ollama_tags_url(api_base)
+                assert_network_allowed(tags_url, strict_offline)
+                r_tags = client.get(tags_url, headers=headers)
+                if r_tags.status_code < 400:
+                    succeeded = True
+                    status_code = r_tags.status_code
+                    try:
+                        found_models.extend(_extract_models_from_payload(r_tags.json()))
+                    except Exception:
+                        pass
+            except Exception:
+                pass
+
+        latency_ms = round((time.perf_counter() - t0) * 1000, 1)
+        unique_models = sorted(set(found_models))
+        if succeeded:
+            msg = (
+                f"已拉取 {len(unique_models)} 个可用模型（{latency_ms} ms）"
+                if unique_models
+                else f"接口连通成功，但未返回可用模型列表（{latency_ms} ms）"
+            )
+            return {
+                "ok": True,
+                "url": models_url,
+                "status_code": status_code or 200,
+                "models": unique_models,
+                "count": len(unique_models),
+                "latency_ms": latency_ms,
+                "message": msg,
+            }
+        return {
+            "ok": False,
+            "url": models_url,
+            "status_code": status_code,
+            "models": [],
+            "count": 0,
+            "latency_ms": latency_ms,
+            "message": f"拉取模型列表失败：{last_err or '未知错误'}",
+        }
+    finally:
+        if own_client and client is not None:
+            client.close()
 
 
 def _probe_single_local_service(

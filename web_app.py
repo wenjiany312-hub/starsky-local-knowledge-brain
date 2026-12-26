@@ -287,6 +287,7 @@ async def save_model_config_api(req: Request):
                     "api_key": payload.get("api_key", "__KEEP__"),
                     "model_name": updated["model_name"],
                     "context_profile": updated.get("context_profile", "auto"),
+                    "reasoning_effort": updated.get("reasoning_effort", "auto"),
                     "is_active": True,
                 },
                 strict_offline=updated["strict_offline"],
@@ -312,6 +313,7 @@ def list_model_profiles_api():
         "strict_offline": settings["strict_offline"],
         "presets": model_adapter.MODEL_PRESETS,
         "context_profiles": list(model_adapter.CONTEXT_PROFILES.values()),
+        "reasoning_efforts": list(model_adapter.REASONING_EFFORTS.values()),
     }
 
 
@@ -376,7 +378,13 @@ async def test_model_connection_api(req: Request):
 
     stored = model_adapter.load_model_settings(config_io.load_config(ensure_config_exists()))
     merged = dict(stored)
-    for k in ("mode", "provider", "api_base", "model_name", "timeout_sec", "context_profile"):
+    profile_id = str(payload.get("profile_id") or payload.get("id") or "").strip()
+    prof = notes_store.get_model_profile(profile_id, include_secret=True) if profile_id else None
+    if prof:
+        for k in ("mode", "provider", "api_base", "model_name", "context_profile", "reasoning_effort", "api_key"):
+            if prof.get(k) is not None:
+                merged[k] = prof[k]
+    for k in ("mode", "provider", "api_base", "model_name", "timeout_sec", "context_profile", "reasoning_effort"):
         if k in payload and payload[k] is not None and str(payload[k]).strip() != "":
             merged[k] = payload[k]
     if "strict_offline" in payload:
@@ -386,6 +394,56 @@ async def test_model_connection_api(req: Request):
 
     res = model_adapter.test_connection(merged)
     return res
+
+
+@app.post("/api/models/fetch_list")
+async def fetch_model_list_api(req: Request):
+    try:
+        payload = await req.json()
+    except Exception:
+        payload = {}
+
+    stored = model_adapter.load_model_settings(config_io.load_config(ensure_config_exists()))
+    profile_id = str(payload.get("profile_id") or payload.get("id") or "").strip()
+    prof = notes_store.get_model_profile(profile_id, include_secret=True) if profile_id else None
+
+    api_base = str(payload.get("api_base") or (prof["api_base"] if prof else "") or stored["api_base"]).strip()
+    mode = str(payload.get("mode") or (prof["mode"] if prof else "") or stored["mode"] or "cloud_global").strip().lower()
+    strict_offline = (
+        bool(payload["strict_offline"])
+        if "strict_offline" in payload
+        else bool(stored.get("strict_offline", False))
+    )
+    timeout_sec = max(1.0, min(float(payload.get("timeout_sec") or 10.0), 30.0))
+
+    raw_key = payload.get("api_key", "__KEEP__")
+    if raw_key not in (None, "__KEEP__", ""):
+        resolved_key = str(raw_key).strip()
+    elif prof and prof.get("api_key"):
+        resolved_key = str(prof["api_key"]).strip()
+    elif raw_key == "__KEEP__":
+        resolved_key = str(stored.get("api_key") or "").strip()
+    else:
+        resolved_key = ""
+
+    try:
+        return model_adapter.fetch_endpoint_models(
+            api_base=api_base,
+            api_key=resolved_key,
+            mode=mode,
+            strict_offline=strict_offline,
+            timeout_sec=timeout_sec,
+        )
+    except model_adapter.StrictOfflineBlockedError as e:
+        return JSONResponse(
+            {"ok": False, "models": [], "count": 0, "latency_ms": 0.0, "message": str(e)},
+            status_code=403,
+        )
+    except (model_adapter.ModelConfigError, ValueError) as e:
+        return JSONResponse(
+            {"ok": False, "models": [], "count": 0, "latency_ms": 0.0, "message": str(e)},
+            status_code=400,
+        )
 
 
 @app.get("/api/models/local_discover")

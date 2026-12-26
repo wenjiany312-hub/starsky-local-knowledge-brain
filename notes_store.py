@@ -9,12 +9,15 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 import time
 import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from app_paths import get_notes_file, get_workspace_db_file
+
+_DB_INIT_LOCK = threading.Lock()
 
 VALID_COLORS = {"amber", "sky", "sage", "slate"}
 LEGACY_COLOR_MAP = {
@@ -132,59 +135,71 @@ def _row_to_history(row: sqlite3.Row) -> Dict[str, Any]:
 def _connect(db_path: Optional[Path] = None) -> sqlite3.Connection:
     target = db_path if db_path is not None else get_workspace_db_file()
     target.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(target))
+    conn = sqlite3.connect(str(target), timeout=15.0)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL;")
-    conn.execute("PRAGMA synchronous=NORMAL;")
-    conn.executescript(
-        """
-        CREATE TABLE IF NOT EXISTS sticky_notes (
-            id TEXT PRIMARY KEY,
-            title TEXT NOT NULL,
-            content TEXT NOT NULL,
-            category TEXT NOT NULL DEFAULT '默认',
-            tags TEXT NOT NULL DEFAULT '[]',
-            color TEXT NOT NULL DEFAULT 'amber',
-            pinned INTEGER NOT NULL DEFAULT 0,
-            source_ref TEXT NOT NULL DEFAULT '{}',
-            created_at REAL NOT NULL,
-            updated_at REAL NOT NULL
-        );
-        CREATE INDEX IF NOT EXISTS idx_notes_category ON sticky_notes(category);
-        CREATE INDEX IF NOT EXISTS idx_notes_pinned_updated ON sticky_notes(pinned DESC, updated_at DESC);
+    conn.execute("PRAGMA busy_timeout=15000;")
+    with _DB_INIT_LOCK:
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA synchronous=NORMAL;")
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS sticky_notes (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                content TEXT NOT NULL,
+                category TEXT NOT NULL DEFAULT '默认',
+                tags TEXT NOT NULL DEFAULT '[]',
+                color TEXT NOT NULL DEFAULT 'amber',
+                pinned INTEGER NOT NULL DEFAULT 0,
+                source_ref TEXT NOT NULL DEFAULT '{}',
+                created_at REAL NOT NULL,
+                updated_at REAL NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_notes_category ON sticky_notes(category);
+            CREATE INDEX IF NOT EXISTS idx_notes_pinned_updated ON sticky_notes(pinned DESC, updated_at DESC);
 
-        CREATE TABLE IF NOT EXISTS search_history (
-            id TEXT PRIMARY KEY,
-            query TEXT NOT NULL,
-            mode TEXT NOT NULL DEFAULT 'search',
-            scope_summary TEXT NOT NULL DEFAULT '',
-            hit_count INTEGER NOT NULL DEFAULT 0,
-            search_ms REAL NOT NULL DEFAULT 0,
-            category TEXT NOT NULL DEFAULT '默认',
-            starred INTEGER NOT NULL DEFAULT 0,
-            created_at REAL NOT NULL
-        );
-        CREATE INDEX IF NOT EXISTS idx_history_created ON search_history(created_at DESC);
-        CREATE INDEX IF NOT EXISTS idx_history_starred ON search_history(starred DESC, created_at DESC);
+            CREATE TABLE IF NOT EXISTS search_history (
+                id TEXT PRIMARY KEY,
+                query TEXT NOT NULL,
+                mode TEXT NOT NULL DEFAULT 'search',
+                scope_summary TEXT NOT NULL DEFAULT '',
+                hit_count INTEGER NOT NULL DEFAULT 0,
+                search_ms REAL NOT NULL DEFAULT 0,
+                category TEXT NOT NULL DEFAULT '默认',
+                starred INTEGER NOT NULL DEFAULT 0,
+                created_at REAL NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_history_created ON search_history(created_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_history_starred ON search_history(starred DESC, created_at DESC);
 
-        CREATE TABLE IF NOT EXISTS model_profiles (
-            id TEXT PRIMARY KEY,
-            name TEXT NOT NULL,
-            mode TEXT NOT NULL DEFAULT 'local',
-            provider TEXT NOT NULL DEFAULT 'ollama',
-            api_base TEXT NOT NULL,
-            api_key TEXT NOT NULL DEFAULT '',
-            model_name TEXT NOT NULL,
-            context_profile TEXT NOT NULL DEFAULT 'auto',
-            is_active INTEGER NOT NULL DEFAULT 0,
-            updated_at REAL NOT NULL
-        );
-        CREATE INDEX IF NOT EXISTS idx_profiles_active ON model_profiles(is_active DESC, updated_at DESC);
-        """
-    )
-    conn.commit()
-    _maybe_migrate_legacy_notes_json(conn)
+            CREATE TABLE IF NOT EXISTS model_profiles (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                mode TEXT NOT NULL DEFAULT 'local',
+                provider TEXT NOT NULL DEFAULT 'ollama',
+                api_base TEXT NOT NULL,
+                api_key TEXT NOT NULL DEFAULT '',
+                model_name TEXT NOT NULL,
+                context_profile TEXT NOT NULL DEFAULT 'auto',
+                reasoning_effort TEXT NOT NULL DEFAULT 'auto',
+                is_active INTEGER NOT NULL DEFAULT 0,
+                updated_at REAL NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_profiles_active ON model_profiles(is_active DESC, updated_at DESC);
+            """
+        )
+        conn.commit()
+        _ensure_model_profiles_schema(conn)
+        _maybe_migrate_legacy_notes_json(conn)
     return conn
+
+
+def _ensure_model_profiles_schema(conn: sqlite3.Connection) -> None:
+    """对老版本 SQLite 数据库安全幂等补齐 model_profiles 新列，绝不丢失已有数据。"""
+    cols = {row["name"] for row in conn.execute("PRAGMA table_info(model_profiles)").fetchall()}
+    if "reasoning_effort" not in cols:
+        conn.execute("ALTER TABLE model_profiles ADD COLUMN reasoning_effort TEXT NOT NULL DEFAULT 'auto'")
+        conn.commit()
 
 
 def _maybe_migrate_legacy_notes_json(conn: sqlite3.Connection) -> None:
@@ -545,12 +560,17 @@ def _row_to_profile(row: sqlite3.Row, include_secret: bool = False, strict_offli
     import model_adapter
 
     raw_key = row["api_key"] or ""
+    row_keys = set(row.keys())
+    effort = model_adapter.normalize_reasoning_effort(
+        row["reasoning_effort"] if "reasoning_effort" in row_keys else "auto"
+    )
     settings_preview = {
         "mode": row["mode"],
         "provider": row["provider"],
         "api_base": row["api_base"],
         "model_name": row["model_name"],
         "context_profile": row["context_profile"] or "auto",
+        "reasoning_effort": effort,
         "strict_offline": strict_offline,
     }
     item: Dict[str, Any] = {
@@ -563,6 +583,7 @@ def _row_to_profile(row: sqlite3.Row, include_secret: bool = False, strict_offli
         "has_api_key": not model_adapter.is_placeholder_key(raw_key),
         "model_name": row["model_name"],
         "context_profile": row["context_profile"] or "auto",
+        "reasoning_effort": effort,
         "context_policy": model_adapter.resolve_context_policy(settings_preview),
         "boundary": model_adapter.compute_data_boundary(settings_preview),
         "is_active": bool(row["is_active"]),
@@ -590,8 +611,8 @@ def ensure_default_profile_from_config(cfg=None, db_path: Optional[Path] = None)
             conn.execute(
                 """
                 INSERT INTO model_profiles
-                    (id, name, mode, provider, api_base, api_key, model_name, context_profile, is_active, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+                    (id, name, mode, provider, api_base, api_key, model_name, context_profile, reasoning_effort, is_active, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
                 """,
                 (
                     pid,
@@ -602,6 +623,7 @@ def ensure_default_profile_from_config(cfg=None, db_path: Optional[Path] = None)
                     s["api_key"],
                     s["model_name"],
                     s.get("context_profile", "auto"),
+                    model_adapter.normalize_reasoning_effort(s.get("reasoning_effort", "auto")),
                     time.time(),
                 ),
             )
@@ -673,12 +695,18 @@ def upsert_model_profile(
     if context_profile not in model_adapter.CONTEXT_PROFILES:
         context_profile = "auto"
 
+    has_effort_in_payload = "reasoning_effort" in payload and payload.get("reasoning_effort") is not None
+    req_effort = model_adapter.normalize_reasoning_effort(payload.get("reasoning_effort", "auto"))
+
     name = str(payload.get("name") or "").strip()[:80]
     if not name:
         preset_name = model_adapter.PRESET_MAP.get(provider, {}).get("name", provider)
-        name = f"{preset_name} · {model_name}"[:80]
+        effort_badge = model_adapter.REASONING_EFFORTS.get(req_effort, {}).get("badge", "")
+        suffix = f" [{effort_badge}]" if effort_badge else ""
+        name = f"{preset_name} · {model_name}{suffix}"[:80]
 
     pid = str(payload.get("id") or "").strip()
+    source_pid = str(payload.get("source_profile_id") or "").strip()
     if not pid:
         ensure_default_profile_from_config(db_path=db_path)
     now = time.time()
@@ -692,6 +720,8 @@ def upsert_model_profile(
                 api_key = existing["api_key"] or ""
             else:
                 api_key = str(raw_key).strip()
+            existing_effort = existing["reasoning_effort"] if "reasoning_effort" in set(existing.keys()) else "auto"
+            reasoning_effort = req_effort if has_effort_in_payload else model_adapter.normalize_reasoning_effort(existing_effort)
             set_active = bool(payload.get("is_active", existing["is_active"]))
             with conn:
                 if set_active:
@@ -700,7 +730,7 @@ def upsert_model_profile(
                     """
                     UPDATE model_profiles
                     SET name = ?, mode = ?, provider = ?, api_base = ?, api_key = ?,
-                        model_name = ?, context_profile = ?, is_active = ?, updated_at = ?
+                        model_name = ?, context_profile = ?, reasoning_effort = ?, is_active = ?, updated_at = ?
                     WHERE id = ?
                     """,
                     (
@@ -711,6 +741,7 @@ def upsert_model_profile(
                         api_key,
                         model_name,
                         context_profile,
+                        reasoning_effort,
                         1 if set_active else 0,
                         now,
                         pid,
@@ -718,7 +749,15 @@ def upsert_model_profile(
                 )
         else:
             pid = pid or uuid.uuid4().hex[:12]
-            api_key = "" if raw_key in (None, "__KEEP__") else str(raw_key).strip()
+            if raw_key in (None, "__KEEP__"):
+                api_key = ""
+                if source_pid:
+                    src_row = conn.execute("SELECT api_key FROM model_profiles WHERE id = ?", (source_pid,)).fetchone()
+                    if src_row:
+                        api_key = src_row["api_key"] or ""
+            else:
+                api_key = str(raw_key).strip()
+            reasoning_effort = req_effort
             cnt = int(conn.execute("SELECT COUNT(*) FROM model_profiles").fetchone()[0])
             set_active = bool(payload.get("is_active", cnt == 0))
             with conn:
@@ -727,8 +766,8 @@ def upsert_model_profile(
                 conn.execute(
                     """
                     INSERT INTO model_profiles
-                        (id, name, mode, provider, api_base, api_key, model_name, context_profile, is_active, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        (id, name, mode, provider, api_base, api_key, model_name, context_profile, reasoning_effort, is_active, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         pid,
@@ -739,6 +778,7 @@ def upsert_model_profile(
                         api_key,
                         model_name,
                         context_profile,
+                        reasoning_effort,
                         1 if set_active else 0,
                         now,
                     ),
@@ -771,6 +811,7 @@ def activate_model_profile(
         conn.close()
 
     cur_cfg = model_adapter.load_model_settings(config_io.load_config(cfg_path))
+    updated_effort = updated["reasoning_effort"] if "reasoning_effort" in set(updated.keys()) else "auto"
     model_adapter.save_model_settings(
         {
             "mode": updated["mode"],
@@ -779,6 +820,7 @@ def activate_model_profile(
             "api_key": updated["api_key"] or "",
             "model_name": updated["model_name"],
             "context_profile": updated["context_profile"] or "auto",
+            "reasoning_effort": model_adapter.normalize_reasoning_effort(updated_effort),
             "strict_offline": cur_cfg["strict_offline"],
             "prompt_preset": cur_cfg["prompt_preset"],
             "custom_system_prompt": cur_cfg["custom_system_prompt"],
