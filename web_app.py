@@ -39,7 +39,7 @@ from app_paths import (
 from vector_engine import KnowledgeEngine
 
 app = FastAPI(title="星空本地知识大脑")
-engine = KnowledgeEngine(auto_load=True)
+engine = KnowledgeEngine(auto_load=False)
 
 INDEX_HTML_PATH = APP_DIR / "index.html"
 MARKED_JS_PATH = APP_DIR / "marked.min.js"
@@ -178,64 +178,75 @@ def get_system_info():
     upload_dir = get_upload_dir()
     upload_dir.mkdir(parents=True, exist_ok=True)
 
-    # 优先从已建库 SQLite 统计每个知识源的已索引文档数，避免每次刷新对大盘符全盘递归遍历
-    indexed_file_paths: List[str] = []
+    # 优先从已建库 SQLite 直接统计每个知识源的已索引文档数（纯 SQLite 查询，十万级文档也毫秒级响应）
     db_file = get_db_file()
-    if db_file.exists():
-        try:
-            conn = sqlite3.connect(str(db_file))
-            try:
-                indexed_file_paths = [
-                    os.path.normcase(os.path.abspath(r[0]))
-                    for r in conn.execute("SELECT file_path FROM files").fetchall()
-                    if r and r[0]
-                ]
-            finally:
-                conn.close()
-        except Exception:
-            indexed_file_paths = []
-
+    has_db_files = stats["total_files"] > 0 and db_file.exists()
     sources = []
-    if cfg.has_section("KNOWLEDGE_SOURCES"):
-        for k, v in cfg.items("KNOWLEDGE_SOURCES"):
-            v = (v or "").strip()
-            if not v:
-                continue
-            exists = os.path.exists(v)
-            doc_cnt = 0
-            if exists:
-                norm_root = os.path.normcase(os.path.abspath(v))
-                prefix = norm_root if norm_root.endswith(os.sep) else norm_root + os.sep
-                doc_cnt = sum(1 for p in indexed_file_paths if p == norm_root or p.startswith(prefix))
-                if doc_cnt == 0 and not indexed_file_paths:
-                    # 首次尚未建库时仅做轻量有限探测（不跟随符号链接，上限 200 目录防止卡死）
-                    try:
-                        walked_dirs = 0
-                        for root, dirs, files in os.walk(v, followlinks=False):
-                            walked_dirs += 1
-                            if walked_dirs > 200:
-                                break
-                            dirs[:] = [
-                                d
-                                for d in dirs
-                                if d.lower() not in indexer.IGNORE_DIRS_LOWER
-                                and not d.startswith(".")
-                                and not os.path.islink(os.path.join(root, d))
-                            ]
-                            for fl in files:
-                                if os.path.splitext(fl)[1].lower() in security_utils.ALLOWED_EXTENSIONS:
-                                    doc_cnt += 1
-                    except OSError:
-                        pass
-            sources.append(
-                {
-                    "id": k,
-                    "path": v,
-                    "name": os.path.basename(v.rstrip("/\\")) or v,
-                    "exists": exists,
-                    "doc_count": doc_cnt,
-                }
-            )
+    conn_stat = None
+    if has_db_files:
+        try:
+            conn_stat = sqlite3.connect(str(db_file))
+        except Exception:
+            conn_stat = None
+
+    try:
+        if cfg.has_section("KNOWLEDGE_SOURCES"):
+            for k, v in cfg.items("KNOWLEDGE_SOURCES"):
+                v = (v or "").strip()
+                if not v:
+                    continue
+                exists = os.path.exists(v)
+                doc_cnt = 0
+                if exists:
+                    if conn_stat is not None:
+                        try:
+                            abs_v = os.path.abspath(v)
+                            pref = abs_v if abs_v.endswith(os.sep) else abs_v + os.sep
+                            if os.name == "nt":
+                                row = conn_stat.execute(
+                                    "SELECT COUNT(*) FROM files WHERE lower(file_path) = lower(?) OR lower(file_path) LIKE lower(?)",
+                                    (abs_v, pref.replace("\\", "\\") + "%"),
+                                ).fetchone()
+                            else:
+                                row = conn_stat.execute(
+                                    "SELECT COUNT(*) FROM files WHERE file_path = ? OR file_path LIKE ?",
+                                    (abs_v, pref + "%"),
+                                ).fetchone()
+                            doc_cnt = int(row[0]) if row else 0
+                        except Exception:
+                            doc_cnt = 0
+                    elif not has_db_files:
+                        # 首次尚未建库时仅做轻量有限探测（不跟随符号链接，上限 200 目录防止卡死）
+                        try:
+                            walked_dirs = 0
+                            for root, dirs, files in os.walk(v, followlinks=False):
+                                walked_dirs += 1
+                                if walked_dirs > 200:
+                                    break
+                                dirs[:] = [
+                                    d
+                                    for d in dirs
+                                    if d.lower() not in indexer.IGNORE_DIRS_LOWER
+                                    and not d.startswith(".")
+                                    and not os.path.islink(os.path.join(root, d))
+                                ]
+                                for fl in files:
+                                    if os.path.splitext(fl)[1].lower() in security_utils.ALLOWED_EXTENSIONS:
+                                        doc_cnt += 1
+                        except OSError:
+                            pass
+                sources.append(
+                    {
+                        "id": k,
+                        "path": v,
+                        "name": os.path.basename(v.rstrip("/\\")) or v,
+                        "exists": exists,
+                        "doc_count": doc_cnt,
+                    }
+                )
+    finally:
+        if conn_stat is not None:
+            conn_stat.close()
 
     port = cfg.getint("SYSTEM", "port", fallback=8000)
     exclude_rules = config_io.get_exclude_rules(cfg_file)

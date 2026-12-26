@@ -131,19 +131,8 @@ class KnowledgeEngine:
     def load(self) -> None:
         docs_file = get_docs_file()
         vec_file = get_vectors_file()
+        db_file = get_db_file()
         self._last_loaded_dir = str(docs_file.parent)
-
-        if docs_file.exists():
-            try:
-                with open(docs_file, "r", encoding="utf-8") as f:
-                    self.documents = json.load(f)
-                self._last_loaded_mtime = docs_file.stat().st_mtime
-            except Exception as e:
-                print(f"[WARN] 加载 documents.json 失败: {e}")
-                self.documents = []
-        else:
-            self.documents = []
-            self._last_loaded_mtime = 0.0
 
         if vec_file.exists():
             try:
@@ -154,16 +143,50 @@ class KnowledgeEngine:
         else:
             self.vectors = None
 
+        # 当 documents.json 超过 30MB 时（如十万级文档扫描），绝不把巨型 JSON 同步读入内存，
+        # 防止启动超时或 OOM；纯 SQLite FTS5 毫秒直搜零内存负担。
+        max_json_bytes = 30 * 1024 * 1024
+        should_load_json = False
+        if docs_file.exists():
+            try:
+                sz = docs_file.stat().st_size
+                if sz <= max_json_bytes:
+                    should_load_json = True
+                else:
+                    print(f"[INFO] documents.json 体积较大 ({sz / (1024 * 1024):.1f} MB)，已切换为纯 SQLite 按需检索模式以保证秒级启动。")
+            except OSError:
+                should_load_json = False
+
+        if should_load_json:
+            try:
+                with open(docs_file, "r", encoding="utf-8") as f:
+                    self.documents = json.load(f)
+                self._last_loaded_mtime = docs_file.stat().st_mtime
+            except Exception as e:
+                print(f"[WARN] 加载 documents.json 失败: {e}")
+                self.documents = []
+        else:
+            self.documents = []
+            try:
+                self._last_loaded_mtime = docs_file.stat().st_mtime if docs_file.exists() else 0.0
+            except OSError:
+                self._last_loaded_mtime = 0.0
+
     def _check_and_reload(self) -> None:
         docs_file = get_docs_file()
+        vec_file = get_vectors_file()
+        db_file = get_db_file()
         cur_dir = str(docs_file.parent)
         if cur_dir != self._last_loaded_dir:
             self.load()
             return
+        if db_file.exists() and not vec_file.exists():
+            # SQLite-only 模式下无需每次重载 documents.json
+            return
         if docs_file.exists():
             try:
                 mtime = docs_file.stat().st_mtime
-                if mtime > self._last_loaded_mtime or (len(self.documents) == 0 and mtime > 0):
+                if mtime > self._last_loaded_mtime or (len(self.documents) == 0 and vec_file.exists() and mtime > 0):
                     self.load()
             except OSError:
                 pass
@@ -172,9 +195,10 @@ class KnowledgeEngine:
             self.vectors = None
 
     def get_index_stats(self) -> Dict[str, Any]:
-        self._check_and_reload()
         db_file = get_db_file()
+        vec_file = get_vectors_file()
         total_files = 0
+        total_chunks = 0
         warnings: List[Dict[str, str]] = []
         if db_file.exists():
             try:
@@ -182,8 +206,9 @@ class KnowledgeEngine:
                 conn.row_factory = sqlite3.Row
                 try:
                     total_files = int(conn.execute("SELECT COUNT(*) FROM files").fetchone()[0])
+                    total_chunks = int(conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0])
                     w_rows = conn.execute(
-                        "SELECT file_name, file_path, warning FROM files WHERE warning != ''"
+                        "SELECT file_name, file_path, warning FROM files WHERE warning != '' LIMIT 200"
                     ).fetchall()
                     warnings = [
                         {"file_name": r["file_name"], "source": r["file_path"], "warning": r["warning"]}
@@ -193,15 +218,24 @@ class KnowledgeEngine:
                     conn.close()
             except Exception:
                 pass
-        if total_files == 0 and self.documents:
-            total_files = len({d.get("source", d.get("file_name", "")) for d in self.documents})
+        else:
+            self._check_and_reload()
+            total_chunks = len(self.documents)
+            if self.documents:
+                total_files = len({d.get("source", d.get("file_name", "")) for d in self.documents})
+
+        if vec_file.exists() and self.vectors is None:
+            try:
+                self.vectors = np.load(str(vec_file))
+            except Exception:
+                self.vectors = None
 
         has_vectors = self.vectors is not None and len(self.vectors) > 0
         matrix_shape = list(self.vectors.shape) if has_vectors else [0, 0]
         return {
-            "has_index": len(self.documents) > 0 or db_file.exists(),
+            "has_index": total_chunks > 0 or total_files > 0 or len(self.documents) > 0,
             "total_files": total_files,
-            "total_chunks": len(self.documents),
+            "total_chunks": total_chunks if total_chunks > 0 else len(self.documents),
             "vector_ready": has_vectors,
             "embed_model_cached": is_local_embed_model_cached(),
             "embed_model_loaded": self.embed_model is not None,

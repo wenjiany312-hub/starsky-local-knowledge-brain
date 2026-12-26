@@ -922,7 +922,11 @@ def _atomic_write_npy(target: Path, arr: np.ndarray) -> None:
         raise
 
 
-def _sync_documents_json_from_sqlite(conn: sqlite3.Connection, docs_file: Path) -> List[Dict[str, Any]]:
+def _sync_documents_json_from_sqlite(conn: sqlite3.Connection, docs_file: Path, max_json_chunks: int = 50000) -> List[Dict[str, Any]]:
+    total_chunks = int(conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0])
+    if total_chunks > max_json_chunks:
+        # 超大规模索引（> 5万切片）直接以 SQLite 为唯一主库，避免写出数百 MB 的冗余 JSON 镜像拖慢启动与内存
+        return []
     rows = conn.execute(
         "SELECT id, file_path, file_name, category, location, chunk_index, content FROM chunks ORDER BY id ASC"
     ).fetchall()
@@ -1366,6 +1370,7 @@ def build_index(
 
         # 读取当前已提交的全量切片（无论完成还是取消，均保证 SQLite 与 documents.json 一致无损坏）
         all_docs = _sync_documents_json_from_sqlite(conn, docs_file)
+        total_chunks_count = int(conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0])
         indexed_files_total = int(conn.execute("SELECT COUNT(*) FROM files WHERE chunk_count > 0").fetchone()[0])
     finally:
         conn.close()
@@ -1382,7 +1387,7 @@ def build_index(
         pct = 25 + int((processed_count / max(1, len(candidate_files))) * 40)
         msg = (
             f"扫描已安全取消（已处理 {processed_count}/{len(candidate_files)} 份，"
-            f"当前保留 {len(all_docs)} 条有效检索切片，已有索引保持完整未受损）。"
+            f"当前保留 {total_chunks_count} 条有效检索切片，已有索引保持完整未受损）。"
         )
         emit(
             "cancelled",
@@ -1393,7 +1398,7 @@ def build_index(
                 "processed": processed_count,
                 "total": len(candidate_files),
                 "files": indexed_files_total,
-                "chunks": len(all_docs),
+                "chunks": total_chunks_count,
                 "parsed_files": parsed_files,
                 "reused_files": reused_files,
                 "removed_files": removed_files,
