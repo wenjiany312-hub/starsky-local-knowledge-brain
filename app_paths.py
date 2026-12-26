@@ -96,6 +96,10 @@ def get_db_file() -> Path:
     return get_brain_data_dir() / "index.sqlite"
 
 
+def get_workspace_db_file() -> Path:
+    return get_brain_data_dir() / "workspace.db"
+
+
 def get_upload_dir() -> Path:
     return get_data_dir() / "knowledge_files"
 

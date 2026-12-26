@@ -21,6 +21,7 @@ import config_io
 import exporter
 import indexer
 import model_adapter
+import notes_store
 import security_utils
 from app_paths import (
     APP_DIR,
@@ -275,9 +276,23 @@ async def search_local_api(req: Request):
     top_k = int(body.get("top_k") or 12)
     scope_paths = body.get("scope_paths") or []
     use_vector = str(body.get("use_vector") or "auto")
+    record_history = bool(body.get("record_history", True))
     if not isinstance(scope_paths, list):
         scope_paths = []
-    return engine.search_local(query=query, top_k=top_k, scope_paths=scope_paths, use_vector=use_vector)
+    out = engine.search_local(query=query, top_k=top_k, scope_paths=scope_paths, use_vector=use_vector)
+    if record_history and query:
+        scope_summary = f"限定 {len(scope_paths)} 项" if scope_paths else "全部文档"
+        try:
+            notes_store.record_search_history(
+                query=query,
+                mode="search",
+                scope_summary=scope_summary,
+                hit_count=len(out.get("results") or []),
+                search_ms=float(out.get("search_ms") or 0.0),
+            )
+        except Exception:
+            pass
+    return out
 
 
 @app.post("/api/ask_stream")
@@ -289,6 +304,25 @@ async def ask_stream_api(req: Request):
     top_k = body.get("top_k")
     if not isinstance(scope_paths, list):
         scope_paths = []
+
+    if q:
+        if selected_chunks:
+            scope_summary = f"精选 {len(selected_chunks)} 条片段"
+        elif scope_paths:
+            scope_summary = f"限定 {len(scope_paths)} 项"
+        else:
+            scope_summary = "全部文档"
+        try:
+            notes_store.record_search_history(
+                query=q,
+                mode="ai",
+                scope_summary=scope_summary,
+                hit_count=len(selected_chunks) if selected_chunks else 0,
+                search_ms=0.0,
+            )
+        except Exception:
+            pass
+
     return StreamingResponse(
         engine.ask_stream(q, top_k=top_k, scope_paths=scope_paths, selected_chunks=selected_chunks),
         media_type="application/x-ndjson",
@@ -544,94 +578,90 @@ def get_catalog_api():
     }
 
 
-# --- 便签贴 CRUD (Keep 风格持久化存储) ---
-
-def _load_notes() -> List[Dict[str, Any]]:
-    nf = get_notes_file()
-    if not nf.exists():
-        return []
-    try:
-        data = json.loads(nf.read_text(encoding="utf-8"))
-        return data if isinstance(data, list) else []
-    except Exception:
-        return []
+# --- 便签贴 CRUD (本地 SQLite 持久化与分类归档) ---
 
 
 @app.get("/api/notes")
-def list_notes_api():
-    notes = _load_notes()
-    notes.sort(key=lambda n: (not bool(n.get("pinned", False)), -float(n.get("updated_at", 0))))
-    return {"notes": notes}
+def list_notes_api(category: str = "", tag: str = "", q: str = "", pinned: str = ""):
+    pinned_bool = None
+    if pinned.lower() in {"1", "true", "yes"}:
+        pinned_bool = True
+    elif pinned.lower() in {"0", "false", "no"}:
+        pinned_bool = False
+    notes = notes_store.list_notes(category=category, tag=tag, q=q, pinned=pinned_bool)
+    meta = notes_store.get_note_categories()
+    return {"notes": notes, "categories": meta["categories"], "tags": meta["tags"], "total": meta["total"]}
+
+
+@app.get("/api/notes/categories")
+def list_note_categories_api():
+    return notes_store.get_note_categories()
 
 
 @app.post("/api/notes")
 async def create_note_api(req: Request):
     body = await req.json()
-    content = str(body.get("content") or "").strip()
-    title = str(body.get("title") or "").strip()
-    if not content and not title:
-        return JSONResponse({"status": "error", "message": "便签标题和内容不能同时为空"}, status_code=400)
-    color = str(body.get("color") or "amber")
-    if color not in {"amber", "blue", "sage", "stone"}:
-        color = "amber"
-    tags = body.get("tags") or []
-    if isinstance(tags, str):
-        tags = [t.strip() for t in tags.split(",") if t.strip()]
-    tags = [str(t).strip()[:24] for t in tags if str(t).strip()][:8]
-
-    now = time.time()
-    note = {
-        "id": uuid.uuid4().hex[:12],
-        "title": title[:120] or content[:28].replace("\n", " "),
-        "content": content,
-        "color": color,
-        "tags": tags,
-        "pinned": bool(body.get("pinned", False)),
-        "source": str(body.get("source") or ""),
-        "file_name": str(body.get("file_name") or ""),
-        "location": str(body.get("location") or ""),
-        "created_at": now,
-        "updated_at": now,
-    }
-    notes = _load_notes()
-    notes.insert(0, note)
-    _atomic_write_json(get_notes_file(), notes)
-    return {"status": "ok", "note": note}
+    try:
+        note = notes_store.create_note(body)
+        return {"status": "ok", "note": note}
+    except ValueError as e:
+        return JSONResponse({"status": "error", "message": str(e)}, status_code=400)
 
 
 @app.put("/api/notes/{note_id}")
 async def update_note_api(note_id: str, req: Request):
     body = await req.json()
-    notes = _load_notes()
-    for n in notes:
-        if n.get("id") == note_id:
-            if "title" in body:
-                n["title"] = str(body["title"] or "").strip()[:120]
-            if "content" in body:
-                n["content"] = str(body["content"] or "").strip()
-            if "color" in body and body["color"] in {"amber", "blue", "sage", "stone"}:
-                n["color"] = body["color"]
-            if "pinned" in body:
-                n["pinned"] = bool(body["pinned"])
-            if "tags" in body:
-                tags = body["tags"] or []
-                if isinstance(tags, str):
-                    tags = [t.strip() for t in tags.split(",") if t.strip()]
-                n["tags"] = [str(t).strip()[:24] for t in tags if str(t).strip()][:8]
-            n["updated_at"] = time.time()
-            _atomic_write_json(get_notes_file(), notes)
-            return {"status": "ok", "note": n}
-    return JSONResponse({"status": "error", "message": "未找到该便签"}, status_code=404)
+    updated = notes_store.update_note(note_id, body)
+    if updated is None:
+        return JSONResponse({"status": "error", "message": "未找到该便签"}, status_code=404)
+    return {"status": "ok", "note": updated}
 
 
 @app.delete("/api/notes/{note_id}")
 def delete_note_api(note_id: str):
-    notes = _load_notes()
-    new_notes = [n for n in notes if n.get("id") != note_id]
-    if len(new_notes) == len(notes):
+    if not notes_store.delete_note(note_id):
         return JSONResponse({"status": "error", "message": "未找到该便签"}, status_code=404)
-    _atomic_write_json(get_notes_file(), new_notes)
     return {"status": "ok"}
+
+
+# --- 查找历史本地持久化与收藏归类 ---
+
+
+@app.get("/api/search/history")
+def list_search_history_api(starred: str = "", category: str = "", q: str = "", limit: int = 80):
+    starred_bool = None
+    if starred.lower() in {"1", "true", "yes"}:
+        starred_bool = True
+    elif starred.lower() in {"0", "false", "no"}:
+        starred_bool = False
+    return notes_store.list_search_history(starred=starred_bool, category=category, q=q, limit=limit)
+
+
+@app.post("/api/search/history/{hist_id}/star")
+async def star_search_history_api(hist_id: str, req: Request):
+    try:
+        body = await req.json()
+    except Exception:
+        body = {}
+    starred = body.get("starred") if "starred" in body else None
+    category = body.get("category") if "category" in body else None
+    updated = notes_store.star_search_history(hist_id, starred=starred, category=category)
+    if updated is None:
+        return JSONResponse({"status": "error", "message": "未找到该检索历史"}, status_code=404)
+    return {"status": "ok", "item": updated}
+
+
+@app.delete("/api/search/history/{hist_id}")
+def delete_search_history_item_api(hist_id: str):
+    if not notes_store.delete_search_history_item(hist_id):
+        return JSONResponse({"status": "error", "message": "未找到该检索历史"}, status_code=404)
+    return {"status": "ok"}
+
+
+@app.delete("/api/search/history")
+def clear_search_history_api(keep_starred: bool = False):
+    deleted = notes_store.clear_search_history(keep_starred=keep_starred)
+    return {"status": "ok", "deleted": deleted}
 
 
 # --- 对话历史 ---

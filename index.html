@@ -172,7 +172,195 @@
       flex-shrink: 0;
     }
     .icon-btn:hover { background: var(--bg-hover); color: var(--ink); }
+    .icon-btn.active { background: var(--accent-soft); color: var(--accent); }
     .icon-btn.danger:hover { background: var(--red-bg); color: var(--red-ink); }
+    .icon-btn.with-badge { position: relative; }
+    .icon-badge-dot {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      min-width: 15px;
+      height: 15px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 9.5px;
+      font-weight: 700;
+      line-height: 15px;
+      text-align: center;
+      pointer-events: none;
+    }
+    .icon-badge-dot.zero { display: none; }
+    .focus-pill-btn {
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .focus-pill-btn:hover { border-color: var(--border-strong); color: var(--ink); }
+    .focus-pill-btn.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+
+    /* 专注全屏阅读模式 */
+    .workspace.focus-mode .search-box-wrap,
+    .workspace.focus-mode .results-list,
+    .workspace.focus-mode .ai-feed-inner,
+    .workspace.focus-mode .ai-composer {
+      max-width: 960px;
+    }
+    .workspace.focus-mode .search-body,
+    .workspace.focus-mode .ai-feed {
+      padding-left: 48px;
+      padding-right: 48px;
+    }
+
+    /* 单条长文案全屏阅读弹窗 */
+    .reader-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 20, 28, 0.56);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 95;
+    }
+    .reader-backdrop.visible { display: flex; }
+    .reader-sheet {
+      width: min(980px, 96vw);
+      height: min(90vh, 920px);
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .reader-head {
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: var(--bg-subtle);
+    }
+    .reader-title-wrap { min-width: 0; flex: 1; }
+    .reader-title { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+    .reader-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+    .reader-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .font-seg {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--bg-surface);
+      overflow: hidden;
+    }
+    .font-seg button {
+      padding: 4px 8px;
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+    }
+    .font-seg button.active { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+    .reader-body-wrap {
+      flex: 1;
+      overflow-y: auto;
+      padding: 32px clamp(24px, 6vw, 72px) 48px;
+    }
+    .reader-prose {
+      max-width: 760px;
+      margin: 0 auto;
+      color: var(--ink);
+      line-height: 1.88;
+      word-break: break-word;
+    }
+    .reader-prose.size-sm { font-size: 14px; }
+    .reader-prose.size-md { font-size: 16px; }
+    .reader-prose.size-lg { font-size: 18.5px; }
+    .reader-prose.plain-text { white-space: pre-wrap; }
+
+    /* 便签增强与查找历史 */
+    .note-card.sky { background: var(--note-blue); border-color: var(--note-blue-border); }
+    .note-card.slate { background: var(--note-stone); border-color: var(--note-stone-border); }
+    .color-dot.sky { background: #bfdbfe; }
+    .color-dot.slate { background: #d6d3cd; }
+    .note-card.checked { outline: 2px solid var(--accent); }
+    .note-search-row { padding: 8px 12px 0; }
+    .note-batch-bar {
+      padding: 8px 12px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-subtle);
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+    .note-batch-bar.visible { display: flex; }
+    .note-cat-tag {
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--ink-secondary);
+    }
+    .history-toolbar {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--bg-subtle);
+    }
+    .history-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .history-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      background: var(--bg-surface);
+      transition: border-color 0.14s;
+    }
+    .history-card:hover { border-color: var(--border-strong); }
+    .history-card.starred { border-color: var(--note-amber-border); background: var(--note-amber); }
+    .history-query { font-size: 13px; font-weight: 650; color: var(--ink); word-break: break-word; cursor: pointer; }
+    .history-query:hover { color: var(--accent); }
+    .history-meta {
+      margin-top: 5px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+    .history-actions {
+      margin-top: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
 
     .quick-cmd-btn {
       height: 32px;
@@ -1311,16 +1499,15 @@
     </div>
 
     <div class="topbar-right">
+      <button type="button" class="focus-pill-btn" id="btnFocusMode" title="一键收起左右双栏，进入专注阅读模式 (Esc 退出)">
+        <span>⛶ 专注</span>
+      </button>
       <button type="button" class="boundary-badge green" id="btnBoundaryBadge" title="点击管理数据边界与模型隐私设置">
         <span class="boundary-dot"></span>
         <span id="boundaryText">纯本地离线</span>
       </button>
       <button type="button" class="model-pill" id="btnModelPill" title="点击切换或配置模型">
         <span id="activeModelLabel">本地直搜就绪</span>
-      </button>
-      <button type="button" class="drawer-toggle-btn active" id="btnToggleDrawer" title="展开/收起便签贴与原文溯源">
-        <span>📌 便签 / 溯源</span>
-        <span class="count-pill" id="notesCountBadge">0</span>
       </button>
       <button type="button" class="icon-btn" id="btnOpenSettings" title="模型与隐私设置" aria-label="设置">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -1331,6 +1518,10 @@
       </button>
       <button type="button" class="icon-btn danger" id="btnShutdown" title="停止本地服务" aria-label="停止服务">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+      </button>
+      <button type="button" class="icon-btn with-badge active" id="btnToggleDrawer" title="收起/展开右侧便签、溯源与历史栏" aria-label="切换右侧便签栏">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="15" y1="4" x2="15" y2="20"/></svg>
+        <span class="icon-badge-dot zero" id="notesCountBadge">0</span>
       </button>
     </div>
   </header>
@@ -1477,39 +1668,66 @@
       </section>
     </main>
 
-    <!-- 右侧按需抽屉：便签贴 + 原文溯源 -->
+    <!-- 右侧按需抽屉：便签贴 + 原文溯源 + 查找历史 -->
     <aside class="right-drawer" id="rightDrawer">
       <div class="drawer-tabs">
-        <button type="button" class="drawer-tab active" data-drawer="notes" id="tabDrawerNotes">📌 便签贴</button>
-        <button type="button" class="drawer-tab" data-drawer="source" id="tabDrawerSource">🔎 原文溯源</button>
+        <button type="button" class="drawer-tab active" data-drawer="notes" id="tabDrawerNotes">📌 便签</button>
+        <button type="button" class="drawer-tab" data-drawer="source" id="tabDrawerSource">🔎 溯源</button>
+        <button type="button" class="drawer-tab" data-drawer="history" id="tabDrawerHistory">🕒 历史</button>
       </div>
 
       <!-- 便签贴面板 -->
       <div class="drawer-pane active" id="paneNotes">
         <div class="note-composer">
-          <input type="text" class="field-input" id="noteTitleInput" placeholder="便签标题（可选）">
-          <textarea class="field-textarea" id="noteContentInput" rows="2" placeholder="随手记一条结论、待办或灵感..."></textarea>
-          <input type="text" class="field-input" id="noteTagsInput" placeholder="标签，多个用逗号分隔（如：复盘, 指标）">
+          <div style="display:flex;gap:6px">
+            <input type="text" class="field-input" id="noteTitleInput" placeholder="便签标题（可选）" style="flex:1">
+            <input type="text" class="field-input" id="noteCategoryInput" list="noteCategoryOptions" placeholder="分类（默认）" style="width:104px">
+            <datalist id="noteCategoryOptions">
+              <option value="默认"></option>
+              <option value="运营思路"></option>
+              <option value="选品摘录"></option>
+              <option value="知识归档"></option>
+            </datalist>
+          </div>
+          <textarea class="field-textarea" id="noteContentInput" rows="2" placeholder="随手记一条结论、待办或灵感（持久化到本地 SQLite）..."></textarea>
+          <input type="text" class="field-input" id="noteTagsInput" placeholder="标签，逗号分隔（如：复盘, 指标）">
           <div class="note-composer-foot">
             <div class="color-dots" id="noteColorDots">
               <button type="button" class="color-dot amber active" data-color="amber" title="琥珀"></button>
-              <button type="button" class="color-dot blue" data-color="blue" title="雾蓝"></button>
+              <button type="button" class="color-dot sky" data-color="sky" title="雾蓝"></button>
               <button type="button" class="color-dot sage" data-color="sage" title="鼠尾草绿"></button>
-              <button type="button" class="color-dot stone" data-color="stone" title="暖灰"></button>
+              <button type="button" class="color-dot slate" data-color="slate" title="暖灰"></button>
             </div>
             <button type="button" class="btn btn-primary btn-xs" id="btnAddNote">保存便签</button>
           </div>
         </div>
 
+        <div class="note-search-row">
+          <input type="text" class="field-input" id="noteSearchInput" placeholder="🔍 搜索便签标题、正文或标签...">
+        </div>
+
         <div class="note-filter-bar">
-          <div class="tag-pills" id="noteTagFilterPills">
-            <button type="button" class="tag-pill active" data-tag="">全部</button>
+          <div class="tag-pills" id="noteCategoryFilterPills">
+            <button type="button" class="tag-pill active" data-cat="">全部分类</button>
           </div>
-          <button type="button" class="btn btn-xs" id="btnExportNotes">📤 导出合集</button>
+          <button type="button" class="btn btn-xs" id="btnExportNotes">📤 导出</button>
+        </div>
+
+        <div class="note-filter-bar" id="noteTagBarWrap" style="padding-top:4px;padding-bottom:6px">
+          <div class="tag-pills" id="noteTagFilterPills"></div>
         </div>
 
         <div class="notes-list" id="notesList">
           <div class="empty-hint">暂无便签。<br>可在此随手记录，或在直搜结果 / AI 回答中点击「贴入便签」。</div>
+        </div>
+
+        <div class="note-batch-bar" id="notesBatchBar">
+          <span id="notesBatchCount">已选 0 条</span>
+          <div style="display:flex;gap:5px">
+            <button type="button" class="btn btn-primary btn-xs" id="btnNotesBatchAi">✨ AI 汇总</button>
+            <button type="button" class="btn btn-xs" id="btnNotesBatchExport">📤 合并导出</button>
+            <button type="button" class="btn btn-xs" id="btnNotesBatchClear">取消</button>
+          </div>
         </div>
       </div>
 
@@ -1517,6 +1735,24 @@
       <div class="drawer-pane" id="paneSource">
         <div class="source-viewer" id="sourceViewerContent">
           <div class="empty-hint">点击任意直搜卡片的「原文溯源」，或点击 AI 回答中的行内脚标 [1][2]，即可在此查看完整切片原文并一键定位原文件。</div>
+        </div>
+      </div>
+
+      <!-- 查找历史面板 -->
+      <div class="drawer-pane" id="paneHistory">
+        <div class="history-toolbar">
+          <input type="text" class="field-input" id="historySearchInput" placeholder="🔍 筛选历史检索词或分类...">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">
+            <div class="tag-pills" id="historyStarFilterPills">
+              <button type="button" class="tag-pill active" data-starred="">全部</button>
+              <button type="button" class="tag-pill" data-starred="1">⭐ 仅收藏</button>
+            </div>
+            <button type="button" class="btn btn-xs" id="btnClearSearchHistory">清空历史</button>
+          </div>
+          <div class="tag-pills" id="historyCategoryPills"></div>
+        </div>
+        <div class="history-list" id="searchHistoryList">
+          <div class="empty-hint">暂无查找历史。<br>每次本地直搜或 AI 整理都会自动沉淀到此，方便一键复查与收藏归类。</div>
         </div>
       </div>
     </aside>
@@ -1690,6 +1926,103 @@
     </div>
   </div>
 
+  <!-- 单条长文案全屏专注阅读弹窗 -->
+  <div class="reader-backdrop" id="readerModal" role="dialog" aria-modal="true" aria-label="全屏专注阅读">
+    <div class="reader-sheet">
+      <div class="reader-head">
+        <div class="reader-title-wrap">
+          <div class="reader-title" id="readerTitle">全屏专注阅读</div>
+          <div class="reader-meta" id="readerMeta"></div>
+        </div>
+        <div class="reader-tools">
+          <div class="font-seg" id="readerFontSeg" title="调整阅读字号">
+            <button type="button" data-font-size="sm">小</button>
+            <button type="button" class="active" data-font-size="md">中</button>
+            <button type="button" data-font-size="lg">大</button>
+          </div>
+          <button type="button" class="btn btn-xs" id="btnReaderCopy">📋 复制全文</button>
+          <button type="button" class="btn btn-xs" id="btnReaderClip">📌 贴入便签</button>
+          <button type="button" class="btn btn-xs" id="btnReaderExport">📤 导出</button>
+          <button type="button" class="btn btn-xs" id="btnCloseReader">✕ 关闭 (Esc)</button>
+        </div>
+      </div>
+      <div class="reader-body-wrap">
+        <div class="reader-prose size-md" id="readerBody"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 编辑便签 Modal -->
+  <div class="modal-backdrop" id="editNoteModal">
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h2>编辑便签与归类</h2>
+        <button type="button" class="icon-btn" data-close-modal="editNoteModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editNoteId">
+        <div class="form-group">
+          <label class="form-label" for="editNoteTitle">标题</label>
+          <input type="text" class="field-input" id="editNoteTitle">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="editNoteCategory">分类 / 文件夹</label>
+          <input type="text" class="field-input" id="editNoteCategory" list="noteCategoryOptions" placeholder="如：运营思路 / 选品摘录">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="editNoteContent">正文内容</label>
+          <textarea class="field-textarea" id="editNoteContent" rows="5"></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="editNoteTags">标签（逗号分隔）</label>
+          <input type="text" class="field-input" id="editNoteTags">
+        </div>
+        <div class="form-group">
+          <span class="form-label">便签色标</span>
+          <div class="color-dots" id="editNoteColorDots">
+            <button type="button" class="color-dot amber" data-color="amber" title="琥珀"></button>
+            <button type="button" class="color-dot sky" data-color="sky" title="雾蓝"></button>
+            <button type="button" class="color-dot sage" data-color="sage" title="鼠尾草绿"></button>
+            <button type="button" class="color-dot slate" data-color="slate" title="暖灰"></button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" data-close-modal="editNoteModal">取消</button>
+        <button type="button" class="btn btn-primary" id="btnSaveEditNote">保存修改</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 收藏/归类查找历史 Modal -->
+  <div class="modal-backdrop" id="starHistoryModal">
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h2>收藏与归类检索词</h2>
+        <button type="button" class="icon-btn" data-close-modal="starHistoryModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="starHistId">
+        <div class="form-group">
+          <span class="form-label">检索词</span>
+          <div id="starHistQueryPreview" style="font-size:13px;color:var(--ink-secondary);background:var(--bg-subtle);padding:8px 10px;border-radius:8px"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="starHistCategory">归类标签</label>
+          <input type="text" class="field-input" id="starHistCategory" list="noteCategoryOptions" placeholder="如：常用词 / 运营指标 / 选品核查">
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
+          <input type="checkbox" id="starHistChecked" checked>
+          <span>设为 ⭐ 收藏（置顶显示且清空普通历史时保留）</span>
+        </label>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" data-close-modal="starHistoryModal">取消</button>
+        <button type="button" class="btn btn-primary" id="btnSaveStarHistory">保存</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast 堆叠容器 -->
   <div class="toast-stack" id="toastStack"></div>
 
@@ -1703,6 +2036,9 @@
       const state = {
         mode: "search",
         theme: localStorage.getItem("starsky_theme") || "light",
+        rightCollapsed: localStorage.getItem("starsky_right_collapsed") === "1",
+        focusMode: false,
+        preFocusLayout: { left: false, right: false },
         systemInfo: null,
         modelConfig: null,
         catalog: { folders: [], total_files: 0, total_chunks: 0 },
@@ -1710,10 +2046,23 @@
         lastSearch: null,            // { query, results, search_ms, mode }
         selectedResultIds: new Set(),
         aiSelectedChunks: [],        // 从直搜勾选送入 AI 的片段
-        history: [],                 // [{ id, query, answer, thinking, citations, search_ms, model_name, boundary, error }]
+        history: [],                 // AI 对话历史
         notes: [],
+        noteCategories: [],
+        noteTags: [],
         noteColor: "amber",
+        noteCategoryFilter: "",
         noteTagFilter: "",
+        noteSearchQuery: "",
+        selectedNoteIds: new Set(),
+        editNoteColor: "amber",
+        searchHistory: [],
+        historyCategories: [],
+        historyStarOnly: false,
+        historyCategoryFilter: "",
+        historySearchQuery: "",
+        readerPayload: null,
+        readerFontSize: localStorage.getItem("starsky_reader_font") || "md",
         activeSourceItem: null,
         contextTargetFile: null,
         exportPayload: null,
@@ -1772,16 +2121,81 @@
         }
       }
 
+      function applyRightDrawerState(collapsed, persist) {
+        state.rightCollapsed = Boolean(collapsed);
+        $("rightDrawer").classList.toggle("collapsed", state.rightCollapsed);
+        $("btnToggleDrawer").classList.toggle("active", !state.rightCollapsed);
+        if (persist !== false) {
+          localStorage.setItem("starsky_right_collapsed", state.rightCollapsed ? "1" : "0");
+        }
+      }
+
+      function toggleFocusMode(forceState) {
+        const next = typeof forceState === "boolean" ? forceState : !state.focusMode;
+        if (next === state.focusMode) return;
+        const ws = document.querySelector(".workspace");
+        if (next) {
+          state.preFocusLayout = {
+            left: $("leftSidebar").classList.contains("collapsed"),
+            right: $("rightDrawer").classList.contains("collapsed")
+          };
+          $("leftSidebar").classList.add("collapsed");
+          applyRightDrawerState(true, false);
+          ws.classList.add("focus-mode");
+          state.focusMode = true;
+        } else {
+          ws.classList.remove("focus-mode");
+          $("leftSidebar").classList.toggle("collapsed", Boolean(state.preFocusLayout.left));
+          applyRightDrawerState(Boolean(state.preFocusLayout.right), false);
+          state.focusMode = false;
+        }
+        $("btnFocusMode").classList.toggle("active", state.focusMode);
+        $("btnFocusMode").textContent = state.focusMode ? "⛶ 退出专注" : "⛶ 专注";
+      }
+
+      function openReaderModal(payload) {
+        state.readerPayload = payload;
+        $("readerTitle").textContent = payload.title || "全屏专注阅读";
+        const meta = $("readerMeta");
+        meta.textContent = "";
+        [payload.category, payload.location, payload.extra].filter(Boolean).forEach((m) => {
+          const span = document.createElement("span");
+          span.className = "meta-tag";
+          span.textContent = String(m);
+          meta.appendChild(span);
+        });
+        const body = $("readerBody");
+        body.className = "reader-prose size-" + state.readerFontSize + (payload.isMarkdown ? " md-body" : " plain-text");
+        if (payload.isMarkdown) {
+          body.innerHTML = S.renderMarkdownSafe(payload.content || "", (payload.citations || []).length);
+        } else {
+          body.textContent = payload.content || "";
+        }
+        document.querySelectorAll("#readerFontSeg button").forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-font-size") === state.readerFontSize);
+        });
+        $("readerModal").classList.add("visible");
+      }
+
+      function closeReaderModal() {
+        $("readerModal").classList.remove("visible");
+      }
+
       function setDrawerTab(tab, ensureOpen) {
         if (ensureOpen) {
-          $("rightDrawer").classList.remove("collapsed");
-          $("btnToggleDrawer").classList.add("active");
+          if (state.focusMode) toggleFocusMode(false);
+          applyRightDrawerState(false, true);
         }
-        const isNotes = tab !== "source";
-        $("tabDrawerNotes").classList.toggle("active", isNotes);
-        $("tabDrawerSource").classList.toggle("active", !isNotes);
-        $("paneNotes").classList.toggle("active", isNotes);
-        $("paneSource").classList.toggle("active", !isNotes);
+        const active = tab === "source" ? "source" : (tab === "history" ? "history" : "notes");
+        $("tabDrawerNotes").classList.toggle("active", active === "notes");
+        $("tabDrawerSource").classList.toggle("active", active === "source");
+        $("tabDrawerHistory").classList.toggle("active", active === "history");
+        $("paneNotes").classList.toggle("active", active === "notes");
+        $("paneSource").classList.toggle("active", active === "source");
+        $("paneHistory").classList.toggle("active", active === "history");
+        if (active === "history") {
+          refreshSearchHistory();
+        }
       }
 
       // --- API 辅助 ---
@@ -2203,6 +2617,7 @@
           state.selectedResultIds.clear();
           updateBatchBar();
           renderSearchResults(res);
+          refreshSearchHistory();
         } catch (err) {
           showToast("检索失败：" + err.message, "error");
         }
@@ -2289,11 +2704,27 @@
           btnNote.addEventListener("click", () => clipToNote({
             title: item.file_name + " · " + (item.location || "摘录"),
             content: item.content,
+            category: item.category || "默认",
             source: item.source,
             file_name: item.file_name,
             location: item.location,
             tags: [item.category, "直搜摘录"].filter(Boolean),
-            color: "blue"
+            color: "sky"
+          }));
+
+          const btnRead = document.createElement("button");
+          btnRead.type = "button";
+          btnRead.className = "btn btn-xs";
+          btnRead.textContent = "⛶ 全屏阅读";
+          btnRead.addEventListener("click", () => openReaderModal({
+            title: item.file_name,
+            category: item.category,
+            location: item.location,
+            extra: "相关度 " + Math.round((item.score || 0) * 100) + "%",
+            content: item.content || item.snippet || "",
+            source: item.source,
+            file_name: item.file_name,
+            isMarkdown: false
           }));
 
           const btnSource = document.createElement("button");
@@ -2308,6 +2739,7 @@
           btnLoc.textContent = "📂 定位";
           btnLoc.addEventListener("click", () => openLocalLocation(item.source));
 
+          actions.appendChild(btnRead);
           actions.appendChild(btnNote);
           actions.appendChild(btnSource);
           actions.appendChild(btnLoc);
@@ -2421,6 +2853,21 @@
         bOpen.textContent = "📄 打开原文件";
         bOpen.addEventListener("click", () => openLocalFile(item.source));
 
+        const bRead = document.createElement("button");
+        bRead.type = "button";
+        bRead.className = "btn btn-xs";
+        bRead.textContent = "⛶ 全屏阅读";
+        bRead.addEventListener("click", () => openReaderModal({
+          title: item.file_name || "原文溯源",
+          category: item.category,
+          location: item.location,
+          content: item.content || item.snippet || "",
+          source: item.source,
+          file_name: item.file_name,
+          isMarkdown: false
+        }));
+
+        actRow.appendChild(bRead);
         actRow.appendChild(bCopy);
         actRow.appendChild(bNote);
         if (item.source) {
@@ -2436,14 +2883,56 @@
         box.appendChild(card);
       }
 
-      // --- Keep 风格便签贴 ---
+      // --- Keep 风格便签贴（本地 SQLite 持久化 + 分类归档 + 多选批量操作） ---
+      async function migrateLegacyLocalStorageNotes() {
+        const legacyKeys = ["starsky_notes", "starsky_sticky_notes"];
+        for (const k of legacyKeys) {
+          const raw = localStorage.getItem(k);
+          if (!raw) continue;
+          try {
+            const arr = JSON.parse(raw);
+            if (Array.isArray(arr) && arr.length) {
+              for (const n of arr) {
+                if (n && (n.title || n.content)) {
+                  await fetch("/api/notes", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      title: n.title || "",
+                      content: n.content || "",
+                      category: n.category || "默认",
+                      tags: n.tags || [],
+                      color: n.color || "amber",
+                      pinned: Boolean(n.pinned)
+                    })
+                  });
+                }
+              }
+            }
+            localStorage.removeItem(k);
+          } catch (_) {}
+        }
+      }
+
       async function refreshNotes() {
         try {
-          const data = await apiJson("/api/notes");
+          const qs = new URLSearchParams();
+          if (state.noteCategoryFilter) qs.set("category", state.noteCategoryFilter);
+          if (state.noteTagFilter) qs.set("tag", state.noteTagFilter);
+          if (state.noteSearchQuery) qs.set("q", state.noteSearchQuery);
+          const url = "/api/notes" + (qs.toString() ? "?" + qs.toString() : "");
+          const data = await apiJson(url);
           state.notes = data.notes || [];
-          $("notesCountBadge").textContent = String(state.notes.length);
+          state.noteCategories = data.categories || [];
+          state.noteTags = data.tags || [];
+          const total = data.total != null ? data.total : state.notes.length;
+          const badge = $("notesCountBadge");
+          badge.textContent = String(total);
+          badge.classList.toggle("zero", total === 0);
+          renderNoteCategories();
           renderNoteTags();
           renderNotesList();
+          updateNotesBatchBar();
         } catch (err) {
           showToast("加载便签失败：" + err.message, "error");
         }
@@ -2456,7 +2945,7 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(notePayload)
           });
-          showToast("已贴入右侧便签贴", "success");
+          showToast("已持久化保存到右侧便签贴", "success");
           await refreshNotes();
           setDrawerTab("notes", true);
         } catch (err) {
@@ -2464,58 +2953,137 @@
         }
       }
 
-      function renderNoteTags() {
-        const bar = $("noteTagFilterPills");
+      function renderNoteCategories() {
+        const bar = $("noteCategoryFilterPills");
         bar.textContent = "";
-        const tags = new Set();
-        state.notes.forEach((n) => (n.tags || []).forEach((t) => tags.add(t)));
+        const datalist = $("noteCategoryOptions");
+        const known = new Set(["默认", "运营思路", "选品摘录", "知识归档"]);
 
         const allBtn = document.createElement("button");
         allBtn.type = "button";
-        allBtn.className = "tag-pill" + (state.noteTagFilter === "" ? " active" : "");
-        allBtn.textContent = "全部 (" + state.notes.length + ")";
-        allBtn.addEventListener("click", () => { state.noteTagFilter = ""; renderNoteTags(); renderNotesList(); });
+        allBtn.className = "tag-pill" + (state.noteCategoryFilter === "" ? " active" : "");
+        allBtn.textContent = "全部分类";
+        allBtn.addEventListener("click", () => { state.noteCategoryFilter = ""; refreshNotes(); });
         bar.appendChild(allBtn);
 
-        Array.from(tags).sort().forEach((tag) => {
+        state.noteCategories.forEach((c) => {
+          known.add(c.name);
           const btn = document.createElement("button");
           btn.type = "button";
-          btn.className = "tag-pill" + (state.noteTagFilter === tag ? " active" : "");
-          btn.textContent = "#" + tag;
-          btn.addEventListener("click", () => { state.noteTagFilter = tag; renderNoteTags(); renderNotesList(); });
+          btn.className = "tag-pill" + (state.noteCategoryFilter === c.name ? " active" : "");
+          btn.textContent = c.name + " (" + c.count + ")";
+          btn.addEventListener("click", () => { state.noteCategoryFilter = c.name; refreshNotes(); });
           bar.appendChild(btn);
         });
+
+        datalist.textContent = "";
+        known.forEach((name) => {
+          const opt = document.createElement("option");
+          opt.value = name;
+          datalist.appendChild(opt);
+        });
+      }
+
+      function renderNoteTags() {
+        const bar = $("noteTagFilterPills");
+        const wrap = $("noteTagBarWrap");
+        bar.textContent = "";
+        if (!state.noteTags.length) {
+          wrap.style.display = "none";
+          return;
+        }
+        wrap.style.display = "flex";
+        const allBtn = document.createElement("button");
+        allBtn.type = "button";
+        allBtn.className = "tag-pill" + (state.noteTagFilter === "" ? " active" : "");
+        allBtn.textContent = "全部标签";
+        allBtn.addEventListener("click", () => { state.noteTagFilter = ""; refreshNotes(); });
+        bar.appendChild(allBtn);
+
+        state.noteTags.slice(0, 12).forEach((t) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "tag-pill" + (state.noteTagFilter === t.name ? " active" : "");
+          btn.textContent = "#" + t.name;
+          btn.addEventListener("click", () => { state.noteTagFilter = t.name; refreshNotes(); });
+          bar.appendChild(btn);
+        });
+      }
+
+      function updateNotesBatchBar() {
+        const n = state.selectedNoteIds.size;
+        $("notesBatchCount").textContent = "已选 " + n + " 条便签";
+        $("notesBatchBar").classList.toggle("visible", n > 0);
+      }
+
+      function openEditNoteModal(note) {
+        $("editNoteId").value = note.id;
+        $("editNoteTitle").value = note.title || "";
+        $("editNoteCategory").value = note.category || "默认";
+        $("editNoteContent").value = note.content || "";
+        $("editNoteTags").value = (note.tags || []).join(", ");
+        state.editNoteColor = note.color || "amber";
+        document.querySelectorAll("#editNoteColorDots .color-dot").forEach((d) => {
+          d.classList.toggle("active", d.getAttribute("data-color") === state.editNoteColor);
+        });
+        openModal("editNoteModal");
       }
 
       function renderNotesList() {
         const box = $("notesList");
         box.textContent = "";
-        const filtered = state.noteTagFilter
-          ? state.notes.filter((n) => (n.tags || []).includes(state.noteTagFilter))
-          : state.notes;
-
-        if (!filtered.length) {
+        if (!state.notes.length) {
           const empty = document.createElement("div");
           empty.className = "empty-hint";
-          empty.textContent = state.noteTagFilter ? "该标签下暂无便签。" : "暂无便签。可随手记录，或从直搜/AI 回答一键贴入。";
+          empty.textContent = (state.noteCategoryFilter || state.noteTagFilter || state.noteSearchQuery)
+            ? "当前筛选条件下暂无便签。"
+            : "暂无便签。可随手记录，或从直搜/AI 回答一键贴入（本地 SQLite 永久保存）。";
           box.appendChild(empty);
           return;
         }
 
-        filtered.forEach((n) => {
+        state.notes.forEach((n) => {
           const card = document.createElement("article");
-          card.className = "note-card " + (n.color || "stone");
+          const isChecked = state.selectedNoteIds.has(n.id);
+          card.className = "note-card " + (n.color || "slate") + (isChecked ? " checked" : "");
 
           const head = document.createElement("div");
           head.className = "note-card-head";
+
+          const leftTitle = document.createElement("div");
+          leftTitle.style.display = "flex";
+          leftTitle.style.alignItems = "center";
+          leftTitle.style.gap = "6px";
+          leftTitle.style.minWidth = "0";
+
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = isChecked;
+          cb.title = "勾选以批量导出或交给 AI 汇总";
+          cb.addEventListener("change", () => {
+            if (cb.checked) state.selectedNoteIds.add(n.id);
+            else state.selectedNoteIds.delete(n.id);
+            card.classList.toggle("checked", cb.checked);
+            updateNotesBatchBar();
+          });
 
           const title = document.createElement("div");
           title.className = "note-card-title";
           title.textContent = (n.pinned ? "📌 " : "") + (n.title || "未命名便签");
 
+          leftTitle.appendChild(cb);
+          leftTitle.appendChild(title);
+
           const headBtns = document.createElement("div");
           headBtns.style.display = "flex";
           headBtns.style.gap = "4px";
+          headBtns.style.flexShrink = "0";
+
+          const editBtn = document.createElement("button");
+          editBtn.type = "button";
+          editBtn.className = "btn btn-xs";
+          editBtn.textContent = "编辑";
+          editBtn.addEventListener("click", () => openEditNoteModal(n));
 
           const pinBtn = document.createElement("button");
           pinBtn.type = "button";
@@ -2538,14 +3106,16 @@
           delBtn.addEventListener("click", () => {
             askConfirm("删除便签", "确定删除便签「" + (n.title || "未命名") + "」吗？", async () => {
               await apiJson("/api/notes/" + encodeURIComponent(n.id), { method: "DELETE" });
+              state.selectedNoteIds.delete(n.id);
               showToast("已删除便签");
               refreshNotes();
             }, true);
           });
 
+          headBtns.appendChild(editBtn);
           headBtns.appendChild(pinBtn);
           headBtns.appendChild(delBtn);
-          head.appendChild(title);
+          head.appendChild(leftTitle);
           head.appendChild(headBtns);
 
           const body = document.createElement("div");
@@ -2555,16 +3125,31 @@
           const foot = document.createElement("div");
           foot.className = "note-card-foot";
 
-          const tagsSpan = document.createElement("span");
-          tagsSpan.textContent = (n.tags || []).map((t) => "#" + t).join(" ");
-          foot.appendChild(tagsSpan);
+          const metaLeft = document.createElement("div");
+          metaLeft.style.display = "flex";
+          metaLeft.style.alignItems = "center";
+          metaLeft.style.gap = "5px";
+          metaLeft.style.flexWrap = "wrap";
 
-          if (n.source) {
+          const catSpan = document.createElement("span");
+          catSpan.className = "note-cat-tag";
+          catSpan.textContent = "📁 " + (n.category || "默认");
+          metaLeft.appendChild(catSpan);
+
+          if (n.tags && n.tags.length) {
+            const tagsSpan = document.createElement("span");
+            tagsSpan.textContent = n.tags.map((t) => "#" + t).join(" ");
+            metaLeft.appendChild(tagsSpan);
+          }
+          foot.appendChild(metaLeft);
+
+          const srcPath = n.source || (n.source_ref && n.source_ref.source) || "";
+          if (srcPath) {
             const locLink = document.createElement("button");
             locLink.type = "button";
             locLink.className = "link-btn";
             locLink.textContent = "定位来源";
-            locLink.addEventListener("click", () => openLocalLocation(n.source));
+            locLink.addEventListener("click", () => openLocalLocation(srcPath));
             foot.appendChild(locLink);
           }
 
@@ -2573,6 +3158,141 @@
           card.appendChild(foot);
           box.appendChild(card);
         });
+      }
+
+      // --- 查找历史持久化与回溯 ---
+      async function refreshSearchHistory() {
+        try {
+          const qs = new URLSearchParams();
+          if (state.historyStarOnly) qs.set("starred", "1");
+          if (state.historyCategoryFilter) qs.set("category", state.historyCategoryFilter);
+          if (state.historySearchQuery) qs.set("q", state.historySearchQuery);
+          const data = await apiJson("/api/search/history" + (qs.toString() ? "?" + qs.toString() : ""));
+          state.searchHistory = data.history || [];
+          state.historyCategories = data.categories || [];
+          renderHistoryCategories();
+          renderSearchHistoryList();
+        } catch (err) {
+          showToast("加载查找历史失败：" + err.message, "error");
+        }
+      }
+
+      function renderHistoryCategories() {
+        const bar = $("historyCategoryPills");
+        bar.textContent = "";
+        if (!state.historyCategories.length) return;
+        const allBtn = document.createElement("button");
+        allBtn.type = "button";
+        allBtn.className = "tag-pill" + (state.historyCategoryFilter === "" ? " active" : "");
+        allBtn.textContent = "全部分类";
+        allBtn.addEventListener("click", () => { state.historyCategoryFilter = ""; refreshSearchHistory(); });
+        bar.appendChild(allBtn);
+
+        state.historyCategories.forEach((c) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "tag-pill" + (state.historyCategoryFilter === c.name ? " active" : "");
+          btn.textContent = c.name + " (" + c.count + ")";
+          btn.addEventListener("click", () => { state.historyCategoryFilter = c.name; refreshSearchHistory(); });
+          bar.appendChild(btn);
+        });
+      }
+
+      function openStarHistoryModal(item) {
+        $("starHistId").value = item.id;
+        $("starHistQueryPreview").textContent = item.query;
+        $("starHistCategory").value = item.category || "默认";
+        $("starHistChecked").checked = !item.starred ? true : true;
+        openModal("starHistoryModal");
+      }
+
+      function renderSearchHistoryList() {
+        const box = $("searchHistoryList");
+        box.textContent = "";
+        if (!state.searchHistory.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty-hint";
+          empty.textContent = state.historyStarOnly ? "暂无收藏的常用检索词。" : "暂无查找历史记录。";
+          box.appendChild(empty);
+          return;
+        }
+
+        state.searchHistory.forEach((item) => {
+          const card = document.createElement("article");
+          card.className = "history-card" + (item.starred ? " starred" : "");
+
+          const qEl = document.createElement("div");
+          qEl.className = "history-query";
+          qEl.textContent = (item.starred ? "⭐ " : "") + item.query;
+          qEl.title = "点击一键重跑此检索";
+          qEl.addEventListener("click", () => replayHistoryItem(item));
+
+          const meta = document.createElement("div");
+          meta.className = "history-meta";
+          const dt = new Date((item.created_at || 0) * 1000);
+          const timeStr = dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+          meta.textContent =
+            (item.mode === "ai" ? "✨ AI 整理" : "⚡ 本地直搜") +
+            " · " + item.hit_count + " 条命中" +
+            (item.search_ms ? " · " + item.search_ms + " ms" : "") +
+            (item.scope_summary ? " · " + item.scope_summary : "") +
+            " · " + timeStr;
+
+          const acts = document.createElement("div");
+          acts.className = "history-actions";
+
+          const catBadge = document.createElement("span");
+          catBadge.className = "note-cat-tag";
+          catBadge.textContent = item.category || "默认";
+
+          const btnGroup = document.createElement("div");
+          btnGroup.style.display = "flex";
+          btnGroup.style.gap = "4px";
+
+          const replayBtn = document.createElement("button");
+          replayBtn.type = "button";
+          replayBtn.className = "btn btn-xs";
+          replayBtn.textContent = "▶ 复查";
+          replayBtn.addEventListener("click", () => replayHistoryItem(item));
+
+          const starBtn = document.createElement("button");
+          starBtn.type = "button";
+          starBtn.className = "btn btn-xs";
+          starBtn.textContent = item.starred ? "★ 归类" : "☆ 收藏";
+          starBtn.addEventListener("click", () => openStarHistoryModal(item));
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "btn btn-xs";
+          delBtn.textContent = "✕";
+          delBtn.addEventListener("click", async () => {
+            await apiJson("/api/search/history/" + encodeURIComponent(item.id), { method: "DELETE" });
+            refreshSearchHistory();
+          });
+
+          btnGroup.appendChild(replayBtn);
+          btnGroup.appendChild(starBtn);
+          btnGroup.appendChild(delBtn);
+          acts.appendChild(catBadge);
+          acts.appendChild(btnGroup);
+
+          card.appendChild(qEl);
+          card.appendChild(meta);
+          card.appendChild(acts);
+          box.appendChild(card);
+        });
+      }
+
+      function replayHistoryItem(item) {
+        if (item.mode === "ai") {
+          setMode("ai");
+          $("aiPromptInput").value = item.query;
+          $("aiPromptInput").focus();
+        } else {
+          setMode("search");
+          $("localSearchInput").value = item.query;
+          runLocalSearch();
+        }
       }
 
       // --- AI 整理对话与流式渲染 ---
@@ -2712,6 +3432,19 @@
           actions.className = "msg-actions";
 
           if (turn.answer) {
+            const bRead = document.createElement("button");
+            bRead.type = "button";
+            bRead.className = "btn btn-xs";
+            bRead.textContent = "⛶ 全屏阅读";
+            bRead.addEventListener("click", () => openReaderModal({
+              title: (turn.query || "AI 整理全文").slice(0, 60),
+              category: "AI 整理",
+              location: turn.model_name || "",
+              content: turn.answer,
+              citations: turn.citations || [],
+              isMarkdown: true
+            }));
+
             const bNote = document.createElement("button");
             bNote.type = "button";
             bNote.className = "btn btn-xs";
@@ -2719,6 +3452,7 @@
             bNote.addEventListener("click", () => clipToNote({
               title: (turn.query || "AI 整理").slice(0, 48),
               content: turn.answer,
+              category: "AI整理",
               tags: ["AI整理"],
               color: "amber"
             }));
@@ -2747,6 +3481,7 @@
               citations: turn.citations || []
             }));
 
+            actions.appendChild(bRead);
             actions.appendChild(bNote);
             actions.appendChild(bCopy);
             actions.appendChild(bExp);
@@ -3137,9 +3872,10 @@
         $("btnToggleTheme").addEventListener("click", () => applyTheme(state.theme === "dark" ? "light" : "dark"));
         $("btnToggleSidebar").addEventListener("click", () => $("leftSidebar").classList.toggle("collapsed"));
         $("btnToggleDrawer").addEventListener("click", () => {
-          const collapsed = $("rightDrawer").classList.toggle("collapsed");
-          $("btnToggleDrawer").classList.toggle("active", !collapsed);
+          if (state.focusMode) toggleFocusMode(false);
+          applyRightDrawerState(!$("rightDrawer").classList.contains("collapsed"), true);
         });
+        $("btnFocusMode").addEventListener("click", () => toggleFocusMode());
 
         $("tabModeSearch").addEventListener("click", () => setMode("search"));
         $("tabModeAi").addEventListener("click", () => setMode("ai"));
@@ -3147,6 +3883,54 @@
 
         $("tabDrawerNotes").addEventListener("click", () => setDrawerTab("notes", false));
         $("tabDrawerSource").addEventListener("click", () => setDrawerTab("source", false));
+        $("tabDrawerHistory").addEventListener("click", () => setDrawerTab("history", false));
+
+        // 全屏阅读弹窗事件
+        $("btnCloseReader").addEventListener("click", closeReaderModal);
+        $("readerModal").addEventListener("click", (ev) => {
+          if (ev.target === $("readerModal")) closeReaderModal();
+        });
+        $("readerFontSeg").addEventListener("click", (ev) => {
+          const b = ev.target.closest("button[data-font-size]");
+          if (!b) return;
+          state.readerFontSize = b.getAttribute("data-font-size") || "md";
+          localStorage.setItem("starsky_reader_font", state.readerFontSize);
+          document.querySelectorAll("#readerFontSeg button").forEach((x) => x.classList.toggle("active", x === b));
+          const body = $("readerBody");
+          body.classList.remove("size-sm", "size-md", "size-lg");
+          body.classList.add("size-" + state.readerFontSize);
+        });
+        $("btnReaderCopy").addEventListener("click", async () => {
+          if (!state.readerPayload) return;
+          try {
+            await navigator.clipboard.writeText(state.readerPayload.content || "");
+            showToast("已复制全文", "success");
+          } catch (_) {
+            showToast("复制失败，请手动复制", "error");
+          }
+        });
+        $("btnReaderClip").addEventListener("click", () => {
+          if (!state.readerPayload) return;
+          clipToNote({
+            title: state.readerPayload.title || "专注阅读摘录",
+            content: state.readerPayload.content || "",
+            category: state.readerPayload.category || "默认",
+            source: state.readerPayload.source || "",
+            file_name: state.readerPayload.file_name || state.readerPayload.title || "",
+            location: state.readerPayload.location || "",
+            tags: ["全屏摘录"],
+            color: "amber"
+          });
+        });
+        $("btnReaderExport").addEventListener("click", () => {
+          if (!state.readerPayload) return;
+          openExportModal({
+            kind: state.readerPayload.isMarkdown ? "qa" : "search",
+            title: state.readerPayload.title || "专注阅读导出",
+            answer: state.readerPayload.isMarkdown ? state.readerPayload.content : "",
+            items: state.readerPayload.isMarkdown ? (state.readerPayload.citations || []) : [state.readerPayload]
+          });
+        });
 
         $("btnOpenSettings").addEventListener("click", openSettingsModal);
         $("btnBoundaryBadge").addEventListener("click", openSettingsModal);
@@ -3311,12 +4095,84 @@
         $("btnAddNote").addEventListener("click", async () => {
           const title = $("noteTitleInput").value.trim();
           const content = $("noteContentInput").value.trim();
+          const category = $("noteCategoryInput").value.trim() || "默认";
           const tags = $("noteTagsInput").value.trim();
           if (!title && !content) return showToast("请输入便签内容", "error");
-          await clipToNote({ title, content, tags, color: state.noteColor });
+          await clipToNote({ title, content, category, tags, color: state.noteColor });
           $("noteTitleInput").value = "";
           $("noteContentInput").value = "";
           $("noteTagsInput").value = "";
+        });
+        let noteSearchTimer = null;
+        $("noteSearchInput").addEventListener("input", () => {
+          clearTimeout(noteSearchTimer);
+          noteSearchTimer = setTimeout(() => {
+            state.noteSearchQuery = $("noteSearchInput").value.trim();
+            refreshNotes();
+          }, 220);
+        });
+        $("editNoteColorDots").addEventListener("click", (ev) => {
+          const dot = ev.target.closest(".color-dot");
+          if (!dot) return;
+          state.editNoteColor = dot.getAttribute("data-color") || "amber";
+          document.querySelectorAll("#editNoteColorDots .color-dot").forEach((d) => d.classList.toggle("active", d === dot));
+        });
+        $("btnSaveEditNote").addEventListener("click", async () => {
+          const nid = $("editNoteId").value;
+          try {
+            await apiJson("/api/notes/" + encodeURIComponent(nid), {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                title: $("editNoteTitle").value.trim(),
+                category: $("editNoteCategory").value.trim() || "默认",
+                content: $("editNoteContent").value.trim(),
+                tags: $("editNoteTags").value.trim(),
+                color: state.editNoteColor
+              })
+            });
+            closeModal("editNoteModal");
+            showToast("便签修改已保存", "success");
+            refreshNotes();
+          } catch (err) {
+            showToast(err.message, "error");
+          }
+        });
+        $("btnNotesBatchClear").addEventListener("click", () => {
+          state.selectedNoteIds.clear();
+          renderNotesList();
+          updateNotesBatchBar();
+        });
+        $("btnNotesBatchExport").addEventListener("click", () => {
+          const picked = state.notes.filter((n) => state.selectedNoteIds.has(n.id));
+          if (!picked.length) return;
+          openExportModal({
+            kind: "notes",
+            title: "精选便签合集_" + picked.length + "条",
+            items: picked.map((n) => ({
+              title: n.title,
+              file_name: n.title,
+              category: n.category || "默认",
+              location: (n.tags || []).map((t) => "#" + t).join(" "),
+              content: n.content,
+              source: n.source || ""
+            }))
+          });
+        });
+        $("btnNotesBatchAi").addEventListener("click", () => {
+          const picked = state.notes.filter((n) => state.selectedNoteIds.has(n.id));
+          if (!picked.length) return;
+          state.aiSelectedChunks = picked.map((n) => ({
+            file_name: n.title || "便签",
+            category: n.category || "便签",
+            location: (n.tags || []).join(", ") || "便签贴",
+            content: n.content || "",
+            source: n.source || ""
+          }));
+          renderAiSelectedContext();
+          setMode("ai");
+          $("aiPromptInput").value = "请将我勾选的这 " + picked.length + " 条便签进行归纳汇总、提炼核心结论并给出行动清单。";
+          $("aiPromptInput").focus();
         });
         $("btnExportNotes").addEventListener("click", () => {
           if (!state.notes.length) return showToast("暂无便签可导出", "error");
@@ -3326,12 +4182,54 @@
             items: state.notes.map((n) => ({
               title: n.title,
               file_name: n.title,
-              category: (n.tags || []).join(", ") || "便签",
-              location: n.location || "",
+              category: n.category || "默认",
+              location: (n.tags || []).join(", "),
               content: n.content,
               source: n.source || ""
             }))
           });
+        });
+
+        // 查找历史事件
+        let histSearchTimer = null;
+        $("historySearchInput").addEventListener("input", () => {
+          clearTimeout(histSearchTimer);
+          histSearchTimer = setTimeout(() => {
+            state.historySearchQuery = $("historySearchInput").value.trim();
+            refreshSearchHistory();
+          }, 220);
+        });
+        $("historyStarFilterPills").addEventListener("click", (ev) => {
+          const btn = ev.target.closest(".tag-pill");
+          if (!btn) return;
+          state.historyStarOnly = btn.getAttribute("data-starred") === "1";
+          document.querySelectorAll("#historyStarFilterPills .tag-pill").forEach((b) => b.classList.toggle("active", b === btn));
+          refreshSearchHistory();
+        });
+        $("btnSaveStarHistory").addEventListener("click", async () => {
+          const hid = $("starHistId").value;
+          try {
+            await apiJson("/api/search/history/" + encodeURIComponent(hid) + "/star", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                starred: $("starHistChecked").checked,
+                category: $("starHistCategory").value.trim() || "默认"
+              })
+            });
+            closeModal("starHistoryModal");
+            showToast("已更新检索历史收藏与归类", "success");
+            refreshSearchHistory();
+          } catch (err) {
+            showToast(err.message, "error");
+          }
+        });
+        $("btnClearSearchHistory").addEventListener("click", () => {
+          askConfirm("清空普通查找历史", "将清空所有未收藏的查找历史（⭐ 收藏的常用检索词会自动保留），是否继续？", async () => {
+            await fetch("/api/search/history?keep_starred=true", { method: "DELETE" });
+            showToast("已清空普通查找历史");
+            refreshSearchHistory();
+          }, true);
         });
 
         // 设置 Modal 交互
@@ -3454,7 +4352,18 @@
             $("localSearchInput").select();
           } else if (ev.key === "Escape") {
             hideFileContextMenu();
-            document.querySelectorAll(".modal-backdrop.visible").forEach((m) => m.classList.remove("visible"));
+            if ($("readerModal").classList.contains("visible")) {
+              closeReaderModal();
+              return;
+            }
+            const openModals = document.querySelectorAll(".modal-backdrop.visible");
+            if (openModals.length) {
+              openModals.forEach((m) => m.classList.remove("visible"));
+              return;
+            }
+            if (state.focusMode) {
+              toggleFocusMode(false);
+            }
           }
         });
       }
@@ -3462,8 +4371,10 @@
       // --- 初始化 ---
       async function boot() {
         applyTheme(state.theme);
+        applyRightDrawerState(state.rightCollapsed, false);
         bindEvents();
-        await Promise.all([refreshSystemInfo(), refreshCatalog(), refreshNotes(), loadHistory()]);
+        await migrateLegacyLocalStorageNotes();
+        await Promise.all([refreshSystemInfo(), refreshCatalog(), refreshNotes(), refreshSearchHistory(), loadHistory()]);
       }
 
       boot();
