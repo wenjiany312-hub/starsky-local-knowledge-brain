@@ -147,17 +147,152 @@ def _make_snippet(content: str, terms: List[str], max_len: int = 260) -> str:
     return f"{prefix}{clean[start:end].strip()}{suffix}"
 
 
+ZH_MULTI_STOPWORDS = sorted(
+    [
+        "怎样才能", "怎么才能", "分析一下", "总结一下", "介绍一下", "说明一下",
+        "如何", "怎么", "怎样", "怎么样", "什么", "哪些", "哪个", "为什么", "为何",
+        "请问", "帮我", "帮忙", "一下", "一个", "一些", "可以", "能否", "能不能",
+        "是否", "进行", "这个", "那个", "这些", "那些", "关于", "以及", "或者",
+        "还有", "应该", "需要", "到底", "究竟", "有没有", "给我", "告诉我",
+    ],
+    key=len,
+    reverse=True,
+)
+ZH_SINGLE_STOPCHARS = set("的了吗呢啊吧呀哦嗯嘛么？?!！。，,、：:；;（）()【】[]《》\"'“”‘’")
+ZH_STOPWORD_SPLIT_RE = re.compile(
+    "|".join(re.escape(w) for w in ZH_MULTI_STOPWORDS)
+    + r"|["
+    + re.escape("".join(sorted(ZH_SINGLE_STOPCHARS)))
+    + r"\s]+"
+)
+
+
+def _configure_sqlite_read_conn(conn: sqlite3.Connection) -> None:
+    """为只读检索连接启用轻量内存缓存与内存临时表，显著加速百万切片级 FTS5 排序。"""
+    try:
+        conn.execute("PRAGMA temp_store = MEMORY;")
+        conn.execute("PRAGMA cache_size = -32000;")
+    except Exception:
+        pass
+
+
+def _extract_core_fts_tokens(query: str) -> Tuple[List[str], List[str]]:
+    """过滤中文提问停用词，先切分实词短语再提取 FTS5 核心词元。
+
+    例如：「亚马逊如何选品」 -> 实词段 ["亚马逊", "选品"] -> 核心词元 ["亚马", "马逊", "选品"]。
+    彻底避免停用词「如何」及跨边界伪 bigram（如「逊如」「何选」）触发全库大扫描。
+    """
+    raw = (query or "").strip()
+    if not raw:
+        return [], []
+
+    clean_segments = [seg.strip() for seg in ZH_STOPWORD_SPLIT_RE.split(raw) if seg.strip()]
+    multi_tokens: List[str] = []
+    single_tokens: List[str] = []
+
+    for seg in clean_segments:
+        toks = [t for t in tokenize_for_fts(seg).split() if t]
+        for t in toks:
+            if len(t) >= 2:
+                multi_tokens.append(t)
+            else:
+                single_tokens.append(t)
+
+    core = list(dict.fromkeys(multi_tokens)) if multi_tokens else list(dict.fromkeys(single_tokens))
+    # 若整个查询全部为停用词（如只搜「如何」），回落至原始分词
+    if not core:
+        orig_toks = [t for t in tokenize_for_fts(raw).split() if t]
+        orig_multi = [t for t in orig_toks if len(t) >= 2]
+        core = list(dict.fromkeys(orig_multi if orig_multi else orig_toks))
+        clean_segments = [raw]
+
+    return core[:24], list(dict.fromkeys(clean_segments))
+
+
+def _escape_fts_token(token: str) -> str:
+    return '"' + token.replace('"', '""') + '"'
+
+
+def _build_fts_match_plan(query: str) -> Dict[str, Any]:
+    """构造两段式 FTS5 查询计划：AND 精准交集优先，不足再回落去停用词后的实词 OR。"""
+    core_tokens, clean_segments = _extract_core_fts_tokens(query)
+    if not core_tokens:
+        return {
+            "core_tokens": [],
+            "clean_segments": [],
+            "and_expr": "",
+            "or_expr": "",
+        }
+    escaped = [_escape_fts_token(t) for t in core_tokens]
+    # AND 交集最多取前 10 个核心实词词元，防止超长问句过度约束
+    and_tokens = escaped[:10]
+    and_expr = " AND ".join(and_tokens)
+    or_expr = " OR ".join(escaped)
+    return {
+        "core_tokens": core_tokens,
+        "clean_segments": clean_segments,
+        "and_expr": and_expr,
+        "or_expr": or_expr,
+    }
+
+
 def _build_fts_match_expr(query: str) -> str:
-    """将用户查询构造为安全的 FTS5 MATCH 表达式（使用双引号转义并按词元 OR 组合）。"""
-    tok_str = tokenize_for_fts(query)
-    toks = [t for t in tok_str.split() if t]
-    if not toks:
-        return ""
-    # 优先保留长度 >=2 的词元减少噪声，若全是单字则保留单字
-    multi = [t for t in toks if len(t) >= 2]
-    chosen = (multi if multi else toks)[:24]
-    escaped = ['"' + t.replace('"', '""') + '"' for t in dict.fromkeys(chosen)]
-    return " OR ".join(escaped)
+    """将用户查询构造为去停用词后的 FTS5 MATCH 表达式（优先 AND 精准交集）。"""
+    plan = _build_fts_match_plan(query)
+    return plan["and_expr"] or plan["or_expr"]
+
+
+def _normalize_chat_history(
+    history: Optional[List[Dict[str, Any]]],
+    max_turns: int = 8,
+    max_total_chars: int = 8000,
+) -> List[Dict[str, str]]:
+    """规范化并按字符预算裁剪多轮对话历史（最多保留最近 max_turns 轮 user/assistant 消息）。"""
+    if not history or not isinstance(history, list):
+        return []
+
+    raw_msgs: List[Dict[str, str]] = []
+    for item in history:
+        if not isinstance(item, dict):
+            continue
+        role = str(item.get("role") or "").strip().lower()
+        if role in {"user", "assistant"}:
+            content = str(item.get("content") or "").strip()
+            if content:
+                raw_msgs.append({"role": role, "content": content})
+        elif "query" in item or "answer" in item:
+            q_txt = str(item.get("query") or "").strip()
+            a_txt = str(item.get("answer") or "").strip()
+            if q_txt:
+                raw_msgs.append({"role": "user", "content": q_txt})
+            if a_txt:
+                raw_msgs.append({"role": "assistant", "content": a_txt})
+
+    if not raw_msgs:
+        return []
+
+    max_msgs = max(2, int(max_turns) * 2)
+    recent = raw_msgs[-max_msgs:]
+
+    # 从最新往旧累计字符预算，保证最新一轮报告与提问保留最完整
+    budget = max(600, int(max_total_chars))
+    per_msg_cap = min(2800, max(600, budget // 2))
+    selected_rev: List[Dict[str, str]] = []
+    used = 0
+    for msg in reversed(recent):
+        content = msg["content"]
+        if len(content) > per_msg_cap:
+            content = content[: per_msg_cap - 1].rstrip() + "…"
+        remain = budget - used
+        if remain < 120:
+            break
+        if len(content) > remain:
+            content = content[: remain - 1].rstrip() + "…"
+        selected_rev.append({"role": msg["role"], "content": content})
+        used += len(content)
+
+    selected_rev.reverse()
+    return selected_rev
 
 
 class KnowledgeEngine:
@@ -255,6 +390,7 @@ class KnowledgeEngine:
                 else:
                     conn = sqlite3.connect(str(db_file), timeout=2.0)
                     conn.row_factory = sqlite3.Row
+                    _configure_sqlite_read_conn(conn)
                     try:
                         # 直接从 files 表汇总 chunk_count，避免对百万行 chunks 表全表扫描
                         row = conn.execute(
@@ -311,18 +447,30 @@ class KnowledgeEngine:
         norm_scopes: List[str],
         limit: int = 40,
         include_dev_formats: bool = True,
-    ) -> List[Dict[str, Any]]:
+        target_files: int = 0,
+        total_chunks_hint: int = 0,
+    ) -> Tuple[List[Dict[str, Any]], str]:
         db_file = get_db_file()
         if not db_file.exists():
-            return self._keyword_search_memory(
-                query, terms, norm_scopes, limit=limit, include_dev_formats=include_dev_formats
+            return (
+                self._keyword_search_memory(
+                    query, terms, norm_scopes, limit=limit, include_dev_formats=include_dev_formats
+                ),
+                "memory",
             )
 
-        match_expr = _build_fts_match_expr(query)
+        plan = _build_fts_match_plan(query)
+        core_tokens = plan["core_tokens"]
+        and_expr = plan["and_expr"]
+        or_expr = plan["or_expr"]
+
         conn = sqlite3.connect(str(db_file))
         conn.row_factory = sqlite3.Row
+        _configure_sqlite_read_conn(conn)
         candidates: List[Dict[str, Any]] = []
         seen_ids = set()
+        seen_files = set()
+        strategy = "fts_and"
         dev_filter_c = (
             ""
             if include_dev_formats
@@ -333,72 +481,92 @@ class KnowledgeEngine:
             if include_dev_formats
             else " AND lower(file_name) NOT LIKE '%.json' AND lower(file_name) NOT LIKE '%.yaml' AND lower(file_name) NOT LIKE '%.jsonl'"
         )
-        try:
-            if match_expr:
-                sql = f"""
-                    SELECT c.id, c.file_path, c.file_name, c.category, c.location, c.chunk_index, c.content,
-                           bm25(chunks_fts) AS rank_score
-                    FROM chunks_fts
-                    JOIN chunks c ON c.id = chunks_fts.rowid
-                    WHERE chunks_fts MATCH ?{dev_filter_c}
-                    ORDER BY rank_score ASC
-                    LIMIT ?
-                """
-                rows = conn.execute(sql, (match_expr, max(limit * 4, 160))).fetchall()
-                for r in rows:
-                    if not _matches_scope(r["file_path"], norm_scopes):
-                        continue
-                    if not include_dev_formats and _is_dev_extension(r["file_name"], r["file_path"]):
-                        continue
-                    seen_ids.add(int(r["id"]))
-                    candidates.append(
-                        {
-                            "chunk_id": int(r["id"]),
-                            "source": r["file_path"],
-                            "file_name": r["file_name"],
-                            "category": r["category"],
-                            "location": r["location"],
-                            "chunk_index": int(r["chunk_index"]),
-                            "content": r["content"],
-                            "bm25": float(r["rank_score"]),
-                        }
-                    )
 
-            # 补充精确子串查询（防止特殊符号或极短词遗漏）
-            if len(candidates) < limit and terms:
-                like_term = f"%{terms[0]}%"
-                rows = conn.execute(
+        def _collect_rows(rows) -> int:
+            added = 0
+            for r in rows:
+                cid = int(r["id"])
+                if cid in seen_ids:
+                    continue
+                fp = r["file_path"]
+                if not _matches_scope(fp, norm_scopes):
+                    continue
+                if not include_dev_formats and _is_dev_extension(r["file_name"], fp):
+                    continue
+                seen_ids.add(cid)
+                seen_files.add(os.path.normcase(os.path.abspath(fp)) if fp else str(r["file_name"]).lower())
+                candidates.append(
+                    {
+                        "chunk_id": cid,
+                        "source": fp,
+                        "file_name": r["file_name"],
+                        "category": r["category"],
+                        "location": r["location"],
+                        "chunk_index": int(r["chunk_index"]),
+                        "content": r["content"],
+                        "bm25": float(r["rank_score"]) if "rank_score" in r.keys() else 0.0,
+                    }
+                )
+                added += 1
+            return added
+
+        def _enough_candidates() -> bool:
+            if target_files > 0:
+                return len(seen_files) >= target_files
+            return len(candidates) >= limit
+
+        # 候选上限：有目录范围过滤时适度放宽，无范围时严格收紧以保证百万行毫秒响应
+        internal_limit = min(max(limit * 4, 160), 360) if norm_scopes else min(max(limit * 2, 160), 240)
+        fts_sql = f"""
+            SELECT c.id, c.file_path, c.file_name, c.category, c.location, c.chunk_index, c.content,
+                   bm25(chunks_fts) AS rank_score
+            FROM chunks_fts
+            JOIN chunks c ON c.id = chunks_fts.rowid
+            WHERE chunks_fts MATCH ?{dev_filter_c}
+            ORDER BY rank_score ASC
+            LIMIT ?
+        """
+
+        try:
+            # 阶段 1：去停用词后的实词 AND 精准交集直搜（倒排表交集，百万切片毫秒级）
+            stage1_hits = 0
+            if and_expr:
+                rows = conn.execute(fts_sql, (and_expr, internal_limit)).fetchall()
+                stage1_hits = _collect_rows(rows)
+                strategy = "fts_single" if len(core_tokens) <= 1 else "fts_and"
+
+            # 阶段 2：仅当 AND 精准交集不足目标篇数且存在多个实词时，回落到去停用词后的实词 OR 补齐
+            if not _enough_candidates() and or_expr and or_expr != and_expr:
+                rows_or = conn.execute(fts_sql, (or_expr, internal_limit)).fetchall()
+                stage2_hits = _collect_rows(rows_or)
+                if stage2_hits > 0:
+                    strategy = "fts_and_or" if stage1_hits > 0 else "fts_or"
+
+            # 阶段 3：精确子串兜底——大库（>5万切片）仅在 FTS5 零命中时才触发，彻底杜绝全表 LIKE 扫爆数百万行
+            allow_like = len(candidates) == 0 or (
+                total_chunks_hint > 0 and total_chunks_hint <= 50000 and len(candidates) < min(limit, 8)
+            )
+            if allow_like and terms:
+                # 优先使用去停用词后的最长实词做 LIKE 兜底，避免拿整句含“如何”的长问句全表空扫
+                clean_segs = plan["clean_segments"] or terms
+                like_seed = max(clean_segs, key=len) if clean_segs else terms[0]
+                like_term = f"%{like_seed}%"
+                rows_like = conn.execute(
                     f"""
                     SELECT id, file_path, file_name, category, location, chunk_index, content
                     FROM chunks
                     WHERE (content LIKE ? OR file_name LIKE ? OR location LIKE ?){dev_filter_plain}
                     LIMIT ?
                     """,
-                    (like_term, like_term, like_term, max(limit * 2, 80)),
+                    (like_term, like_term, like_term, min(max(limit * 2, 60), 120)),
                 ).fetchall()
-                for r in rows:
-                    cid = int(r["id"])
-                    if cid in seen_ids or not _matches_scope(r["file_path"], norm_scopes):
-                        continue
-                    if not include_dev_formats and _is_dev_extension(r["file_name"], r["file_path"]):
-                        continue
-                    seen_ids.add(cid)
-                    candidates.append(
-                        {
-                            "chunk_id": cid,
-                            "source": r["file_path"],
-                            "file_name": r["file_name"],
-                            "category": r["category"],
-                            "location": r["location"],
-                            "chunk_index": int(r["chunk_index"]),
-                            "content": r["content"],
-                            "bm25": 0.0,
-                        }
-                    )
+                like_added = _collect_rows(rows_like)
+                if like_added > 0 and stage1_hits == 0:
+                    strategy = "like_fallback"
         finally:
             conn.close()
 
-        return self._rerank_keyword_candidates(candidates, query, terms)[:limit]
+        return self._rerank_keyword_candidates(candidates, query, terms)[:limit], strategy
 
     def _keyword_search_memory(
         self,
@@ -541,7 +709,13 @@ class KnowledgeEngine:
         q = (query or "").strip()
         top_k = max(1, min(int(top_k or 12), 50))
         norm_scopes = _normalize_scope_paths(scope_paths)
-        terms = extract_query_terms(q)
+        fts_plan = _build_fts_match_plan(q)
+        raw_terms = extract_query_terms(q)
+        # 优先把去停用词后的实词段放前面用于高亮与加权，避免「如何」抢占匹配与摘要位置
+        clean_segs = [s for s in fts_plan["clean_segments"] if s]
+        terms = list(dict.fromkeys(clean_segs + [t for t in raw_terms if t not in ZH_MULTI_STOPWORDS]))
+        if not terms:
+            terms = raw_terms
         effective_include_dev = (
             config_io.is_dev_formats_enabled()
             if include_dev_formats is None
@@ -555,6 +729,8 @@ class KnowledgeEngine:
                 "results": [],
                 "search_ms": round((time.perf_counter() - t0) * 1000, 2),
                 "mode": "local_keyword",
+                "fts_strategy": "none",
+                "core_terms": clean_segs,
                 "dedupe_by_file": bool(dedupe_by_file),
                 "include_dev_formats": effective_include_dev,
                 "raw_hit_count": 0,
@@ -563,8 +739,14 @@ class KnowledgeEngine:
             }
 
         fetch_limit = max(top_k * 6, 80) if dedupe_by_file else max(top_k * 2, 24)
-        kw_results = self._keyword_search_sqlite(
-            q, terms, norm_scopes, limit=fetch_limit, include_dev_formats=effective_include_dev
+        kw_results, fts_strategy = self._keyword_search_sqlite(
+            q,
+            terms,
+            norm_scopes,
+            limit=fetch_limit,
+            include_dev_formats=effective_include_dev,
+            target_files=top_k if dedupe_by_file else 0,
+            total_chunks_hint=int(stats.get("total_chunks") or 0),
         )
 
         # 若向量模型已载入内存（或显式请求且本地已缓存），执行 RRF 混合检索；绝不因下载模型阻塞本地直搜
@@ -707,6 +889,8 @@ class KnowledgeEngine:
             "results": formatted,
             "search_ms": search_ms,
             "mode": mode,
+            "fts_strategy": fts_strategy,
+            "core_terms": clean_segs,
             "dedupe_by_file": bool(dedupe_by_file),
             "include_dev_formats": effective_include_dev,
             "raw_hit_count": raw_hit_count,
@@ -728,22 +912,29 @@ class KnowledgeEngine:
         pipeline_mode: str = "single",
         local_profile_id: Optional[str] = None,
         cloud_profile_id: Optional[str] = None,
+        depth_mode: str = "deep",
+        history: Optional[List[Dict[str, Any]]] = None,
         client=None,
     ) -> Generator[str, None, None]:
-        """流式 AI 整理：支持 context_profile 自适应裁剪，以及可选两段式协作路由 (local_then_cloud)。"""
+        """流式 AI 整理：支持全选多篇智能分配上下文、深度扩散/严格原文切换、多轮追问上下文及两段协作路由。"""
         import notes_store
 
         self.config = load_config()
         settings = model_adapter.load_model_settings(self.config)
         boundary = model_adapter.compute_data_boundary(settings)
         policy = model_adapter.resolve_context_policy(settings)
+        eff_depth_mode = model_adapter.normalize_depth_mode(depth_mode)
         effective_top_k = top_k if top_k is not None else policy["top_k"]
         max_ctx_chars = policy["max_context_chars"]
         p_mode = "local_then_cloud" if str(pipeline_mode or "").lower() == "local_then_cloud" else "single"
 
+        history_budget = 2400 if policy["compact_prompt"] else 8000
+        clean_history = _normalize_chat_history(history, max_turns=8, max_total_chars=history_budget)
+
         if selected_chunks:
+            # 用户手动/全选的文档不再死卡 5 条，最多支持 30 条并按总上下文预算公平分配每篇核心片段
             results = []
-            for idx, item in enumerate(selected_chunks[:16], 1):
+            for idx, item in enumerate(selected_chunks[:30], 1):
                 results.append(
                     {
                         "rank": idx,
@@ -758,11 +949,19 @@ class KnowledgeEngine:
                 )
             search_ms = 0.0
             search_mode = "selected_chunks"
+            target_results = results
+            # 按勾选篇数动态保障每篇都能进入上下文，绝不因默认 compact/standard 预算而丢弃后半批文档
+            min_budget_for_selected = len(target_results) * (260 if policy["compact_prompt"] else 620)
+            if not policy["compact_prompt"] and len(target_results) > 8:
+                max_ctx_chars = max(max_ctx_chars, 12000, min_budget_for_selected)
+            else:
+                max_ctx_chars = max(max_ctx_chars, min_budget_for_selected)
         else:
             search_out = self.search_local(query=query, top_k=effective_top_k, scope_paths=scope_paths)
             results = search_out["results"]
             search_ms = search_out["search_ms"]
             search_mode = search_out["mode"]
+            target_results = results[:effective_top_k]
 
         citations = [
             {
@@ -775,7 +974,7 @@ class KnowledgeEngine:
                 "snippet": r.get("snippet", ""),
                 "content": r.get("content", ""),
             }
-            for i, r in enumerate(results[:effective_top_k], 1)
+            for i, r in enumerate(target_results, 1)
         ]
 
         yield (
@@ -790,13 +989,15 @@ class KnowledgeEngine:
                     "reasoning_effort": settings.get("reasoning_effort", "auto"),
                     "context_policy": policy,
                     "pipeline_mode": p_mode,
+                    "depth_mode": eff_depth_mode,
+                    "history_messages": len(clean_history),
                 },
                 ensure_ascii=False,
             )
             + "\n"
         )
 
-        if not results:
+        if not target_results and not clean_history:
             yield (
                 json.dumps(
                     {
@@ -810,7 +1011,11 @@ class KnowledgeEngine:
             yield json.dumps({"type": "done"}, ensure_ascii=False) + "\n"
             return
 
-        ctx = model_adapter.build_context_text(results[:effective_top_k], max_context_chars=max_ctx_chars)
+        ctx = (
+            model_adapter.build_context_text(target_results, max_context_chars=max_ctx_chars)
+            if target_results
+            else ""
+        )
 
         if p_mode == "local_then_cloud":
             yield from self._run_local_then_cloud_pipeline(
@@ -819,21 +1024,35 @@ class KnowledgeEngine:
                 base_settings=settings,
                 local_profile_id=local_profile_id,
                 cloud_profile_id=cloud_profile_id,
+                depth_mode=eff_depth_mode,
+                clean_history=clean_history,
                 client=client,
                 notes_store_mod=notes_store,
             )
             return
 
-        system_prompt = model_adapter.get_effective_system_prompt(settings, compact=policy["compact_prompt"])
-        user_prompt = (
-            f"用户问题：{query}\n\n"
-            f"【本地匹配参考资料】：\n{ctx}\n\n"
-            "请严格依据以上本地参考资料整理回答，并在对应结论后使用 [1]、[2] 标注来源。"
+        system_prompt = model_adapter.get_effective_system_prompt(
+            settings,
+            compact=policy["compact_prompt"],
+            depth_mode=eff_depth_mode,
         )
-        messages = [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ]
+        if ctx:
+            if eff_depth_mode == "strict":
+                instruction = "请严格仅依据以上本地参考资料整理回答，零外部延伸，并在对应结论后使用 [1]、[2] 标注来源。"
+            else:
+                instruction = (
+                    "请以以上本地参考资料为核心事实依据（关键结论后标注 [1]、[2]），"
+                    "并结合专业方法论深度展开可落地框架、量化指标、分阶段 SOP 与风控避坑清单，"
+                    "用「💡 AI 延伸补充」清晰区分延伸分析部分。"
+                )
+            user_prompt = f"用户问题：{query}\n\n【本地匹配参考资料（共 {len(target_results)} 篇）】：\n{ctx}\n\n{instruction}"
+        else:
+            user_prompt = f"用户追问：{query}\n\n请基于上文已有讨论与结论直接继续迭代优化回答。"
+
+        messages: List[Dict[str, str]] = [{"role": "system", "content": system_prompt}]
+        if clean_history:
+            messages.extend(clean_history)
+        messages.append({"role": "user", "content": user_prompt})
 
         for ev in model_adapter.stream_chat(settings, messages, temperature=0.3, client=client):
             yield json.dumps(ev, ensure_ascii=False) + "\n"
@@ -845,8 +1064,10 @@ class KnowledgeEngine:
         base_settings: Dict[str, Any],
         local_profile_id: Optional[str],
         cloud_profile_id: Optional[str],
-        client,
-        notes_store_mod,
+        depth_mode: str = "deep",
+        clean_history: Optional[List[Dict[str, str]]] = None,
+        client=None,
+        notes_store_mod=None,
     ) -> Generator[str, None, None]:
         """两段式协作路由：阶段 1 本地轻量提炼/脱敏 -> 阶段 2 强模型深度成稿；全程严格遵守 strict_offline。"""
         strict_offline = bool(base_settings.get("strict_offline", False))
@@ -925,9 +1146,15 @@ class KnowledgeEngine:
             ensure_ascii=False,
         ) + "\n"
 
-        s2_system = model_adapter.get_effective_system_prompt(stage2_settings, compact=False)
-        s2_messages = [
-            {"role": "system", "content": s2_system},
+        s2_system = model_adapter.get_effective_system_prompt(
+            stage2_settings,
+            compact=False,
+            depth_mode=depth_mode,
+        )
+        s2_messages: List[Dict[str, str]] = [{"role": "system", "content": s2_system}]
+        if clean_history:
+            s2_messages.extend(clean_history)
+        s2_messages.append(
             {
                 "role": "user",
                 "content": (
@@ -935,7 +1162,7 @@ class KnowledgeEngine:
                     f"【由本机模型预先提炼的脱敏要点摘要】：\n{distilled}\n\n"
                     "请基于以上要点深度整合，输出结构清晰的最终方案，并保留原始引用编号 [1][2]。"
                 ),
-            },
-        ]
+            }
+        )
         for ev in model_adapter.stream_chat(stage2_settings, s2_messages, temperature=0.3, client=client):
             yield json.dumps(ev, ensure_ascii=False) + "\n"

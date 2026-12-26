@@ -138,11 +138,65 @@
       .replace(/javascript\s*:/gi, "");
   }
 
+  function preprocessChineseMarkdown(rawText) {
+    const text = String(rawText == null ? "" : rawText);
+    if (!text || text.indexOf("**") === -1) return text;
+
+    // 1. 保护围栏代码块（含流式尚未闭合的尾部代码块）
+    const blocks = [];
+    let working = text.replace(/(^|\n)([ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n[ \t]*\3[ \t]*(?=\n|$)|$))/g, function (m) {
+      const idx = blocks.length;
+      blocks.push(m);
+      return "\uE000BLK" + idx + "\uE001";
+    });
+
+    // 2. 保护行内代码（`...` / ``...``）
+    const inlines = [];
+    working = working.replace(/(`+)([^`\n]+?)\1/g, function (m) {
+      const idx = inlines.length;
+      inlines.push(m);
+      return "\uE000INL" + idx + "\uE001";
+    });
+
+    // 3. 逐行修复 CommonMark 中文标点紧贴 ** / *** 无法闭合粗体的顽疾（跳过纯分隔线 ***）
+    const lines = working.split("\n");
+    for (let i = 0; i < lines.length; i++) {
+      let line = lines[i];
+      if (!line || line.indexOf("**") === -1) continue;
+      if (/^\s*(?:\*\s*){3,}$/.test(line)) continue;
+
+      // 先处理 ***粗斜体***
+      line = line.replace(/(?<!\*)\*\*\*((?:(?!\*\*\*).)+?)\*\*\*(?!\*)/g, function (m, inner) {
+        if (!inner || !inner.trim() || /^\*+$/.test(inner.trim())) return m;
+        return "<strong><em>" + inner + "</em></strong>";
+      });
+
+      // 再处理 **粗体**（支持 **核心结论：**先用、3. **不要...**、**“选品”**是 等）
+      line = line.replace(/(?<!\*)\*\*((?:(?!\*\*).)+?)\*\*(?!\*)/g, function (m, inner) {
+        if (!inner || !inner.trim() || /^\*+$/.test(inner.trim())) return m;
+        return "<strong>" + inner + "</strong>";
+      });
+
+      lines[i] = line;
+    }
+    working = lines.join("\n");
+
+    // 4. 还原行内代码与围栏代码块
+    working = working.replace(/\uE000INL(\d+)\uE001/g, function (_, idx) {
+      return inlines[Number(idx)] || "";
+    });
+    working = working.replace(/\uE000BLK(\d+)\uE001/g, function (_, idx) {
+      return blocks[Number(idx)] || "";
+    });
+    return working;
+  }
+
   function renderMarkdownSafe(markdownText, maxCitations) {
     const raw = String(markdownText == null ? "" : markdownText);
+    const pre = preprocessChineseMarkdown(raw);
     let parsedHtml = "";
     if (typeof window !== "undefined" && window.marked && typeof window.marked.parse === "function") {
-      parsedHtml = window.marked.parse(raw);
+      parsedHtml = window.marked.parse(pre);
     } else {
       parsedHtml = escapeHtml(raw).replace(/\n/g, "<br>");
     }
@@ -209,6 +263,7 @@
     escapeHtml: escapeHtml,
     sanitizeUrl: sanitizeUrl,
     sanitizeHtml: sanitizeHtml,
+    preprocessChineseMarkdown: preprocessChineseMarkdown,
     renderMarkdownSafe: renderMarkdownSafe,
     renderHighlightedFragment: renderHighlightedFragment
   };

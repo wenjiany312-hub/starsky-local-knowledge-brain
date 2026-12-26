@@ -1,15 +1,21 @@
 """多格式导出引擎：支持 Markdown (.md)、离线 HTML (.html，含 @media print 打印样式)、CSV (.csv) 与 Excel (.xlsx)。"""
 from __future__ import annotations
 
+import base64
 import csv
 import html
 import io
+import os
 import re
+import tempfile
 import time
-from typing import Any, Dict, List, Tuple
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
 
 import openpyxl
 from openpyxl.styles import Alignment, Font, PatternFill
+
+import security_utils
 
 
 def _safe_export_stem(title: str, default_stem: str = "starsky_export") -> str:
@@ -325,3 +331,89 @@ def export_xlsx(payload: Dict[str, Any]) -> Tuple[str, bytes]:
     wb.close()
     filename = f"{_safe_export_stem(title)}.xlsx"
     return filename, bio.getvalue()
+
+
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+
+def _decode_png_base64(raw_b64: str) -> bytes:
+    text = (raw_b64 or "").strip()
+    if not text:
+        raise ValueError("PNG 图片数据为空")
+    if "," in text and text.lower().startswith("data:image/"):
+        text = text.split(",", 1)[1].strip()
+    try:
+        data = base64.b64decode(text, validate=True)
+    except Exception as e:
+        raise ValueError(f"PNG Base64 解码失败：{e}") from e
+    if not data.startswith(PNG_SIGNATURE):
+        raise ValueError("无效的 PNG 图片内容（文件头校验失败）")
+    if len(data) > 40 * 1024 * 1024:
+        raise ValueError("PNG 图片体积超过 40 MB 上限")
+    return data
+
+
+def save_export_local(
+    payload: Dict[str, Any],
+    fmt: str,
+    target_dir: str | Path,
+    png_base64: Optional[str] = None,
+) -> Dict[str, Any]:
+    """将导出内容安全保存到用户指定的本机文件夹（防路径穿越、拒写系统目录、同名自动 _2 防覆盖）。"""
+    ok, resolved_dir, err = security_utils.validate_export_dir(str(target_dir or ""))
+    if not ok or resolved_dir is None:
+        raise PermissionError(err)
+
+    norm_fmt = str(fmt or "").strip().lower().lstrip(".")
+    if norm_fmt == "markdown":
+        norm_fmt = "md"
+
+    title = str((payload or {}).get("title") or "星空本地知识大脑导出").strip()
+
+    if norm_fmt == "md":
+        filename, data = export_markdown(payload)
+    elif norm_fmt == "html":
+        filename, data = export_html(payload)
+    elif norm_fmt == "xlsx":
+        filename, data = export_xlsx(payload)
+    elif norm_fmt == "csv":
+        filename, data = export_csv(payload)
+    elif norm_fmt == "png":
+        data = _decode_png_base64(png_base64 or str((payload or {}).get("png_base64") or ""))
+        filename = f"{_safe_export_stem(title, 'starsky_card')}.png"
+    else:
+        raise ValueError(f"不支持的本机保存格式：{norm_fmt}（仅支持 md / html / xlsx / csv / png）")
+
+    # 再次严格清洗文件名，杜绝任何路径穿越字符
+    clean_name = os.path.basename(filename.replace("\\", "/")).strip().lstrip(".")
+    stem, ext = os.path.splitext(clean_name)
+    safe_filename = f"{_safe_export_stem(stem)}{ext.lower()}"
+
+    resolved_dir.mkdir(parents=True, exist_ok=True)
+    dest = security_utils.resolve_unique_upload_path(resolved_dir, safe_filename)
+
+    # 再次确认最终目标路径仍严格位于 resolved_dir 内
+    if not dest.resolve().is_relative_to(resolved_dir):
+        raise PermissionError("安全拦截：导出文件路径越出目标文件夹")
+
+    fd, tmp_path = tempfile.mkstemp(prefix=".export_", suffix=ext.lower(), dir=str(resolved_dir))
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.replace(tmp_path, dest)
+    except Exception:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+
+    security_utils.register_export_dir(resolved_dir)
+    return {
+        "ok": True,
+        "saved_path": str(dest),
+        "dir_path": str(resolved_dir),
+        "filename": dest.name,
+        "format": norm_fmt,
+        "size": len(data),
+    }

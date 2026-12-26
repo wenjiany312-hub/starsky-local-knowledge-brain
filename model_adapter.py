@@ -299,6 +299,47 @@ COMPACT_PROMPT_RULES = (
     "- 每条核心事实紧跟编号 [1]/[2]；总回答控制在精炼 3–6 条要点内。"
 )
 
+DEPTH_MODES: Dict[str, Dict[str, str]] = {
+    "deep": {
+        "id": "deep",
+        "name": "🚀 深度扩散方案（推荐）",
+        "short_label": "深度扩散方案",
+        "description": "以本地资料为核心事实锚点，充分释放大模型推理能力展开方法论、量化指标、分阶段 SOP 与风控清单",
+    },
+    "strict": {
+        "id": "strict",
+        "name": "📌 严格忠实原文",
+        "short_label": "严格忠实原文",
+        "description": "仅提炼本地参考资料明确写明的内容，零外部延伸，适合合规审计与原文核对",
+    },
+}
+
+
+def normalize_depth_mode(val: Any) -> str:
+    v = str(val or "deep").strip().lower()
+    return v if v in DEPTH_MODES else "deep"
+
+
+DEEP_ANALYSIS_RULES = (
+    "\n\n【报告深度模式：深度扩散方案（主推）】\n"
+    "1. **本地资料为事实锚点**：优先深度整合用户提供的全部【本地参考资料】，在所有引用本地事实、观点或数据处准确标注行内脚标 [1]、[2]（与资料编号严格对应）。\n"
+    "2. **充分释放强模型分析与扩散能力**：不要只做机械复述！请以本地资料为骨架，主动结合专业领域知识深度展开：\n"
+    "   - 完整方法论框架与底层决策逻辑；\n"
+    "   - 可量化的参考指标、合理阈值区间与对比表格；\n"
+    "   - 分阶段可落地执行 SOP 与实操检查清单（Checklist）；\n"
+    "   - 边界条件、常见踩坑与风控避坑建议。\n"
+    "3. **来源边界清晰透明**：凡直接出自本地文档的内容紧跟编号 [1][2]；由你结合专业经验延伸补充的框架、参数或避坑建议，请清晰标注「💡 AI 延伸补充」，方便用户一眼区分原文依据与 AI 深度扩散。\n"
+    "4. **交互与表达规范**：前端界面已自动将行内脚标 [1]、[2] 渲染为可点击的原文件溯源按钮，**严禁**输出“无法点击跳转”“由于系统限制无法跳转”“仅凭现有资料无法展开”等僵硬套话。\n"
+    "5. **多轮迭代支持**：如对话历史中已有前序方案，请基于前序上下文精准承接用户的追问（如扩写某章节、补充表格、收敛摘要、增加风控等），无需从头重复已讲过的内容。"
+)
+
+STRICT_FACTUAL_RULES = (
+    "\n\n【报告深度模式：严格忠实原文】\n"
+    "1. **零外部延伸**：仅提炼与整理【本地参考资料】中明确写明的事实、数据、条款与步骤，严禁补充资料之外的推测或行业假设。\n"
+    "2. **严谨可溯源**：每条核心论据后必须标注对应来源编号 [1]、[2]；如资料中未提及某维度，直接简洁列出「本地资料未覆盖项」。\n"
+    "3. **交互规范**：前端界面已将 [1]、[2] 渲染为可点击的原文件溯源按钮，切勿输出“无法点击跳转”等无关提示。"
+)
+
 LIGHTWEIGHT_FAMILIES = ("qwen2.5", "qwen3", "qwen2", "llama3", "llama-3", "gemma", "phi", "mistral", "deepseek", "minicpm")
 PARAM_SIZE_RE = re.compile(r"(?:^|[:\-_/ ])(\d+(?:\.\d+)?)\s*b(?:\b|[-_])", re.IGNORECASE)
 
@@ -487,21 +528,43 @@ def resolve_context_policy(settings: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def build_context_text(results: List[Dict[str, Any]], max_context_chars: int = 6000) -> str:
-    """按上限裁剪参考上下文，确保不超出本地小模型窗口同时保留清晰引用编号。"""
+    """按总字符预算智能公平分配每篇命中片段，支持多篇（如全选 18 篇）同时送入模型而不丢尾。"""
+    if not results:
+        return ""
     budget = max(400, int(max_context_chars))
+    total_n = len(results)
+    headers: List[str] = [
+        f"[{i}] 文件：{r.get('file_name', '')} | 位置：{r.get('location', '正文')} | 目录：{r.get('category', '')}\n"
+        for i, r in enumerate(results, 1)
+    ]
+    sep_unit = 7  # len("\n\n---\n\n")
+
     parts: List[str] = []
     used = 0
-    for i, r in enumerate(results, 1):
-        header = (
-            f"[{i}] 文件：{r.get('file_name', '')} | 位置：{r.get('location', '正文')} | 目录：{r.get('category', '')}\n"
-        )
+    for idx, r in enumerate(results):
+        header = headers[idx]
         body = str(r.get("content") or r.get("snippet") or "").strip()
-        sep_len = 7 if parts else 0
-        remain = budget - used - sep_len - len(header)
-        if remain < 80:
+        sep_len = sep_unit if parts else 0
+        remaining_count = total_n - idx
+        # 为后续文档预留基本头部与最小正文空间，再按动态余量均分，较短文档省下的额度自动滚给后续文档
+        future_headers_len = sum(len(headers[j]) + sep_unit for j in range(idx + 1, total_n))
+        avail_for_remaining_bodies = budget - used - sep_len - len(header) - future_headers_len
+        if avail_for_remaining_bodies < 50:
+            # 预算极度紧张时再看当前单条能否放下
+            remain_direct = budget - used - sep_len - len(header)
+            if remain_direct < 50:
+                break
+            per_item_limit = remain_direct
+        else:
+            per_item_limit = max(50, avail_for_remaining_bodies // remaining_count)
+
+        # 不超过剩余硬上限
+        hard_remain = budget - used - sep_len - len(header)
+        if hard_remain < 60:
             break
-        if len(body) > remain:
-            body = body[: max(40, remain - 1)].rstrip() + "…"
+        cap = min(per_item_limit, hard_remain)
+        if len(body) > cap:
+            body = body[: max(40, cap - 1)].rstrip() + "…"
         block = header + body
         parts.append(block)
         used += sep_len + len(block)
@@ -746,16 +809,24 @@ def save_model_settings(payload: Dict[str, Any], cfg_path=None) -> Dict[str, Any
     return get_public_model_config(config_io.load_config(cfg_path))
 
 
-def get_effective_system_prompt(settings: Dict[str, Any], compact: bool = False) -> str:
+def get_effective_system_prompt(
+    settings: Dict[str, Any],
+    compact: bool = False,
+    depth_mode: str = "deep",
+) -> str:
     preset_id = settings.get("prompt_preset", "general")
     if preset_id == "custom":
         custom = (settings.get("custom_system_prompt") or "").strip()
         base_prompt = custom or PROMPT_PRESETS["general"]["prompt"]
     else:
         base_prompt = PROMPT_PRESETS.get(preset_id, PROMPT_PRESETS["general"])["prompt"]
+
+    d_mode = normalize_depth_mode(depth_mode)
+    mode_rules = STRICT_FACTUAL_RULES if d_mode == "strict" else DEEP_ANALYSIS_RULES
+    prompt = base_prompt + mode_rules
     if compact:
-        return base_prompt + COMPACT_PROMPT_RULES
-    return base_prompt
+        prompt += COMPACT_PROMPT_RULES
+    return prompt
 
 
 def validate_for_request(settings: Dict[str, Any]) -> Tuple[str, Dict[str, str]]:

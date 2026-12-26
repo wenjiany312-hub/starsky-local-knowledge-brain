@@ -763,8 +763,12 @@ async def ask_stream_api(req: Request):
     pipeline_mode = str(body.get("pipeline_mode") or "single")
     local_profile_id = body.get("local_profile_id")
     cloud_profile_id = body.get("cloud_profile_id")
+    depth_mode = str(body.get("depth_mode") or "deep")
+    history = body.get("history") or None
     if not isinstance(scope_paths, list):
         scope_paths = []
+    if history is not None and not isinstance(history, list):
+        history = None
 
     if q:
         if selected_chunks:
@@ -793,6 +797,8 @@ async def ask_stream_api(req: Request):
             pipeline_mode=pipeline_mode,
             local_profile_id=local_profile_id,
             cloud_profile_id=cloud_profile_id,
+            depth_mode=depth_mode,
+            history=history,
         ),
         media_type="application/x-ndjson",
     )
@@ -1121,6 +1127,10 @@ async def open_location_api(req: Request):
     body = await req.json()
     target = str(body.get("path") or "").strip()
     ok, resolved, err = security_utils.is_path_allowed(target, must_exist=True)
+    if not ok or resolved is None:
+        ok_exp, resolved_exp, _ = security_utils.is_export_path_allowed(target, must_exist=True)
+        if ok_exp and resolved_exp is not None:
+            ok, resolved = True, resolved_exp
     if not ok or resolved is None:
         return JSONResponse({"status": "error", "message": err}, status_code=403)
     opened, msg = security_utils.open_file_location(resolved)
@@ -1763,6 +1773,73 @@ def clear_history_api():
 
 
 # --- 多格式导出接口 ---
+
+
+@app.get("/api/export/default_dirs")
+def get_export_default_dirs_api():
+    """返回常用快捷保存目录（上次记忆路径、桌面、文稿、下载与默认导出目录）。"""
+    cfg = config_io.load_config(ensure_config_exists())
+    last_dir = cfg.get("EXPORT", "last_dir", fallback="").strip() if cfg.has_section("EXPORT") else ""
+    return security_utils.get_default_export_dirs(last_dir=last_dir)
+
+
+@app.post("/api/export/pick_dir")
+def pick_export_dir_api():
+    """调起原生文件夹选择器供用户任选导出路径（绝不混入知识源列表）。"""
+    ok, chosen, msg = security_utils.pick_folder_native(prompt="请选择要保存导出文件的文件夹")
+    if not ok or not chosen:
+        return {"ok": False, "status": "cancelled", "path": "", "message": msg}
+    valid, resolved, err = security_utils.validate_export_dir(chosen)
+    if not valid or resolved is None:
+        return JSONResponse({"ok": False, "status": "error", "path": "", "message": err}, status_code=403)
+    security_utils.register_export_dir(resolved)
+    try:
+        config_io.update_section(get_config_file(), "EXPORT", {"last_dir": str(resolved)})
+    except Exception:
+        pass
+    return {
+        "ok": True,
+        "status": "ok",
+        "path": str(resolved),
+        "message": f"已选定导出文件夹：{resolved}",
+    }
+
+
+@app.post("/api/export/save_local")
+async def save_export_local_api(req: Request):
+    """直接将 md / html / xlsx / csv / png 导出保存至用户选定的本机安全目录。"""
+    body = await req.json()
+    fmt = str(body.get("format") or "md").strip().lower()
+    target_dir = str(body.get("target_dir") or "").strip()
+    png_base64 = body.get("png_base64")
+    payload = body.get("payload") if isinstance(body.get("payload"), dict) else body
+
+    if not target_dir:
+        cfg = config_io.load_config(ensure_config_exists())
+        last_dir = cfg.get("EXPORT", "last_dir", fallback="").strip() if cfg.has_section("EXPORT") else ""
+        target_dir = security_utils.get_default_export_dirs(last_dir=last_dir)["default_dir"]
+
+    try:
+        res = exporter.save_export_local(
+            payload=payload,
+            fmt=fmt,
+            target_dir=target_dir,
+            png_base64=png_base64,
+        )
+        try:
+            config_io.update_section(get_config_file(), "EXPORT", {"last_dir": res["dir_path"]})
+        except Exception:
+            pass
+        res["status"] = "ok"
+        res["message"] = f"已保存至 {res['saved_path']}"
+        return res
+    except PermissionError as e:
+        return JSONResponse({"ok": False, "status": "error", "message": str(e)}, status_code=403)
+    except ValueError as e:
+        return JSONResponse({"ok": False, "status": "error", "message": str(e)}, status_code=400)
+    except Exception as e:
+        return JSONResponse({"ok": False, "status": "error", "message": f"本机保存失败：{e}"}, status_code=500)
+
 
 @app.post("/api/export/markdown")
 async def export_markdown_api(req: Request):

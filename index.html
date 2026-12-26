@@ -1419,38 +1419,221 @@
       border-top: 1px dashed var(--border);
       padding-top: 8px;
     }
-    .md-body { font-size: 14.5px; line-height: 1.75; color: var(--ink); word-break: break-word; }
-    .md-body p { margin-bottom: 10px; }
-    .md-body p:last-child { margin-bottom: 0; }
-    .md-body h1, .md-body h2, .md-body h3 { margin: 14px 0 8px; font-weight: 700; line-height: 1.35; }
-    .md-body ul, .md-body ol { padding-left: 22px; margin-bottom: 10px; }
-    .md-body li { margin-bottom: 4px; }
-    .md-body code {
+    .md-body, .msg-content {
+      font-size: 14.5px;
+      line-height: 1.8;
+      color: var(--ink);
+      word-break: break-word;
+      letter-spacing: 0.005em;
+    }
+    .md-body p, .msg-content p { margin-bottom: 11px; }
+    .md-body p:last-child, .msg-content p:last-child { margin-bottom: 0; }
+    .md-body h1, .msg-content h1 {
+      font-size: 19px;
+      margin: 18px 0 10px;
+      padding-bottom: 6px;
+      border-bottom: 1.5px solid var(--border);
+      font-weight: 750;
+      line-height: 1.35;
+      letter-spacing: -0.015em;
+    }
+    .md-body h2, .msg-content h2 {
+      font-size: 16.5px;
+      margin: 18px 0 9px;
+      padding-left: 10px;
+      border-left: 3.5px solid var(--accent);
+      font-weight: 700;
+      line-height: 1.4;
+    }
+    .md-body h3, .msg-content h3 {
+      font-size: 15px;
+      margin: 14px 0 7px;
+      font-weight: 680;
+      color: var(--ink);
+      line-height: 1.4;
+    }
+    .md-body h4, .msg-content h4 {
+      font-size: 14px;
+      margin: 11px 0 5px;
+      font-weight: 650;
+      color: var(--ink-secondary);
+    }
+    .md-body strong, .msg-content strong {
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .md-body ul, .md-body ol, .msg-content ul, .msg-content ol {
+      padding-left: 22px;
+      margin: 6px 0 12px;
+    }
+    .md-body li, .msg-content li {
+      margin-bottom: 6px;
+      line-height: 1.75;
+    }
+    .md-body li::marker, .msg-content li::marker {
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .md-body hr, .msg-content hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 14px 0;
+    }
+    .md-body code, .msg-content code {
       font-family: var(--font-mono);
       font-size: 12.5px;
       background: var(--bg-subtle);
+      border: 1px solid var(--border);
       padding: 1px 5px;
       border-radius: 4px;
     }
-    .md-body pre {
+    .md-body pre, .msg-content pre {
       background: var(--bg-subtle);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 12px;
+      border-radius: 9px;
+      padding: 12px 14px;
       overflow-x: auto;
-      margin: 10px 0;
+      margin: 12px 0;
     }
-    .md-body pre code { background: transparent; padding: 0; }
-    .md-body table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13px; }
-    .md-body th, .md-body td { border: 1px solid var(--border); padding: 7px 10px; text-align: left; }
-    .md-body th { background: var(--bg-subtle); font-weight: 600; }
-    .md-body blockquote {
-      border-left: 3px solid var(--accent);
-      padding: 4px 12px;
-      color: var(--ink-secondary);
-      margin: 8px 0;
+    .md-body pre code, .msg-content pre code { background: transparent; border: none; padding: 0; }
+    .md-body table, .msg-content table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+      font-size: 13px;
+      border-radius: 8px;
+      overflow: hidden;
+      font-variant-numeric: tabular-nums;
+    }
+    .md-body th, .md-body td, .msg-content th, .msg-content td {
+      border: 1px solid var(--border);
+      padding: 8px 11px;
+      text-align: left;
+      vertical-align: top;
+      line-height: 1.6;
+    }
+    .md-body th, .msg-content th {
       background: var(--bg-subtle);
-      border-radius: 0 6px 6px 0;
+      font-weight: 650;
+      color: var(--ink);
+    }
+    .md-body tbody tr:nth-child(even), .msg-content tbody tr:nth-child(even) {
+      background: rgba(127, 127, 127, 0.035);
+    }
+    .md-body blockquote, .msg-content blockquote {
+      border-left: 3.5px solid var(--accent);
+      padding: 8px 14px;
+      color: var(--ink-secondary);
+      margin: 10px 0;
+      background: var(--accent-soft);
+      border-radius: 0 8px 8px 0;
+    }
+    @media print {
+      .md-body, .msg-content { font-size: 11.5pt; line-height: 1.65; color: #111; }
+      .md-body h2, .msg-content h2 { page-break-after: avoid; border-left-color: #2f5bea; }
+      .md-body table, .msg-content table { page-break-inside: avoid; }
+    }
+
+    /* 搜索全选栏、提速提示、报告深度切换与快捷追问芯片 */
+    .search-speed-tip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 8px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--amber-border);
+      background: var(--amber-bg);
+      color: var(--amber-ink);
+      font-size: 12px;
+    }
+    .search-select-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+    }
+    .search-select-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .selected-count-badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      border: 1px solid var(--border);
+    }
+    .selected-count-badge.has-selection {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--blue-border);
+    }
+    .depth-mode-seg {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 8px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+    }
+    .depth-mode-btn {
+      height: 24px;
+      padding: 0 9px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      background: transparent;
+      transition: background 0.14s, color 0.14s;
+    }
+    .depth-mode-btn:hover { color: var(--ink); }
+    .depth-mode-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .followup-chips {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+      padding-top: 9px;
+      border-top: 1px dashed var(--border);
+    }
+    .followup-chips-label {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      margin-right: 2px;
+    }
+    .followup-chip {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--blue-border);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 500;
+      transition: background 0.14s, color 0.14s, transform 0.1s;
+    }
+    .followup-chip:hover {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .followup-chip:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
     }
 
     .cite-chip {
@@ -2278,6 +2461,91 @@
     .test-result-box.ok { display: block; background: var(--green-bg); color: var(--green-ink); border: 1px solid var(--green-border); }
     .test-result-box.err { display: block; background: var(--red-bg); color: var(--red-ink); border: 1px solid var(--red-border); }
 
+    .export-save-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg-subtle);
+      padding: 11px 12px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .export-mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .export-mode-btn {
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--ink-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+      transition: all 0.14s;
+    }
+    .export-mode-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .export-dir-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .export-dir-row .field-input {
+      flex: 1;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      height: 32px;
+    }
+    .export-quick-dirs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .export-quick-chip {
+      font-size: 11.5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--ink-secondary);
+    }
+    .export-quick-chip:hover, .export-quick-chip.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .export-success-card {
+      display: none;
+      margin-top: 12px;
+      padding: 11px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--green-border);
+      background: var(--green-bg);
+      color: var(--green-ink);
+      flex-direction: column;
+      gap: 6px;
+    }
+    .export-success-card.visible { display: flex; }
+    .export-success-path {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      word-break: break-all;
+      background: rgba(255, 255, 255, 0.55);
+      padding: 5px 8px;
+      border-radius: 6px;
+      color: #14532d;
+    }
+    [data-theme="dark"] .export-success-path {
+      background: rgba(0, 0, 0, 0.25);
+      color: #dcfce7;
+    }
     .export-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -2726,6 +2994,10 @@
         <div class="ai-toolbar">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <span>场景预设：<strong id="activePromptPresetLabel">通用 · 本地知识检索整理助手</strong></span>
+            <div class="depth-mode-seg" id="aiDepthModeGroup" role="group" aria-label="报告深度模式">
+              <button type="button" class="depth-mode-btn active" data-depth-mode="deep" title="以本地资料为事实依据，充分释放强模型方法论、量化指标、分阶段 SOP 与风控扩散能力">🚀 深度扩散方案（推荐）</button>
+              <button type="button" class="depth-mode-btn" data-depth-mode="strict" title="仅提炼本地文档明确写明的内容，零外部延伸，适合合规核对">📌 严格忠实原文</button>
+            </div>
             <span class="meta-tag" id="aiScopeSummary">范围：全部已入库文档</span>
           </div>
           <div style="display:flex;gap:6px;align-items:center">
@@ -3206,12 +3478,26 @@
 
   <!-- 多格式导出 Modal -->
   <div class="modal-backdrop" id="exportModal">
-    <div class="modal modal-sm">
+    <div class="modal">
       <div class="modal-head">
         <h2 id="exportModalTitle">多格式导出</h2>
         <button type="button" class="icon-btn" data-close-modal="exportModal">✕</button>
       </div>
       <div class="modal-body">
+        <div class="export-save-box">
+          <div class="form-label" style="margin:0">📁 保存方式与路径</div>
+          <div class="export-mode-tabs" id="exportSaveModeGroup">
+            <button type="button" class="export-mode-btn active" data-export-save-mode="local">📁 保存到本机指定文件夹（推荐）</button>
+            <button type="button" class="export-mode-btn" data-export-save-mode="browser">🌐 通过浏览器下载</button>
+          </div>
+          <div id="exportLocalPathBox" style="display:flex;flex-direction:column;gap:7px">
+            <div class="export-dir-row">
+              <input type="text" class="field-input" id="exportTargetDirInput" placeholder="选择或输入本机保存文件夹（自动记住上次路径）">
+              <button type="button" class="btn btn-sm" id="btnPickExportDir">📂 选择文件夹...</button>
+            </div>
+            <div class="export-quick-dirs" id="exportQuickDirsRow"></div>
+          </div>
+        </div>
         <div class="form-group">
           <label class="form-label" for="exportTitleInput">导出文件标题</label>
           <input type="text" class="field-input" id="exportTitleInput" value="星空本地知识大脑导出">
@@ -3241,6 +3527,13 @@
             <strong>📑 CSV 表格 (.csv)</strong>
             <span>UTF-8 BOM 编码，Excel 打开不乱码</span>
           </button>
+        </div>
+        <div class="export-success-card" id="exportSuccessCard">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <strong id="exportSuccessTitle">✅ 已成功保存</strong>
+            <button type="button" class="btn btn-xs" id="btnOpenExportedLocation">📂 打开所在文件夹</button>
+          </div>
+          <div class="export-success-path" id="exportSavedPathText"></div>
         </div>
       </div>
       <div class="modal-foot">
@@ -3425,6 +3718,11 @@
         activeSourceItem: null,
         contextTargetFile: null,
         exportPayload: null,
+        exportSaveMode: localStorage.getItem("starsky_export_save_mode") || "local",
+        exportTargetDir: "",
+        exportDefaultDirs: [],
+        lastExportedPath: "",
+        depthMode: localStorage.getItem("starsky_depth_mode") === "strict" ? "strict" : "deep",
         confirmCallback: null,
         scanPollTimer: null,
         isStreaming: false,
@@ -4595,11 +4893,12 @@
 
       function launchActionPlanFromResults(items, queryText) {
         if (!items || !items.length) {
-          showToast("请先勾选至少 1 篇文档，或直接点击「基于前 5 篇命中文档生成实战方案」", "info");
+          showToast("请先勾选至少 1 篇文档，或直接点击生成深度方案按钮", "info");
           return;
         }
         const chunks = [];
-        items.forEach((item) => {
+        // 第一轮：确保每一篇被勾选/全选的文档都有核心命中片段进入上下文（最多 30 篇，不再死卡 5 条）
+        items.slice(0, 30).forEach((item) => {
           chunks.push({
             file_name: item.file_name,
             category: item.category,
@@ -4609,26 +4908,31 @@
             snippet: item.snippet,
             content: item.content
           });
-          if (item.extra_hits && item.extra_hits.length && chunks.length < 12) {
-            const topExtra = item.extra_hits[0];
-            chunks.push({
-              file_name: item.file_name,
-              category: item.category,
-              source: item.source,
-              location: topExtra.location,
-              score: topExtra.score,
-              snippet: topExtra.snippet,
-              content: topExtra.content
-            });
-          }
         });
-        state.aiSelectedChunks = chunks.slice(0, 12);
+        // 当文档数 <= 8 篇时，再为前几篇补充 1 条次高命中切片提升细节丰富度
+        if (items.length <= 8) {
+          items.forEach((item) => {
+            if (item.extra_hits && item.extra_hits.length && chunks.length < 16) {
+              const topExtra = item.extra_hits[0];
+              chunks.push({
+                file_name: item.file_name,
+                category: item.category,
+                source: item.source,
+                location: topExtra.location,
+                score: topExtra.score,
+                snippet: topExtra.snippet,
+                content: topExtra.content
+              });
+            }
+          });
+        }
+        state.aiSelectedChunks = chunks.slice(0, 30);
         renderAiSelectedContext();
         setMode("ai");
         const qClean = (queryText || "").trim();
         $("aiPromptInput").value = qClean
-          ? "基于已选的 " + items.length + " 篇本地文档资料，针对「" + qClean + "」输出一份结构化可落地的实战方案：\n1. 核心结论与判断\n2. 分步骤实操清单\n3. 关键注意点与避坑要点\n请在每条关键依据后标注可点击出处 [1][2]。"
-          : "请结合已选的 " + items.length + " 篇本地文档资料，提炼核心结论、实操步骤与关键数据，并标注文档出处 [1][2]。";
+          ? "请综合已选的 " + items.length + " 篇本地文档资料，针对「" + qClean + "」输出一份结构化、可落地的深度实战方案：\n1. 核心结论与关键判断\n2. 完整方法论框架与量化参考指标/对比表\n3. 分阶段可落地实操 SOP 清单\n4. 边界条件与风险避坑要点\n请在本地依据后标注出处 [1][2]，延伸分析清晰标注 AI 延伸补充。"
+          : "请综合已选的 " + items.length + " 篇本地文档资料，提炼核心结论、实操步骤、量化指标与避坑要点，并标注出处 [1][2]。";
         sendAiQuery();
       }
 
@@ -4674,13 +4978,37 @@
         list.style.display = "flex";
         list.textContent = "";
 
-        const modeText = res.mode === "hybrid_rrf" ? "本地混合检索 (FTS5 + 向量 RRF)" : "纯本地 SQLite FTS5 全文直搜";
+        let modeText = "纯本地 SQLite FTS5 倒排直搜";
+        if (res.mode === "hybrid_rrf") {
+          modeText = "混合语义召回 (FTS5 + 向量 RRF)";
+        } else if (res.fts_strategy === "fts_and" || res.fts_strategy === "fts_single") {
+          modeText = "纯本地 SQLite FTS5 倒排直搜 · 精准交集";
+        } else if (res.fts_strategy === "fts_and_or") {
+          modeText = "纯本地 SQLite FTS5 倒排直搜 · 交集优先+实词扩展";
+        }
         const dedupeNote = res.dedupe_by_file && res.raw_hit_count > res.results.length
           ? "（从 " + res.raw_hit_count + " 处切片按文件去重）"
           : "";
         $("searchLatencyMeta").textContent =
           "找到 " + res.results.length + " 篇命中文档" + dedupeNote + " · 实测耗时 " + res.search_ms + " ms · " + modeText;
         $("btnExportSearchAll").style.display = res.results.length ? "inline-flex" : "none";
+
+        const noiseCnt = Number((state.catalog && state.catalog.disabled_dev_files_count) || 0);
+        if (noiseCnt > 0 && !res.include_dev_formats) {
+          const speedTip = document.createElement("div");
+          speedTip.className = "search-speed-tip";
+          speedTip.id = "searchSpeedTip";
+          const tipTxt = document.createElement("span");
+          tipTxt.textContent = "💡 提速建议：库内仍有 " + noiseCnt.toLocaleString() + " 份历史 JSON/YAML 杂项，清理并合并 FTS5 倒排段后检索速度可进一步翻倍。";
+          const tipBtn = document.createElement("button");
+          tipBtn.type = "button";
+          tipBtn.className = "btn btn-xs";
+          tipBtn.textContent = "🧹 去清理提速";
+          tipBtn.addEventListener("click", () => openSettingsModal("sources"));
+          speedTip.appendChild(tipTxt);
+          speedTip.appendChild(tipBtn);
+          list.appendChild(speedTip);
+        }
 
         if (!res.results.length) {
           const empty = document.createElement("div");
@@ -4690,68 +5018,65 @@
           return;
         }
 
-        // 顶部行动条：一键基于命中文档生成实战方案
-        const isQuestion = QUESTION_INTENT_RE.test(res.query || "");
-        const topN = Math.min(5, res.results.length);
-        const banner = document.createElement("div");
-        banner.className = "search-action-banner" + (isQuestion ? " is-question-intent" : "");
-        banner.id = "searchActionBanner";
+        // 顶部全选与生成深度方案控制栏
+        const totalHits = res.results.length;
+        const defaultTopN = Math.min(8, totalHits);
+        const selectBar = document.createElement("div");
+        selectBar.className = "search-select-bar";
+        selectBar.id = "searchSelectBar";
 
-        const copyWrap = document.createElement("div");
-        copyWrap.className = "search-action-copy";
-        const bannerTitle = document.createElement("div");
-        bannerTitle.className = "search-action-title";
-        bannerTitle.textContent = isQuestion
-          ? "💡 检测到实操问题：已锁定 " + res.results.length + " 篇核心本地资料"
-          : "📚 已按文件去重聚合 " + res.results.length + " 篇命中文档";
-        const bannerSub = document.createElement("div");
-        bannerSub.className = "search-action-sub";
-        bannerSub.textContent = isQuestion
-          ? "不再逐条翻零碎原文，一键切换 AI 整理并基于这批文档直接输出分步骤实战答案与可点击出处。"
-          : "可将前 " + topN + " 篇高相关文档一键整合为结构化实操方案，或先勾选任意几篇后再生成。";
-        copyWrap.appendChild(bannerTitle);
-        copyWrap.appendChild(bannerSub);
+        const selLeft = document.createElement("div");
+        selLeft.className = "search-select-left";
 
-        const btnsWrap = document.createElement("div");
-        btnsWrap.className = "search-action-btns";
+        const btnToggleAll = document.createElement("button");
+        btnToggleAll.type = "button";
+        btnToggleAll.className = "btn btn-sm";
+        btnToggleAll.id = "btnToggleSelectAllResults";
+        btnToggleAll.textContent = "☑ 全选全部命中 (" + totalHits + ")";
+        btnToggleAll.addEventListener("click", () => toggleSelectAllSearchResults());
 
-        const btnTopPlan = document.createElement("button");
-        btnTopPlan.type = "button";
-        btnTopPlan.className = "btn btn-primary btn-sm";
-        btnTopPlan.id = "btnGenerateActionPlan";
-        btnTopPlan.textContent = isQuestion
-          ? "✨ 基于这些资料直接生成答案"
-          : "✨ 基于前 " + topN + " 篇命中文档生成实战方案";
-        btnTopPlan.addEventListener("click", () => {
-          launchActionPlanFromResults(res.results.slice(0, topN), res.query);
-        });
+        const selCounter = document.createElement("span");
+        selCounter.className = "selected-count-badge";
+        selCounter.id = "searchSelectedCounter";
+        selCounter.textContent = "已选 0 篇（未勾选默认综合前 " + defaultTopN + " 篇）";
 
-        const btnSelPlan = document.createElement("button");
-        btnSelPlan.type = "button";
-        btnSelPlan.className = "btn btn-sm";
-        btnSelPlan.id = "btnGenerateSelectedPlan";
-        btnSelPlan.textContent = "🎯 仅针对勾选文档生成方案";
-        btnSelPlan.addEventListener("click", () => {
+        selLeft.appendChild(btnToggleAll);
+        selLeft.appendChild(selCounter);
+
+        const selRight = document.createElement("div");
+        selRight.className = "search-action-btns";
+
+        const btnGenPlan = document.createElement("button");
+        btnGenPlan.type = "button";
+        btnGenPlan.className = "btn btn-primary btn-sm";
+        btnGenPlan.id = "btnGenerateActionPlan";
+        btnGenPlan.textContent = "✨ 基于前 " + defaultTopN + " 篇命中生成深度方案";
+        btnGenPlan.addEventListener("click", () => {
           const picked = getSelectedSearchResults();
-          launchActionPlanFromResults(picked, res.query);
+          if (picked.length > 0) {
+            launchActionPlanFromResults(picked, res.query);
+          } else {
+            launchActionPlanFromResults(res.results.slice(0, defaultTopN), res.query);
+          }
         });
 
-        btnsWrap.appendChild(btnTopPlan);
-        btnsWrap.appendChild(btnSelPlan);
-        banner.appendChild(copyWrap);
-        banner.appendChild(btnsWrap);
-        list.appendChild(banner);
+        selRight.appendChild(btnGenPlan);
+        selectBar.appendChild(selLeft);
+        selectBar.appendChild(selRight);
+        list.appendChild(selectBar);
 
         res.results.forEach((item) => {
           const card = document.createElement("article");
           card.className = "result-card";
           const uid = String(item.chunk_id) + "_" + item.rank;
+          card.setAttribute("data-result-uid", uid);
 
           const top = document.createElement("div");
           top.className = "result-top";
 
           const cb = document.createElement("input");
           cb.type = "checkbox";
+          cb.checked = state.selectedResultIds.has(uid);
           cb.title = "勾选此文档用于批量 AI 整理或导出";
           cb.addEventListener("change", () => {
             if (cb.checked) state.selectedResultIds.add(uid);
@@ -4920,20 +5245,63 @@
         });
       }
 
+      function toggleSelectAllSearchResults() {
+        const results = (state.lastSearch && state.lastSearch.results) || [];
+        if (!results.length) return;
+        const allSelected = results.every((it) => state.selectedResultIds.has(String(it.chunk_id) + "_" + it.rank));
+        state.selectedResultIds.clear();
+        if (!allSelected) {
+          results.forEach((it) => state.selectedResultIds.add(String(it.chunk_id) + "_" + it.rank));
+        }
+        document.querySelectorAll("#searchResultsList .result-card").forEach((card) => {
+          const uid = card.getAttribute("data-result-uid");
+          const checked = Boolean(uid && state.selectedResultIds.has(uid));
+          card.classList.toggle("selected", checked);
+          const cb = card.querySelector('input[type="checkbox"]');
+          if (cb) cb.checked = checked;
+        });
+        updateBatchBar();
+      }
+
       function getSelectedSearchResults() {
         if (!state.lastSearch || !state.lastSearch.results) return [];
         return state.lastSearch.results.filter((it) => state.selectedResultIds.has(String(it.chunk_id) + "_" + it.rank));
       }
 
       function updateBatchBar() {
+        const results = (state.lastSearch && state.lastSearch.results) || [];
+        const totalHits = results.length;
         const n = state.selectedResultIds.size;
+        const defaultTopN = Math.min(8, totalHits);
+
         $("batchSelectedCount").textContent = "已选 " + n + " 篇文档";
         $("floatingBatchBar").classList.toggle("visible", n > 0);
-        const selPlanBtn = $("btnGenerateSelectedPlan");
-        if (selPlanBtn) {
-          selPlanBtn.textContent = n > 0
-            ? "🎯 针对已勾选 " + n + " 篇生成方案"
-            : "🎯 仅针对勾选文档生成方案";
+        const batchAiBtn = $("btnBatchSendToAi");
+        if (batchAiBtn) {
+          batchAiBtn.textContent = "✨ 基于已选 " + n + " 篇生成深度方案";
+        }
+
+        const toggleAllBtn = $("btnToggleSelectAllResults");
+        if (toggleAllBtn && totalHits > 0) {
+          const allSelected = n >= totalHits;
+          toggleAllBtn.textContent = allSelected
+            ? "☐ 取消全选 (" + totalHits + ")"
+            : "☑ 全选全部命中 (" + totalHits + ")";
+        }
+
+        const counterEl = $("searchSelectedCounter");
+        if (counterEl) {
+          counterEl.classList.toggle("has-selection", n > 0);
+          counterEl.textContent = n > 0
+            ? "已选 " + n + " / " + totalHits + " 篇"
+            : "已选 0 篇（未勾选默认综合前 " + defaultTopN + " 篇）";
+        }
+
+        const genPlanBtn = $("btnGenerateActionPlan");
+        if (genPlanBtn && totalHits > 0) {
+          genPlanBtn.textContent = n > 0
+            ? "✨ 基于已选 " + n + " 篇生成深度方案"
+            : "✨ 基于前 " + defaultTopN + " 篇命中生成深度方案";
         }
       }
 
@@ -5488,41 +5856,76 @@
         } catch (_) {}
       }
 
+      const QUICK_FOLLOWUP_CHIPS = [
+        {
+          label: "🔍 深度扩写实操步骤",
+          prompt: "请将上面方案中的核心实操步骤进一步深度扩写，补充具体操作动作、前后依赖顺序、量化参数阈值与验收标准。"
+        },
+        {
+          label: "📊 整理成对比表格",
+          prompt: "请把上述核心内容整理成结构清晰的 Markdown 对比表格（包含核心维度、适用场景、参考指标、优劣势与执行建议）。"
+        },
+        {
+          label: "⚠️ 补充避坑与风控清单",
+          prompt: "请结合上述方案，系统补充高频踩坑点、边界条件、合规风险与可直接打勾的落地风控检查清单。"
+        },
+        {
+          label: "📝 精简成执行摘要",
+          prompt: "请把上述完整方案提炼成一页纸高管执行摘要：3 条核心判断 + 5 项本周立即执行动作。"
+        }
+      ];
+
+      function syncDepthModeUI() {
+        document.querySelectorAll("#aiDepthModeGroup .depth-mode-btn").forEach((btn) => {
+          btn.classList.toggle("active", btn.getAttribute("data-depth-mode") === state.depthMode);
+        });
+      }
+
       function renderAiSelectedContext() {
         const bar = $("aiSelectedContextBar");
         bar.textContent = "";
-        if (!state.aiSelectedChunks.length) {
+        const completedTurns = state.history.filter((t) => t && t.query && t.answer).length;
+        if (!state.aiSelectedChunks.length && completedTurns === 0) {
           bar.style.display = "none";
           return;
         }
         bar.style.display = "flex";
-        const pill = document.createElement("span");
-        pill.className = "scope-pill";
-        pill.textContent = "已锁定 " + state.aiSelectedChunks.length + " 条直搜精选片段作为 AI 参考";
-        const clearBtn = document.createElement("button");
-        clearBtn.type = "button";
-        clearBtn.textContent = "✕ 取消锁定";
-        clearBtn.style.color = "inherit";
-        clearBtn.addEventListener("click", () => {
-          state.aiSelectedChunks = [];
-          renderAiSelectedContext();
-        });
-        pill.appendChild(clearBtn);
-        bar.appendChild(pill);
+        if (state.aiSelectedChunks.length) {
+          const pill = document.createElement("span");
+          pill.className = "scope-pill";
+          pill.textContent = "已锁定 " + state.aiSelectedChunks.length + " 条本地精选参考片段";
+          const clearBtn = document.createElement("button");
+          clearBtn.type = "button";
+          clearBtn.textContent = "✕ 取消锁定";
+          clearBtn.style.color = "inherit";
+          clearBtn.addEventListener("click", () => {
+            state.aiSelectedChunks = [];
+            renderAiSelectedContext();
+          });
+          pill.appendChild(clearBtn);
+          bar.appendChild(pill);
+        }
+        if (completedTurns > 0) {
+          const ctxPill = document.createElement("span");
+          ctxPill.className = "meta-tag loc";
+          ctxPill.textContent = "💬 连续追问上下文已开启（已记住最近 " + Math.min(completedTurns, 8) + " 轮对话）";
+          bar.appendChild(ctxPill);
+        }
       }
 
       function renderAiFeed() {
         const inner = $("aiFeedInner");
         inner.textContent = "";
+        renderAiSelectedContext();
         if (!state.history.length) {
           const empty = document.createElement("div");
           empty.className = "empty-hint";
-          empty.textContent = "输入问题后，AI 将严格基于本地匹配切片进行整理，并附带可点击的行内引用脚标 [1][2] 与可折叠思考过程。";
+          empty.textContent = "输入问题后，AI 将基于本地匹配切片（或直搜全选/勾选的文档）输出深度方案，支持多轮连续追问优化，并附带可点击的行内引用脚标 [1][2]。";
           inner.appendChild(empty);
           return;
         }
 
-        state.history.forEach((turn) => {
+        state.history.forEach((turn, turnIdx) => {
           const uCard = document.createElement("div");
           uCard.className = "msg-card user";
           uCard.textContent = turn.query || "";
@@ -5534,8 +5937,10 @@
           const meta = document.createElement("div");
           meta.className = "msg-meta";
           const bLabel = (turn.boundary && turn.boundary.short_label) || "本地知识检索";
+          const dmLabel = turn.depth_mode === "strict" ? "严格忠实原文" : "深度扩散方案";
           meta.textContent =
             "模型：" + (turn.model_name || "默认") +
+            " · 模式：" + dmLabel +
             " · 边界：" + bLabel +
             " · 检索耗时 " + (turn.search_ms != null ? turn.search_ms : 0) + " ms" +
             " · 引用 " + ((turn.citations && turn.citations.length) || 0) + " 条";
@@ -5563,7 +5968,7 @@
 
           if (turn.answer) {
             const body = document.createElement("div");
-            body.className = "md-body";
+            body.className = "md-body msg-content";
             body.innerHTML = S.renderMarkdownSafe(turn.answer, (turn.citations || []).length);
             // 事件委托处理行内 [1][2] 脚标点击（零 inline onclick）
             body.addEventListener("click", (ev) => {
@@ -5665,6 +6070,30 @@
             actions.appendChild(bCopy);
             actions.appendChild(bExp);
             aCard.appendChild(actions);
+
+            // 一键快捷追问芯片（支持直接基于当前报告发起多轮迭代优化）
+            if (turnIdx === state.history.length - 1 || !state.isStreaming) {
+              const followWrap = document.createElement("div");
+              followWrap.className = "followup-chips";
+              const fLabel = document.createElement("span");
+              fLabel.className = "followup-chips-label";
+              fLabel.textContent = "继续追问优化：";
+              followWrap.appendChild(fLabel);
+
+              QUICK_FOLLOWUP_CHIPS.forEach((chip) => {
+                const cBtn = document.createElement("button");
+                cBtn.type = "button";
+                cBtn.className = "followup-chip";
+                cBtn.textContent = chip.label;
+                cBtn.disabled = state.isStreaming;
+                cBtn.addEventListener("click", () => {
+                  if (state.isStreaming) return;
+                  sendAiQuery(chip.prompt);
+                });
+                followWrap.appendChild(cBtn);
+              });
+              aCard.appendChild(followWrap);
+            }
           }
 
           inner.appendChild(aCard);
@@ -5674,11 +6103,26 @@
         feed.scrollTop = feed.scrollHeight;
       }
 
-      async function sendAiQuery() {
+      async function sendAiQuery(overridePrompt) {
         if (state.isStreaming) return;
-        const q = $("aiPromptInput").value.trim();
+        const q = (typeof overridePrompt === "string" ? overridePrompt : $("aiPromptInput").value).trim();
         if (!q) return;
-        $("aiPromptInput").value = "";
+        if (typeof overridePrompt !== "string") {
+          $("aiPromptInput").value = "";
+        }
+
+        // 在追加本轮之前，提取最近 8 轮完整对话历史用于真正的多轮连续追问
+        const priorHistory = [];
+        let latestCitations = [];
+        const validPriorTurns = state.history.filter((t) => t && t.query && t.answer);
+        validPriorTurns.slice(-8).forEach((t) => {
+          priorHistory.push({ role: "user", content: t.query });
+          priorHistory.push({ role: "assistant", content: t.answer });
+          if (Array.isArray(t.citations) && t.citations.length) {
+            latestCitations = t.citations;
+          }
+        });
+
         state.isStreaming = true;
         $("btnSendAi").disabled = true;
 
@@ -5689,6 +6133,7 @@
           thinking: "",
           citations: [],
           search_ms: 0,
+          depth_mode: state.depthMode,
           model_name: (state.modelConfig && state.modelConfig.model_name) || "",
           boundary: (state.systemInfo && state.systemInfo.boundary) || null,
           error: ""
@@ -5699,10 +6144,17 @@
         const reqBody = {
           query: q,
           scope_paths: Array.from(state.scopePaths),
-          pipeline_mode: $("aiPipelineSelect") ? $("aiPipelineSelect").value : "single"
+          pipeline_mode: $("aiPipelineSelect") ? $("aiPipelineSelect").value : "single",
+          depth_mode: state.depthMode
         };
+        if (priorHistory.length) {
+          reqBody.history = priorHistory;
+        }
         if (state.aiSelectedChunks.length) {
           reqBody.selected_chunks = state.aiSelectedChunks;
+        } else if (priorHistory.length && latestCitations.length) {
+          // 连续追问且未另行勾选新切片时，自动延续前序参考文档锚点，防止短追问丢失出处
+          reqBody.selected_chunks = latestCitations;
         }
 
         try {
@@ -5735,6 +6187,7 @@
                 turn.citations = ev.citations || [];
                 turn.boundary = ev.boundary || turn.boundary;
                 turn.model_name = ev.model_name || turn.model_name;
+                if (ev.depth_mode) turn.depth_mode = ev.depth_mode;
               } else if (ev.type === "stage") {
                 turn.stageLabel = ev.label || "";
               } else if (ev.type === "thinking") {
@@ -5753,6 +6206,7 @@
         } finally {
           state.isStreaming = false;
           $("btnSendAi").disabled = false;
+          renderAiFeed();
           persistHistory();
         }
       }
@@ -7001,11 +7455,63 @@
         };
       }
 
-      // --- 导出流程（含离线 PNG Canvas 长图与原生 PDF 打印） ---
+      // --- 导出流程（支持自由选择本机保存路径 + 浏览器下载 + 离线 PNG Canvas + 原生 PDF 打印） ---
+      function syncExportSaveModeUI() {
+        const isLocal = state.exportSaveMode !== "browser";
+        document.querySelectorAll("#exportSaveModeGroup .export-mode-btn").forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-export-save-mode") === (isLocal ? "local" : "browser"));
+        });
+        $("exportLocalPathBox").style.display = isLocal ? "flex" : "none";
+      }
+
+      function renderExportQuickDirs() {
+        const row = $("exportQuickDirsRow");
+        row.textContent = "";
+        const cur = ($("exportTargetDirInput").value || "").trim().toLowerCase();
+        (state.exportDefaultDirs || []).forEach((d) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "export-quick-chip" + (cur && cur === String(d.path || "").toLowerCase() ? " active" : "");
+          btn.textContent = (d.icon ? d.icon + " " : "") + d.label;
+          btn.title = d.path;
+          btn.addEventListener("click", () => {
+            state.exportTargetDir = d.path;
+            $("exportTargetDirInput").value = d.path;
+            renderExportQuickDirs();
+          });
+          row.appendChild(btn);
+        });
+      }
+
+      async function loadExportDefaultDirs() {
+        try {
+          const res = await apiJson("/api/export/default_dirs");
+          state.exportDefaultDirs = Array.isArray(res.dirs) ? res.dirs : [];
+          if (!state.exportTargetDir && res.default_dir) {
+            state.exportTargetDir = res.default_dir;
+          }
+          if (!$("exportTargetDirInput").value.trim() && state.exportTargetDir) {
+            $("exportTargetDirInput").value = state.exportTargetDir;
+          }
+          renderExportQuickDirs();
+        } catch (_) {}
+      }
+
       function openExportModal(payload) {
         state.exportPayload = payload;
+        state.lastExportedPath = "";
         $("exportTitleInput").value = payload.title || "星空本地知识大脑导出";
+        $("exportSuccessCard").classList.remove("visible");
+        syncExportSaveModeUI();
         openModal("exportModal");
+        loadExportDefaultDirs();
+      }
+
+      function showExportSuccessCard(savedPath, filename) {
+        state.lastExportedPath = savedPath || "";
+        $("exportSuccessTitle").textContent = "✅ 已成功保存：" + (filename || "导出文件");
+        $("exportSavedPathText").textContent = savedPath || "";
+        $("exportSuccessCard").classList.add("visible");
       }
 
       function triggerBlobDownload(blob, filename) {
@@ -7019,7 +7525,7 @@
         setTimeout(() => URL.revokeObjectURL(url), 1500);
       }
 
-      function renderCanvasPng(payload) {
+      function buildExportCanvas(payload) {
         const width = 920;
         const pad = 44;
         const innerW = width - pad * 2;
@@ -7133,7 +7639,11 @@
         ctx.font = subFont;
         ctx.fillStyle = "#8a857c";
         ctx.fillText("由星空本地知识大脑离线渲染 · 数据留存本机", pad, totalH - 18);
+        return canvas;
+      }
 
+      function renderCanvasPng(payload) {
+        const canvas = buildExportCanvas(payload);
         canvas.toBlob((blob) => {
           if (blob) {
             triggerBlobDownload(blob, (payload.title || "starsky_card").replace(/[^\w\u4e00-\u9fff-]+/g, "_") + ".png");
@@ -7147,13 +7657,9 @@
         const payload = Object.assign({}, state.exportPayload, {
           title: $("exportTitleInput").value.trim() || state.exportPayload.title || "星空本地知识大脑导出"
         });
-        closeModal("exportModal");
 
-        if (fmt === "png") {
-          renderCanvasPng(payload);
-          return;
-        }
         if (fmt === "pdf") {
+          closeModal("exportModal");
           try {
             const resp = await fetch("/api/export/html", {
               method: "POST",
@@ -7173,6 +7679,41 @@
           } catch (err) {
             showToast("PDF 打印准备失败：" + err.message, "error");
           }
+          return;
+        }
+
+        // 模式 A：直接保存到用户指定的本机文件夹
+        if (state.exportSaveMode !== "browser") {
+          const targetDir = ($("exportTargetDirInput").value || state.exportTargetDir || "").trim();
+          const body = {
+            format: fmt,
+            target_dir: targetDir,
+            payload: payload
+          };
+          if (fmt === "png") {
+            const canvas = buildExportCanvas(payload);
+            body.png_base64 = canvas.toDataURL("image/png");
+          }
+          try {
+            const res = await apiJson("/api/export/save_local", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(body)
+            });
+            state.exportTargetDir = res.dir_path || targetDir;
+            $("exportTargetDirInput").value = state.exportTargetDir;
+            showExportSuccessCard(res.saved_path, res.filename);
+            showToast("已保存至本机：" + res.filename, "success");
+          } catch (err) {
+            showToast("本机保存失败：" + err.message, "error");
+          }
+          return;
+        }
+
+        // 模式 B：通过浏览器下载
+        closeModal("exportModal");
+        if (fmt === "png") {
+          renderCanvasPng(payload);
           return;
         }
 
@@ -7472,8 +8013,17 @@
           updateBatchBar();
         });
 
-        // AI 对话
-        $("btnSendAi").addEventListener("click", sendAiQuery);
+        // AI 对话与深度模式切换
+        $("aiDepthModeGroup").addEventListener("click", (ev) => {
+          const btn = ev.target.closest(".depth-mode-btn[data-depth-mode]");
+          if (!btn) return;
+          const nextMode = btn.getAttribute("data-depth-mode") === "strict" ? "strict" : "deep";
+          state.depthMode = nextMode;
+          localStorage.setItem("starsky_depth_mode", nextMode);
+          syncDepthModeUI();
+          showToast(nextMode === "strict" ? "已切换为「严格忠实原文」模式" : "已切换为「深度扩散方案（推荐）」模式");
+        });
+        $("btnSendAi").addEventListener("click", () => sendAiQuery());
         $("aiPromptInput").addEventListener("keydown", (ev) => {
           if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); sendAiQuery(); }
         });
@@ -7828,7 +8378,37 @@
           }
         });
 
-        // 导出与通用 Modal 关闭
+        // 导出保存模式、选择文件夹、打开已保存位置与通用 Modal 关闭
+        $("exportSaveModeGroup").addEventListener("click", (ev) => {
+          const btn = ev.target.closest(".export-mode-btn[data-export-save-mode]");
+          if (!btn) return;
+          state.exportSaveMode = btn.getAttribute("data-export-save-mode") === "browser" ? "browser" : "local";
+          localStorage.setItem("starsky_export_save_mode", state.exportSaveMode);
+          syncExportSaveModeUI();
+        });
+        $("exportTargetDirInput").addEventListener("input", () => {
+          state.exportTargetDir = $("exportTargetDirInput").value.trim();
+          renderExportQuickDirs();
+        });
+        $("btnPickExportDir").addEventListener("click", async () => {
+          try {
+            const res = await apiJson("/api/export/pick_dir", { method: "POST" });
+            if (res.ok && res.path) {
+              state.exportTargetDir = res.path;
+              $("exportTargetDirInput").value = res.path;
+              renderExportQuickDirs();
+              showToast(res.message || "已选定导出文件夹", "success");
+            } else if (res.message) {
+              showToast(res.message);
+            }
+          } catch (err) {
+            showToast(err.message, "error");
+          }
+        });
+        $("btnOpenExportedLocation").addEventListener("click", () => {
+          if (!state.lastExportedPath) return;
+          openLocalLocation(state.lastExportedPath);
+        });
         document.querySelectorAll("[data-export-fmt]").forEach((btn) => {
           btn.addEventListener("click", () => executeExport(btn.getAttribute("data-export-fmt")));
         });
@@ -7878,6 +8458,8 @@
       async function boot() {
         applyTheme(state.theme);
         applyRightDrawerState(state.rightCollapsed, false);
+        syncDepthModeUI();
+        syncExportSaveModeUI();
         bindEvents();
         await migrateLegacyLocalStorageNotes();
         await Promise.all([refreshSystemInfo(), refreshModelProfiles(), refreshCatalog(), refreshNotes(), refreshSearchHistory(), loadHistory()]);

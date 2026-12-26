@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 import config_io
-from app_paths import get_upload_dir
+from app_paths import get_data_dir, get_upload_dir
 
 DEFAULT_KNOWLEDGE_EXTENSIONS = {
     ".pdf",
@@ -172,12 +172,13 @@ def open_file_native(resolved_path: Path) -> Tuple[bool, str]:
         return False, f"打开原文件失败：{e}"
 
 
-def pick_folder_native() -> Tuple[bool, str, str]:
+def pick_folder_native(prompt: str = "请选择要接入知识大脑的文件夹") -> Tuple[bool, str, str]:
     """调起系统原生文件夹选择器。返回 (ok, selected_path, message)。"""
     sys_name = platform.system()
+    safe_prompt = (prompt or "请选择文件夹").replace('"', "").replace("'", "").replace("\n", " ").strip()
     try:
         if sys_name == "Darwin":
-            script = 'POSIX path of (choose folder with prompt "请选择要接入知识大脑的文件夹")'
+            script = f'POSIX path of (choose folder with prompt "{safe_prompt}")'
             res = subprocess.run(
                 ["osascript", "-e", script],
                 capture_output=True,
@@ -195,7 +196,7 @@ def pick_folder_native() -> Tuple[bool, str, str]:
             ps_code = (
                 "Add-Type -AssemblyName System.Windows.Forms; "
                 "$d = New-Object System.Windows.Forms.FolderBrowserDialog; "
-                "$d.Description = '请选择要接入知识大脑的文件夹'; "
+                f"$d.Description = '{safe_prompt}'; "
                 "if ($d.ShowDialog() -eq 'OK') { Write-Output $d.SelectedPath }"
             )
             res = subprocess.run(
@@ -214,6 +215,181 @@ def pick_folder_native() -> Tuple[bool, str, str]:
         return False, "", "选择文件夹超时，请重试"
     except Exception as e:
         return False, "", f"选择文件夹失败：{e}"
+
+
+# --- 安全导出路径校验与已授权导出目录登记 ---
+
+_EXPORT_ALLOWED_DIRS: set[str] = set()
+
+_WIN_BLOCKED_EXPORT_RE = re.compile(
+    r"^[a-zA-Z]:[/\\](?:$|"
+    r"windows(?:/|\\|$)|"
+    r"program\s+files(?:\s*\(x86\))?(?:/|\\|$)|"
+    r"programdata(?:/|\\|$)|"
+    r"system\s+volume\s+information(?:/|\\|$)|"
+    r"\$recycle\.bin(?:/|\\|$)|"
+    r"perflogs(?:/|\\|$)|"
+    r"recovery(?:/|\\|$)|"
+    r"boot(?:/|\\|$))",
+    re.IGNORECASE,
+)
+
+_POSIX_BLOCKED_EXPORT_ROOTS = (
+    "/System",
+    "/Library",
+    "/Applications",
+    "/usr",
+    "/bin",
+    "/sbin",
+    "/etc",
+    "/private/etc",
+    "/dev",
+    "/proc",
+    "/sys",
+    "/boot",
+    "/root",
+    "/var/root",
+    "/private/var/root",
+    "/private/var/db",
+    "/var/db",
+)
+
+
+def validate_export_dir(dir_path: str) -> Tuple[bool, Optional[Path], str]:
+    """校验导出目标文件夹是否安全：拒绝空路径、路径穿越至系统关键目录及非目录文件。"""
+    raw = (dir_path or "").strip()
+    if not raw or "\x00" in raw:
+        return False, None, "导出目录路径不能为空或包含非法字符"
+
+    # 跨平台拦截 Windows 系统关键目录（确保在 macOS/Linux 测试环境中同样精确拒绝）
+    win_norm = raw.replace("/", "\\").strip()
+    if _WIN_BLOCKED_EXPORT_RE.match(win_norm):
+        return False, None, f"安全拦截：禁止向系统关键目录或盘符根目录写入导出文件（{raw}）"
+
+    # 拦截直接以 / 或受保护 POSIX 系统目录开头的原始输入
+    posix_raw = raw.replace("\\", "/")
+    if posix_raw.rstrip("/") == "":
+        return False, None, "安全拦截：禁止向系统根目录写入导出文件"
+
+    try:
+        resolved = Path(raw).expanduser().resolve()
+    except Exception:
+        return False, None, "导出目录路径解析失败"
+
+    resolved_str = str(resolved)
+    resolved_win = resolved_str.replace("/", "\\")
+    if _WIN_BLOCKED_EXPORT_RE.match(resolved_win):
+        return False, None, f"安全拦截：禁止向系统关键目录写入导出文件（{resolved_str}）"
+
+    if resolved == Path("/") or (resolved.parent == resolved and not (len(resolved_str) >= 2 and resolved_str[1] == ":" and resolved_str[0].upper() != "C")):
+        return False, None, "安全拦截：禁止向系统根目录写入导出文件"
+
+    resolved_posix = resolved_str.replace("\\", "/")
+    for blocked in _POSIX_BLOCKED_EXPORT_ROOTS:
+        if resolved_posix == blocked or resolved_posix.startswith(blocked + "/"):
+            return False, None, f"安全拦截：禁止向系统关键目录写入导出文件（{blocked}）"
+
+    if resolved.exists() and not resolved.is_dir():
+        return False, None, "目标路径是已有文件而非文件夹，请选择有效的文件夹"
+
+    return True, resolved, ""
+
+
+def register_export_dir(dir_path: Path | str) -> None:
+    """登记用户显式导出保存过的非系统安全目录，仅用于后续 /api/open_location 一键定位。"""
+    ok, resolved, _ = validate_export_dir(str(dir_path))
+    if ok and resolved is not None:
+        _EXPORT_ALLOWED_DIRS.add(os.path.normcase(str(resolved)))
+
+
+def get_allowed_export_roots(cfg=None) -> List[Path]:
+    """返回已授权用于一键定位的导出目录集合（默认导出目录 + 上次保存目录 + 本会话导出目录）。"""
+    roots: List[Path] = []
+    seen = set()
+
+    def _add(p_str: str | Path) -> None:
+        ok, rp, _ = validate_export_dir(str(p_str))
+        if not ok or rp is None:
+            return
+        key = os.path.normcase(str(rp))
+        if key not in seen:
+            seen.add(key)
+            roots.append(rp)
+
+    _add(get_data_dir() / "exports")
+    if cfg is None:
+        cfg = config_io.load_config()
+    if cfg.has_section("EXPORT"):
+        last_dir = cfg.get("EXPORT", "last_dir", fallback="").strip()
+        if last_dir:
+            _add(last_dir)
+    for d in list(_EXPORT_ALLOWED_DIRS):
+        _add(d)
+    return roots
+
+
+def is_export_path_allowed(target_path: str, must_exist: bool = True) -> Tuple[bool, Optional[Path], str]:
+    """校验目标路径是否位于已记录的安全导出目录内。"""
+    export_roots = get_allowed_export_roots()
+    if not export_roots:
+        return False, None, "安全拦截：未找到已授权的导出目录"
+    return is_path_allowed(target_path, allowed_roots=export_roots, must_exist=must_exist)
+
+
+def get_default_export_dirs(last_dir: str = "") -> Dict[str, Any]:
+    """返回常用导出快捷目录（桌面、文稿、下载、默认导出目录及上次记忆路径）。"""
+    home = Path.home()
+    default_exports = get_data_dir() / "exports"
+    dirs: List[Dict[str, Any]] = []
+    seen = set()
+
+    def _add_entry(did: str, label: str, icon: str, p: Path, is_last: bool = False) -> None:
+        ok, rp, _ = validate_export_dir(str(p))
+        if not ok or rp is None:
+            return
+        key = os.path.normcase(str(rp))
+        if key in seen:
+            return
+        seen.add(key)
+        dirs.append(
+            {
+                "id": did,
+                "label": label,
+                "icon": icon,
+                "path": str(rp),
+                "exists": rp.exists() and rp.is_dir(),
+                "is_last": is_last,
+            }
+        )
+
+    valid_last = ""
+    if (last_dir or "").strip():
+        ok_l, rp_l, _ = validate_export_dir(last_dir)
+        if ok_l and rp_l is not None and rp_l.exists() and rp_l.is_dir():
+            valid_last = str(rp_l)
+            _add_entry("last", "上次保存目录", "🕒", rp_l, is_last=True)
+
+    desktop_p = home / "Desktop"
+    docs_p = home / "Documents"
+    dl_p = home / "Downloads"
+    _add_entry("desktop", "桌面", "🖥", desktop_p)
+    _add_entry("documents", "文稿", "📄", docs_p)
+    _add_entry("downloads", "下载", "📥", dl_p)
+    _add_entry("app_exports", "默认导出目录", "📁", default_exports)
+
+    recommended = valid_last
+    if not recommended:
+        if desktop_p.exists() and desktop_p.is_dir():
+            recommended = str(desktop_p.resolve())
+        else:
+            recommended = str(default_exports.resolve())
+
+    return {
+        "ok": True,
+        "last_dir": valid_last,
+        "default_dir": recommended,
+        "dirs": dirs,
+    }
 
 
 MACOS_EXCLUDED_VOLUME_NAMES = {
