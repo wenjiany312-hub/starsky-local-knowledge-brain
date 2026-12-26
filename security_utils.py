@@ -11,7 +11,22 @@ from typing import Iterable, List, Optional, Tuple
 import config_io
 from app_paths import get_upload_dir
 
-ALLOWED_EXTENSIONS = {".pdf", ".docx", ".xlsx", ".xls", ".txt", ".md", ".jsonl", ".yaml", ".csv"}
+ALLOWED_EXTENSIONS = {
+    ".pdf",
+    ".docx",
+    ".pptx",
+    ".xlsx",
+    ".xls",
+    ".xmind",
+    ".html",
+    ".htm",
+    ".json",
+    ".txt",
+    ".md",
+    ".jsonl",
+    ".yaml",
+    ".csv",
+}
 UNSAFE_FILENAME_CHARS_RE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
 

@@ -14,6 +14,7 @@
 | `pypdfium2` | `5.16.0` | BSD-3-Clause / Apache-2.0 | PDF 文本与页码主解析引擎（PDFium 封装） |
 | `pypdf` | `7.4.2` | BSD-3-Clause | PDF 兜底解析引擎 |
 | `python-docx` | `1.2.0` | MIT | Word (`.docx`) 正文段落与表格提取 |
+| `python-pptx` | `1.0.2` | MIT | PowerPoint (`.pptx`) 幻灯片正文、表格与演讲者备注提取 |
 | `openpyxl` | `3.1.5` | MIT | Excel (`.xlsx`) 多 Sheet 读取与结构化表格导出 |
 | `xlrd` | `2.0.2` | BSD | 老版本 Excel (`.xls`) 多 Sheet 读取 |
 | `python-multipart` | `0.0.37` | Apache-2.0 | FastAPI 文件上传解析 |
@@ -41,6 +42,7 @@
 | `click` | `8.5.1` | BSD-3-Clause |
 | `lxml` | `6.2.1` | BSD-3-Clause |
 | `et-xmlfile` | `2.0.0` | MIT |
+| `xlsxwriter` *(由 `python-pptx` 间接引入)* | `3.3.7` | BSD-2-Clause |
 | `huggingface-hub` / `hf-xet` | `2.8.0` / `1.8.2` | Apache-2.0 |
 | `tokenizers` | `0.23.3` | Apache-2.0 |
 | `py-rust-stemmers` | `0.1.8` | MIT |

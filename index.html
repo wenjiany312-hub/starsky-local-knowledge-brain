@@ -670,13 +670,30 @@
     .ext-tag {
       font-size: 10px;
       font-family: var(--font-mono);
-      padding: 1px 4px;
+      padding: 1px 5px;
       border-radius: 4px;
       background: var(--bg-surface);
       border: 1px solid var(--border);
       color: var(--ink-muted);
       text-transform: uppercase;
       flex-shrink: 0;
+    }
+    .ext-tag.ext-xmind { background: #f3e8ff; color: #7e22ce; border-color: #d8b4fe; }
+    .ext-tag.ext-pptx { background: #fff3ea; color: #c2410c; border-color: #fed7aa; }
+    .ext-tag.ext-html, .ext-tag.ext-htm { background: #ecfeff; color: #0e7490; border-color: #a5f3fc; }
+    .ext-tag.ext-json { background: #fef9c3; color: #854d0e; border-color: #fde047; }
+    .ext-tag.ext-pdf { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+    .ext-tag.ext-docx { background: #eef4ff; color: #1d4ed8; border-color: #c7dbff; }
+    .ext-tag.ext-xlsx, .ext-tag.ext-xls { background: #ebf7ef; color: #166534; border-color: #bbf0cc; }
+    html[data-theme="dark"] .ext-tag.ext-xmind { background: #2c1a3e; color: #d8b4fe; border-color: #5b2d86; }
+    html[data-theme="dark"] .ext-tag.ext-pptx { background: #2e1e14; color: #fdba74; border-color: #5c3720; }
+    html[data-theme="dark"] .ext-tag.ext-html, html[data-theme="dark"] .ext-tag.ext-htm { background: #132d35; color: #67e8f9; border-color: #1e4d5c; }
+    html[data-theme="dark"] .ext-tag.ext-json { background: #2b2412; color: #fde047; border-color: #57481d; }
+    .catalog-ext-bar {
+      padding: 0 12px 6px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
     }
     .warn-dot {
       font-size: 10px;
@@ -1551,8 +1568,8 @@
 
         <div class="dropzone" id="uploadDropzone">
           拖拽文件到此处，或点击上传<br>
-          <span style="font-size:11px;color:var(--ink-muted)">PDF · DOCX · XLSX · XLS · MD · TXT · CSV</span>
-          <input type="file" id="fileInput" multiple style="display:none" accept=".pdf,.docx,.xlsx,.xls,.txt,.md,.jsonl,.yaml,.csv">
+          <span style="font-size:11px;color:var(--ink-muted)">PDF · DOCX · PPTX · XLSX · XMind · HTML · JSON · MD · TXT</span>
+          <input type="file" id="fileInput" multiple style="display:none" accept=".pdf,.docx,.pptx,.xlsx,.xls,.xmind,.html,.htm,.json,.txt,.md,.jsonl,.yaml,.csv">
         </div>
 
         <div class="scan-progress-box" id="scanProgressBox">
@@ -1576,6 +1593,8 @@
           <button type="button" class="link-btn" id="btnScopeClear">清空</button>
         </div>
       </div>
+
+      <div class="catalog-ext-bar" id="catalogExtFilterBar"></div>
 
       <div class="tree-scroll" id="catalogTree">
         <div class="empty-hint">暂未入库文档。<br>请先选择文件夹或上传文档，再点击「增量扫描入库」。</div>
@@ -2042,6 +2061,7 @@
         systemInfo: null,
         modelConfig: null,
         catalog: { folders: [], total_files: 0, total_chunks: 0 },
+        catalogExtFilter: "",
         scopePaths: new Set(),       // 勾选的目录/文件路径；空集合表示全部
         lastSearch: null,            // { query, results, search_ms, mode }
         selectedResultIds: new Set(),
@@ -2292,14 +2312,66 @@
         }
       }
 
+      const EXT_ICON_MAP = {
+        xmind: "🧠",
+        pptx: "📽️",
+        html: "🌐",
+        htm: "🌐",
+        json: "🧩",
+        pdf: "📕",
+        docx: "📘",
+        xlsx: "📗",
+        xls: "📗",
+        md: "📝",
+        txt: "📄",
+        csv: "📊"
+      };
+
+      function renderCatalogExtFilterBar() {
+        const bar = $("catalogExtFilterBar");
+        bar.textContent = "";
+        const stats = (state.catalog && state.catalog.ext_stats) || {};
+        const exts = Object.keys(stats).sort();
+        if (!exts.length) return;
+
+        const allBtn = document.createElement("button");
+        allBtn.type = "button";
+        allBtn.className = "tag-pill" + (state.catalogExtFilter === "" ? " active" : "");
+        allBtn.textContent = "全部";
+        allBtn.addEventListener("click", () => { state.catalogExtFilter = ""; renderCatalogTree(); });
+        bar.appendChild(allBtn);
+
+        exts.forEach((ext) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "tag-pill" + (state.catalogExtFilter === ext ? " active" : "");
+          const ic = EXT_ICON_MAP[ext] || "📄";
+          btn.textContent = ic + " " + ext.toUpperCase() + " (" + stats[ext] + ")";
+          btn.addEventListener("click", () => { state.catalogExtFilter = ext; renderCatalogTree(); });
+          bar.appendChild(btn);
+        });
+      }
+
       function renderCatalogTree() {
+        renderCatalogExtFilterBar();
         const container = $("catalogTree");
         container.textContent = "";
-        const folders = (state.catalog && state.catalog.folders) || [];
+        const rawFolders = (state.catalog && state.catalog.folders) || [];
+        const folders = rawFolders
+          .map((fl) => ({
+            ...fl,
+            files: state.catalogExtFilter
+              ? fl.files.filter((f) => (f.ext || "").toLowerCase() === state.catalogExtFilter)
+              : fl.files
+          }))
+          .filter((fl) => fl.files.length > 0);
+
         if (!folders.length) {
           const empty = document.createElement("div");
           empty.className = "empty-hint";
-          empty.textContent = "暂未入库文档。请选择本地文件夹或拖拽上传文件，再点击「增量扫描入库」。";
+          empty.textContent = state.catalogExtFilter
+            ? "当前格式筛选下暂无文档。"
+            : "暂未入库文档。请选择本地文件夹或拖拽上传文件，再点击「增量扫描入库」。";
           container.appendChild(empty);
           return;
         }
@@ -2367,9 +2439,10 @@
               updateScopeIndicators();
             });
 
+            const extVal = (file.ext || "txt").toLowerCase();
             const ext = document.createElement("span");
-            ext.className = "ext-tag";
-            ext.textContent = file.ext || "txt";
+            ext.className = "ext-tag ext-" + extVal;
+            ext.textContent = (EXT_ICON_MAP[extVal] ? EXT_ICON_MAP[extVal] + " " : "") + extVal;
 
             const fName = document.createElement("span");
             fName.className = "tree-file-name";

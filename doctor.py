@@ -37,6 +37,7 @@ CORE_IMPORTS = [
     ("pypdfium2", "pypdfium2"),
     ("pypdf", "pypdf"),
     ("python-docx", "docx"),
+    ("python-pptx", "pptx"),
     ("openpyxl", "openpyxl"),
     ("xlrd", "xlrd"),
     ("python-multipart", "multipart"),

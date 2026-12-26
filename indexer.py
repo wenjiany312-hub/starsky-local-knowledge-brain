@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import html as html_mod
+from html.parser import HTMLParser
 import io
 import json
 import os
@@ -15,6 +17,8 @@ import re
 import sqlite3
 import tempfile
 import time
+import xml.etree.ElementTree as ET
+import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -295,6 +299,307 @@ def _extract_csv(file_path: str, max_rows: int = 5000) -> ExtractedDocument:
     return ExtractedDocument(segments=[ExtractedSegment(location="CSV 表格", text="\n".join(lines))])
 
 
+MAX_ZIP_ENTRY_BYTES = 20 * 1024 * 1024  # 20MB 防 ZIP 炸弹上限
+
+
+def _safe_read_zip_entry(zf: zipfile.ZipFile, name: str) -> bytes:
+    info = zf.getinfo(name)
+    if info.file_size > MAX_ZIP_ENTRY_BYTES:
+        raise ValueError(f"压缩条目 {name} 解压体积过大（>{MAX_ZIP_ENTRY_BYTES // (1024 * 1024)}MB），已安全中止")
+    with zf.open(info, "r") as fp:
+        data = fp.read(MAX_ZIP_ENTRY_BYTES + 1)
+    if len(data) > MAX_ZIP_ENTRY_BYTES:
+        raise ValueError(f"压缩条目 {name} 超过安全读取上限，疑似异常压缩包")
+    return data
+
+
+def _strip_html_tags(raw_html: str) -> str:
+    txt = re.sub(r"<[^>]+>", " ", raw_html or "")
+    return re.sub(r"\s+", " ", html_mod.unescape(txt)).strip()
+
+
+def _extract_xmind(file_path: str) -> ExtractedDocument:
+    """解析 XMind (.xmind) 思维导图：同时支持新版 content.json 与老版 XMind 8 content.xml，并防护 ZIP 炸弹。"""
+    segments: List[ExtractedSegment] = []
+
+    with zipfile.ZipFile(file_path, "r") as zf:
+        names = set(zf.namelist())
+
+        if "content.json" in names:
+            raw_bytes = _safe_read_zip_entry(zf, "content.json")
+            data = json.loads(raw_bytes.decode("utf-8", errors="ignore"))
+            sheets = data if isinstance(data, list) else [data]
+            node_budget = [20000]
+
+            def walk_json_topic(topic: Any, path_parts: List[str], out_lines: List[str], depth: int = 0) -> None:
+                if not isinstance(topic, dict) or depth > 32 or node_budget[0] <= 0:
+                    return
+                node_budget[0] -= 1
+                title = re.sub(r"\s+", " ", str(topic.get("title") or "")).strip()
+                cur_path = path_parts + ([title] if title else [])
+                line = " > ".join(cur_path)
+
+                labels = topic.get("labels")
+                if isinstance(labels, list):
+                    clean_labels = [str(lb).strip() for lb in labels if str(lb).strip()]
+                    if clean_labels:
+                        line += f" [标签: {', '.join(clean_labels)}]"
+
+                note_text = ""
+                notes_obj = topic.get("notes")
+                if isinstance(notes_obj, dict):
+                    plain = notes_obj.get("plain")
+                    if isinstance(plain, dict) and plain.get("content"):
+                        note_text = re.sub(r"\s+", " ", str(plain["content"])).strip()
+                    elif isinstance(plain, str) and plain.strip():
+                        note_text = re.sub(r"\s+", " ", plain).strip()
+                    elif isinstance(notes_obj.get("realHTML"), dict) and notes_obj["realHTML"].get("content"):
+                        note_text = _strip_html_tags(str(notes_obj["realHTML"]["content"]))
+                if note_text:
+                    line += f" | 备注: {note_text}"
+
+                if line.strip():
+                    out_lines.append(line.strip())
+
+                children = topic.get("children")
+                if isinstance(children, dict):
+                    for bucket in ("attached", "detached", "summary", "callout"):
+                        sub = children.get(bucket)
+                        if isinstance(sub, list):
+                            for child in sub:
+                                walk_json_topic(child, cur_path, out_lines, depth + 1)
+
+            for s_idx, sheet in enumerate(sheets, 1):
+                if not isinstance(sheet, dict):
+                    continue
+                sheet_title = re.sub(r"\s+", " ", str(sheet.get("title") or "")).strip() or f"画布 {s_idx}"
+                lines: List[str] = []
+                root_topic = sheet.get("rootTopic")
+                if isinstance(root_topic, dict):
+                    walk_json_topic(root_topic, [], lines, 0)
+                if lines:
+                    segments.append(ExtractedSegment(location=f"画布: {sheet_title}", text="\n".join(lines)))
+
+            return ExtractedDocument(segments=segments)
+
+        if "content.xml" in names:
+            raw_bytes = _safe_read_zip_entry(zf, "content.xml")
+            root = ET.fromstring(raw_bytes)
+            node_budget = [20000]
+
+            def local_name(tag: str) -> str:
+                return tag.rsplit("}", 1)[-1] if "}" in tag else tag
+
+            def direct_child_text(elem: ET.Element, name: str) -> str:
+                for ch in elem:
+                    if local_name(ch.tag) == name:
+                        return re.sub(r"\s+", " ", "".join(ch.itertext())).strip()
+                return ""
+
+            def walk_xml_topic(topic_el: ET.Element, path_parts: List[str], out_lines: List[str], depth: int = 0) -> None:
+                if depth > 32 or node_budget[0] <= 0:
+                    return
+                node_budget[0] -= 1
+                title = direct_child_text(topic_el, "title")
+                cur_path = path_parts + ([title] if title else [])
+                line = " > ".join(cur_path)
+
+                labels: List[str] = []
+                note_text = ""
+                child_topics: List[ET.Element] = []
+
+                for ch in topic_el:
+                    ln = local_name(ch.tag)
+                    if ln == "labels":
+                        for lb in ch:
+                            if local_name(lb.tag) == "label":
+                                t = re.sub(r"\s+", " ", "".join(lb.itertext())).strip()
+                                if t:
+                                    labels.append(t)
+                    elif ln == "notes":
+                        plain = direct_child_text(ch, "plain")
+                        if plain:
+                            note_text = plain
+                        else:
+                            html_txt = direct_child_text(ch, "html")
+                            if html_txt:
+                                note_text = _strip_html_tags(html_txt)
+                    elif ln == "children":
+                        for topics_wrap in ch:
+                            if local_name(topics_wrap.tag) == "topics":
+                                for sub_t in topics_wrap:
+                                    if local_name(sub_t.tag) == "topic":
+                                        child_topics.append(sub_t)
+
+                if labels:
+                    line += f" [标签: {', '.join(labels)}]"
+                if note_text:
+                    line += f" | 备注: {note_text}"
+                if line.strip():
+                    out_lines.append(line.strip())
+
+                for sub_t in child_topics:
+                    walk_xml_topic(sub_t, cur_path, out_lines, depth + 1)
+
+            sheet_idx = 0
+            for el in root:
+                if local_name(el.tag) != "sheet":
+                    continue
+                sheet_idx += 1
+                sheet_title = direct_child_text(el, "title") or f"画布 {sheet_idx}"
+                lines: List[str] = []
+                for ch in el:
+                    if local_name(ch.tag) == "topic":
+                        walk_xml_topic(ch, [], lines, 0)
+                if lines:
+                    segments.append(ExtractedSegment(location=f"画布: {sheet_title}", text="\n".join(lines)))
+
+            return ExtractedDocument(segments=segments)
+
+    return ExtractedDocument(segments=[], warning="未在 .xmind 压缩包中发现 content.json 或 content.xml")
+
+
+def _extract_pptx(file_path: str) -> ExtractedDocument:
+    """解析 PowerPoint (.pptx)：提取每页文本框、分组图形、表格及演讲者备注，保留幻灯片页码。"""
+    from pptx import Presentation
+
+    prs = Presentation(file_path)
+    segments: List[ExtractedSegment] = []
+
+    def collect_shapes(shapes, out_lines: List[str], depth: int = 0) -> None:
+        if depth > 8:
+            return
+        for shape in shapes:
+            if getattr(shape, "has_text_frame", False):
+                for p in shape.text_frame.paragraphs:
+                    txt = p.text.strip()
+                    if txt:
+                        out_lines.append(txt)
+            if getattr(shape, "has_table", False):
+                for row in shape.table.rows:
+                    cells = [re.sub(r"\s+", " ", c.text.strip()) for c in row.cells]
+                    if any(cells):
+                        out_lines.append(" | ".join(cells))
+            if hasattr(shape, "shapes"):
+                try:
+                    collect_shapes(shape.shapes, out_lines, depth + 1)
+                except Exception:
+                    pass
+
+    for s_idx, slide in enumerate(prs.slides, 1):
+        lines: List[str] = []
+        collect_shapes(slide.shapes, lines)
+        if getattr(slide, "has_notes_slide", False):
+            try:
+                notes_tf = slide.notes_slide.notes_text_frame
+                if notes_tf and notes_tf.text and notes_tf.text.strip():
+                    note_clean = re.sub(r"\s+", " ", notes_tf.text.strip())
+                    lines.append(f"[演讲者备注] {note_clean}")
+            except Exception:
+                pass
+        if lines:
+            segments.append(ExtractedSegment(location=f"第 {s_idx} 页幻灯片", text="\n".join(lines)))
+
+    return ExtractedDocument(segments=segments, page_count=len(prs.slides))
+
+
+class _CleanHTMLTextParser(HTMLParser):
+    SKIP_TAGS = {"script", "style", "noscript", "template", "svg"}
+    BLOCK_TAGS = {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "section", "article", "blockquote", "pre", "hr"}
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self._skip_depth = 0
+        self._in_title = False
+        self.title_parts: List[str] = []
+        self.chunks: List[str] = []
+
+    def handle_starttag(self, tag: str, attrs) -> None:
+        t = tag.lower()
+        if t in self.SKIP_TAGS:
+            self._skip_depth += 1
+            return
+        if t == "title":
+            self._in_title = True
+        if self._skip_depth == 0 and t in self.BLOCK_TAGS:
+            self.chunks.append("\n")
+
+    def handle_endtag(self, tag: str) -> None:
+        t = tag.lower()
+        if t in self.SKIP_TAGS and self._skip_depth > 0:
+            self._skip_depth -= 1
+            return
+        if t == "title":
+            self._in_title = False
+        if self._skip_depth == 0 and t in self.BLOCK_TAGS:
+            self.chunks.append("\n")
+
+    def handle_data(self, data: str) -> None:
+        if self._skip_depth > 0:
+            return
+        if self._in_title:
+            self.title_parts.append(data)
+            return
+        if data:
+            self.chunks.append(data)
+
+
+def _extract_html(file_path: str) -> ExtractedDocument:
+    """解析 HTML / HTM：剔除 <script>/<style> 等噪音标签，提取网页标题与干净正文。"""
+    raw = _read_text_auto(file_path)
+    parser = _CleanHTMLTextParser()
+    parser.feed(raw)
+    parser.close()
+
+    title = re.sub(r"\s+", " ", "".join(parser.title_parts)).strip()[:80]
+    body_raw = "".join(parser.chunks)
+    lines = [re.sub(r"[ \t]+", " ", ln).strip() for ln in body_raw.splitlines()]
+    lines = [ln for ln in lines if ln]
+    if not lines and title:
+        lines = [title]
+    if not lines:
+        return ExtractedDocument(segments=[])
+
+    loc = f"网页: {title}" if title else "HTML 网页"
+    full_text = (f"{title}\n" if title else "") + "\n".join(lines)
+    return ExtractedDocument(segments=[ExtractedSegment(location=loc, text=full_text.strip())])
+
+
+def _extract_json(file_path: str) -> ExtractedDocument:
+    """解析结构化 JSON 文档，展开为易检索的键值对路径文本。"""
+    raw = _read_text_auto(file_path).strip()
+    if not raw:
+        return ExtractedDocument(segments=[])
+    try:
+        parsed = json.loads(raw)
+    except Exception:
+        return ExtractedDocument(segments=[ExtractedSegment(location="JSON 原文", text=raw)])
+
+    lines: List[str] = []
+    limit = [8000]
+
+    def flatten(obj: Any, prefix: str = "", depth: int = 0) -> None:
+        if depth > 24 or limit[0] <= 0:
+            return
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                key_str = f"{prefix}.{k}" if prefix else str(k)
+                flatten(v, key_str, depth + 1)
+        elif isinstance(obj, list):
+            for idx, item in enumerate(obj):
+                item_prefix = f"{prefix}[{idx}]" if prefix else f"[{idx}]"
+                flatten(item, item_prefix, depth + 1)
+        else:
+            val_str = "" if obj is None else str(obj).strip()
+            if val_str:
+                limit[0] -= 1
+                lines.append(f"{prefix}: {val_str}" if prefix else val_str)
+
+    flatten(parsed)
+    text = "\n".join(lines).strip() if lines else raw
+    return ExtractedDocument(segments=[ExtractedSegment(location="JSON 结构文档", text=text)])
+
+
 def extract_document(file_path: str) -> ExtractedDocument:
     """提取任意受支持文档的结构化分段与位置元数据。"""
     ext = os.path.splitext(file_path)[1].lower()
@@ -303,10 +608,18 @@ def extract_document(file_path: str) -> ExtractedDocument:
             return _extract_pdf(file_path)
         if ext == ".docx":
             return _extract_docx(file_path)
+        if ext == ".pptx":
+            return _extract_pptx(file_path)
         if ext == ".xlsx":
             return _extract_xlsx(file_path)
         if ext == ".xls":
             return _extract_xls(file_path)
+        if ext == ".xmind":
+            return _extract_xmind(file_path)
+        if ext in {".html", ".htm"}:
+            return _extract_html(file_path)
+        if ext == ".json":
+            return _extract_json(file_path)
         if ext == ".md":
             return _extract_markdown(file_path)
         if ext == ".csv":

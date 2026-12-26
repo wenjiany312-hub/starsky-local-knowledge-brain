@@ -1,11 +1,15 @@
 """生成 tests/fixtures/ 下的纯合成脱敏测试夹具（中文双页 PDF、扫描版无文本 PDF、含表格 DOCX、多 Sheet XLSX、MD、TXT）。"""
 from __future__ import annotations
 
+import json
+import zipfile
 import zlib
 from pathlib import Path
 
 import docx
 import openpyxl
+from pptx import Presentation
+from pptx.util import Inches
 
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
 
@@ -190,17 +194,204 @@ def create_md_and_txt(md_dir: Path, txt_dir: Path) -> None:
     )
 
 
-def build_all() -> Path:
+def create_modern_xmind(out_path: Path) -> None:
+    """构造新版 XMind (content.json) 合成思维导图：多画布、多级分支、标签与节点备注。"""
+    sheets = [
+        {
+            "id": "sheet-ops-01",
+            "title": "新品推广导图",
+            "rootTopic": {
+                "id": "root-1",
+                "title": "核心策略",
+                "children": {
+                    "attached": [
+                        {
+                            "id": "t-ad",
+                            "title": "广告投放",
+                            "labels": ["重点", "P0"],
+                            "children": {
+                                "attached": [
+                                    {
+                                        "id": "t-neg",
+                                        "title": "否定词规则",
+                                        "notes": {
+                                            "plain": {
+                                                "content": "点击超过15次无转化且曝光大于500的词及时加入精准否定。"
+                                            }
+                                        },
+                                    },
+                                    {
+                                        "id": "t-bid",
+                                        "title": "竞价节奏",
+                                        "notes": {
+                                            "plain": {
+                                                "content": "新品前14天保持稳定预算，避免频繁大额调价。"
+                                            }
+                                        },
+                                    },
+                                ]
+                            },
+                        },
+                        {
+                            "id": "t-listing",
+                            "title": "视觉优化",
+                            "children": {
+                                "attached": [
+                                    {
+                                        "id": "t-main",
+                                        "title": "主图点击率提升",
+                                        "labels": ["CTR"],
+                                    }
+                                ]
+                            },
+                        },
+                    ]
+                },
+            },
+        },
+        {
+            "id": "sheet-risk-02",
+            "title": "合规检查清单",
+            "rootTopic": {
+                "id": "root-2",
+                "title": "风控边界",
+                "children": {
+                    "attached": [
+                        {
+                            "id": "t-priv",
+                            "title": "本地数据零出境",
+                            "notes": {
+                                "plain": {
+                                    "content": "使用纯本地检索与严格离线模式保障私有知识库安全。"
+                                }
+                            },
+                        }
+                    ]
+                },
+            },
+        },
+    ]
+    with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("content.json", json.dumps(sheets, ensure_ascii=False, indent=2))
+        zf.writestr("metadata.json", json.dumps({"creator": {"name": "SyntheticTest"}}, ensure_ascii=False))
+
+
+def create_legacy_xmind(out_path: Path) -> None:
+    """构造老版 XMind 8 (content.xml) 合成思维导图，验证向后兼容。"""
+    xml_text = """<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<xmap-content xmlns="urn:xmind:xmap:xmlns:content:2.0" version="2.0">
+  <sheet id="legacy-sheet-1">
+    <title>老版架构画布</title>
+    <topic id="legacy-root">
+      <title>供应链复盘</title>
+      <children>
+        <topics type="attached">
+          <topic id="legacy-sub-1">
+            <title>海运时效监控</title>
+            <labels><label>物流</label></labels>
+            <notes><plain>美西慢船备货安全冗余按25天计算。</plain></notes>
+          </topic>
+        </topics>
+      </children>
+    </topic>
+  </sheet>
+</xmap-content>
+"""
+    with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("content.xml", xml_text.encode("utf-8"))
+
+
+def create_launch_pptx(out_path: Path) -> None:
+    """构造多页合成 PPTX（含标题正文、表格、演讲者备注）。"""
+    prs = Presentation()
+
+    # 第 1 页：标题与要点
+    slide1 = prs.slides.add_slide(prs.slide_layouts[1])
+    slide1.shapes.title.text = "春季新品发布复盘（合成测试）"
+    slide1.placeholders[1].text = "目标转化率 CVR 达到 14.2%，首月自然流占比超过 42%。"
+    slide1.notes_slide.notes_text_frame.text = "演讲者备注：开场先强调纯本地复盘数据已脱敏。"
+
+    # 第 2 页：含数据表格与演讲者备注
+    slide2 = prs.slides.add_slide(prs.slide_layouts[5])
+    slide2.shapes.title.text = "各渠道预算与 ROI 分配表"
+    table_shape = slide2.shapes.add_table(3, 3, Inches(0.8), Inches(1.8), Inches(8.0), Inches(2.2))
+    tbl = table_shape.table
+    rows = [
+        ["渠道名称", "季度预算", "目标 ROI"],
+        ["站内精准词", "$12,000", "3.8"],
+        ["站外达人测评", "$4,500", "2.9"],
+    ]
+    for r_i, row in enumerate(rows):
+        for c_i, val in enumerate(row):
+            tbl.cell(r_i, c_i).text = val
+    slide2.notes_slide.notes_text_frame.text = "演讲者提示：站外达人测评需在发布前两周锁定档期。"
+
+    prs.save(str(out_path))
+
+
+def create_guide_html(out_path: Path) -> None:
+    """构造含 <script>/<style> 干扰标签与中文正文的合成 HTML 文档。"""
+    html_content = """<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>离线运营手册快照</title>
+  <style>.hidden-noise { color: red; font-size: 99px; }</style>
+  <script>window.__NOISE_SECRET_SCRIPT__ = "should_not_be_indexed";</script>
+</head>
+<body>
+  <h1>仓储与质检实操指南</h1>
+  <p>每批次出货前须执行 <strong>AQL 2.5 抽检标准</strong>，重点核验密封圈气密性与条码清晰度。</p>
+  <ul>
+    <li>外箱唛头必须同时标注 SKU 编码与箱规重量。</li>
+    <li>防潮干燥剂克重不低于 10g。</li>
+  </ul>
+</body>
+</html>
+"""
+    out_path.write_text(html_content, encoding="utf-8")
+
+
+def create_config_json(out_path: Path) -> None:
+    """构造结构化 JSON 合成文档。"""
+    data = {
+        "catalog_name": "星空合成参数目录",
+        "version": "2026.2",
+        "warehouses": [
+            {"code": "WH-LAX-01", "region": "美西洛杉矶", "lead_time_days": 16},
+            {"code": "WH-ONT-02", "region": "美西安大略", "lead_time_days": 19},
+        ],
+        "quality_policy": {
+            "drop_test_height_m": 1.2,
+            "return_rate_ceiling_pct": 2.5,
+        },
+    }
+    out_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def build_all(force: bool = True) -> Path:
     docs_a = FIXTURES_DIR / "folder_ops"
     docs_b = FIXTURES_DIR / "folder_tech"
     docs_a.mkdir(parents=True, exist_ok=True)
     docs_b.mkdir(parents=True, exist_ok=True)
 
-    create_chinese_multipage_pdf(docs_a / "quarterly_report_cn.pdf")
-    create_scanned_image_only_pdf(docs_a / "scanned_image_only.pdf")
-    create_docx_with_table(docs_a / "budget_plan.docx")
-    create_multisheet_xlsx(docs_a / "cost_and_keywords.xlsx")
-    create_md_and_txt(docs_b, docs_b)
+    targets = [
+        (docs_a / "quarterly_report_cn.pdf", create_chinese_multipage_pdf),
+        (docs_a / "scanned_image_only.pdf", create_scanned_image_only_pdf),
+        (docs_a / "budget_plan.docx", create_docx_with_table),
+        (docs_a / "cost_and_keywords.xlsx", create_multisheet_xlsx),
+        (docs_a / "launch_deck.pptx", create_launch_pptx),
+        (docs_b / "product_mindmap.xmind", create_modern_xmind),
+        (docs_b / "legacy_mindmap.xmind", create_legacy_xmind),
+        (docs_b / "guide_snapshot.html", create_guide_html),
+        (docs_b / "config_catalog.json", create_config_json),
+    ]
+    for path, builder in targets:
+        if force or not path.exists():
+            builder(path)
+
+    if force or not (docs_b / "sop_notes.md").exists() or not (docs_b / "meeting_summary.txt").exists():
+        create_md_and_txt(docs_b, docs_b)
     return FIXTURES_DIR
 
 

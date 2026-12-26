@@ -1,0 +1,20 @@
+{
+  "catalog_name": "星空合成参数目录",
+  "version": "2026.2",
+  "warehouses": [
+    {
+      "code": "WH-LAX-01",
+      "region": "美西洛杉矶",
+      "lead_time_days": 16
+    },
+    {
+      "code": "WH-ONT-02",
+      "region": "美西安大略",
+      "lead_time_days": 19
+    }
+  ],
+  "quality_policy": {
+    "drop_test_height_m": 1.2,
+    "return_rate_ceiling_pct": 2.5
+  }
+}

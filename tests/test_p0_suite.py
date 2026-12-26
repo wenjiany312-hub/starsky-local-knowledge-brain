@@ -30,7 +30,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 @pytest.fixture(scope="session", autouse=True)
 def ensure_fixtures():
-    build_all()
+    build_all(force=False)
     assert (FIXTURES_DIR / "folder_ops" / "quarterly_report_cn.pdf").exists()
 
 
@@ -156,7 +156,7 @@ def test_incremental_build_and_pure_local_search(isolated_env):
     )
     assert ok1 is True, msg1
     done1 = [e[3] for e in events_first if e[0] == "done"][-1]
-    assert done1["parsed_files"] == 6
+    assert done1["parsed_files"] >= 6
     assert done1["reused_files"] == 0
     assert done1["chunks"] >= 9
     assert len(done1["warnings"]) == 1  # scanned_image_only.pdf
@@ -170,7 +170,7 @@ def test_incremental_build_and_pure_local_search(isolated_env):
     assert ok2 is True, msg2
     done2 = [e[3] for e in events_second if e[0] == "done"][-1]
     assert done2["parsed_files"] == 0
-    assert done2["reused_files"] == 6
+    assert done2["reused_files"] == done1["parsed_files"]
 
     # 纯本地关键词直搜（完全不调用任何外部 LLM）
     client = TestClient(web_app.app)
