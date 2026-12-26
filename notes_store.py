@@ -182,6 +182,10 @@ def _connect(db_path: Optional[Path] = None) -> sqlite3.Connection:
                 model_name TEXT NOT NULL,
                 context_profile TEXT NOT NULL DEFAULT 'auto',
                 reasoning_effort TEXT NOT NULL DEFAULT 'auto',
+                enabled_models TEXT NOT NULL DEFAULT '[]',
+                last_check_status TEXT NOT NULL DEFAULT '',
+                last_check_ms REAL NOT NULL DEFAULT 0,
+                last_check_at REAL NOT NULL DEFAULT 0,
                 is_active INTEGER NOT NULL DEFAULT 0,
                 updated_at REAL NOT NULL
             );
@@ -197,8 +201,19 @@ def _connect(db_path: Optional[Path] = None) -> sqlite3.Connection:
 def _ensure_model_profiles_schema(conn: sqlite3.Connection) -> None:
     """对老版本 SQLite 数据库安全幂等补齐 model_profiles 新列，绝不丢失已有数据。"""
     cols = {row["name"] for row in conn.execute("PRAGMA table_info(model_profiles)").fetchall()}
-    if "reasoning_effort" not in cols:
-        conn.execute("ALTER TABLE model_profiles ADD COLUMN reasoning_effort TEXT NOT NULL DEFAULT 'auto'")
+    migrations = [
+        ("reasoning_effort", "TEXT NOT NULL DEFAULT 'auto'"),
+        ("enabled_models", "TEXT NOT NULL DEFAULT '[]'"),
+        ("last_check_status", "TEXT NOT NULL DEFAULT ''"),
+        ("last_check_ms", "REAL NOT NULL DEFAULT 0"),
+        ("last_check_at", "REAL NOT NULL DEFAULT 0"),
+    ]
+    changed = False
+    for col_name, col_def in migrations:
+        if col_name not in cols:
+            conn.execute(f"ALTER TABLE model_profiles ADD COLUMN {col_name} {col_def}")
+            changed = True
+    if changed:
         conn.commit()
 
 
@@ -556,6 +571,35 @@ def clear_search_history(keep_starred: bool = False, db_path: Optional[Path] = N
 # ==============================================================================
 
 
+def _normalize_enabled_models(raw: Any) -> List[str]:
+    if raw is None:
+        return []
+    items: Any = raw
+    if isinstance(raw, str):
+        s = raw.strip()
+        if not s:
+            return []
+        try:
+            items = json.loads(s)
+        except Exception:
+            items = [part.strip() for part in s.split(",") if part.strip()]
+    if not isinstance(items, list):
+        return []
+    out: List[str] = []
+    seen = set()
+    for it in items:
+        m = str(it or "").strip()
+        if m and m not in seen:
+            seen.add(m)
+            out.append(m)
+    return out
+
+
+def _normalize_check_status(val: Any) -> str:
+    s = str(val or "").strip().lower()
+    return s if s in {"connected", "partial", "failed"} else ""
+
+
 def _row_to_profile(row: sqlite3.Row, include_secret: bool = False, strict_offline: bool = False) -> Dict[str, Any]:
     import model_adapter
 
@@ -564,6 +608,11 @@ def _row_to_profile(row: sqlite3.Row, include_secret: bool = False, strict_offli
     effort = model_adapter.normalize_reasoning_effort(
         row["reasoning_effort"] if "reasoning_effort" in row_keys else "auto"
     )
+    enabled_models = _normalize_enabled_models(row["enabled_models"] if "enabled_models" in row_keys else "[]")
+    last_check_status = _normalize_check_status(row["last_check_status"] if "last_check_status" in row_keys else "")
+    last_check_ms = float(row["last_check_ms"] or 0.0) if "last_check_ms" in row_keys else 0.0
+    last_check_at = float(row["last_check_at"] or 0.0) if "last_check_at" in row_keys else 0.0
+
     settings_preview = {
         "mode": row["mode"],
         "provider": row["provider"],
@@ -584,6 +633,10 @@ def _row_to_profile(row: sqlite3.Row, include_secret: bool = False, strict_offli
         "model_name": row["model_name"],
         "context_profile": row["context_profile"] or "auto",
         "reasoning_effort": effort,
+        "enabled_models": enabled_models,
+        "last_check_status": last_check_status,
+        "last_check_ms": last_check_ms,
+        "last_check_at": last_check_at,
         "context_policy": model_adapter.resolve_context_policy(settings_preview),
         "boundary": model_adapter.compute_data_boundary(settings_preview),
         "is_active": bool(row["is_active"]),
@@ -607,12 +660,14 @@ def ensure_default_profile_from_config(cfg=None, db_path: Optional[Path] = None)
         preset = model_adapter.PRESET_MAP.get(s["provider"], {})
         default_name = f"{preset.get('name', s['provider'])} · {s['model_name']}"[:60]
         pid = uuid.uuid4().hex[:12]
+        seed_enabled = [s["model_name"]] if s.get("model_name") else []
         with conn:
             conn.execute(
                 """
                 INSERT INTO model_profiles
-                    (id, name, mode, provider, api_base, api_key, model_name, context_profile, reasoning_effort, is_active, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+                    (id, name, mode, provider, api_base, api_key, model_name, context_profile, reasoning_effort,
+                     enabled_models, last_check_status, last_check_ms, last_check_at, is_active, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 0, 0, 1, ?)
                 """,
                 (
                     pid,
@@ -624,6 +679,7 @@ def ensure_default_profile_from_config(cfg=None, db_path: Optional[Path] = None)
                     s["model_name"],
                     s.get("context_profile", "auto"),
                     model_adapter.normalize_reasoning_effort(s.get("reasoning_effort", "auto")),
+                    json.dumps(seed_enabled, ensure_ascii=False),
                     time.time(),
                 ),
             )
@@ -697,6 +753,9 @@ def upsert_model_profile(
 
     has_effort_in_payload = "reasoning_effort" in payload and payload.get("reasoning_effort") is not None
     req_effort = model_adapter.normalize_reasoning_effort(payload.get("reasoning_effort", "auto"))
+    has_enabled_in_payload = "enabled_models" in payload and payload.get("enabled_models") is not None
+    req_enabled = _normalize_enabled_models(payload.get("enabled_models")) if has_enabled_in_payload else []
+    has_check_status_in_payload = "last_check_status" in payload
 
     name = str(payload.get("name") or "").strip()[:80]
     if not name:
@@ -716,12 +775,30 @@ def upsert_model_profile(
         existing = conn.execute("SELECT * FROM model_profiles WHERE id = ?", (pid,)).fetchone() if pid else None
         raw_key = payload.get("api_key", "__KEEP__")
         if existing:
+            ex_keys = set(existing.keys())
             if raw_key in (None, "__KEEP__"):
                 api_key = existing["api_key"] or ""
             else:
                 api_key = str(raw_key).strip()
-            existing_effort = existing["reasoning_effort"] if "reasoning_effort" in set(existing.keys()) else "auto"
+            existing_effort = existing["reasoning_effort"] if "reasoning_effort" in ex_keys else "auto"
             reasoning_effort = req_effort if has_effort_in_payload else model_adapter.normalize_reasoning_effort(existing_effort)
+            existing_enabled = _normalize_enabled_models(existing["enabled_models"] if "enabled_models" in ex_keys else "[]")
+            enabled_models = req_enabled if has_enabled_in_payload else existing_enabled
+
+            conn_changed = (api_base != (existing["api_base"] or "")) or (api_key != (existing["api_key"] or ""))
+            if has_check_status_in_payload:
+                last_check_status = _normalize_check_status(payload.get("last_check_status"))
+                last_check_ms = float(payload.get("last_check_ms") or 0.0)
+                last_check_at = float(payload.get("last_check_at") or (now if last_check_status else 0.0))
+            elif conn_changed:
+                last_check_status = ""
+                last_check_ms = 0.0
+                last_check_at = 0.0
+            else:
+                last_check_status = _normalize_check_status(existing["last_check_status"] if "last_check_status" in ex_keys else "")
+                last_check_ms = float(existing["last_check_ms"] or 0.0) if "last_check_ms" in ex_keys else 0.0
+                last_check_at = float(existing["last_check_at"] or 0.0) if "last_check_at" in ex_keys else 0.0
+
             set_active = bool(payload.get("is_active", existing["is_active"]))
             with conn:
                 if set_active:
@@ -730,7 +807,9 @@ def upsert_model_profile(
                     """
                     UPDATE model_profiles
                     SET name = ?, mode = ?, provider = ?, api_base = ?, api_key = ?,
-                        model_name = ?, context_profile = ?, reasoning_effort = ?, is_active = ?, updated_at = ?
+                        model_name = ?, context_profile = ?, reasoning_effort = ?,
+                        enabled_models = ?, last_check_status = ?, last_check_ms = ?, last_check_at = ?,
+                        is_active = ?, updated_at = ?
                     WHERE id = ?
                     """,
                     (
@@ -742,6 +821,10 @@ def upsert_model_profile(
                         model_name,
                         context_profile,
                         reasoning_effort,
+                        json.dumps(enabled_models, ensure_ascii=False),
+                        last_check_status,
+                        last_check_ms,
+                        last_check_at,
                         1 if set_active else 0,
                         now,
                         pid,
@@ -758,6 +841,10 @@ def upsert_model_profile(
             else:
                 api_key = str(raw_key).strip()
             reasoning_effort = req_effort
+            enabled_models = req_enabled if has_enabled_in_payload else ([model_name] if model_name else [])
+            last_check_status = _normalize_check_status(payload.get("last_check_status")) if has_check_status_in_payload else ""
+            last_check_ms = float(payload.get("last_check_ms") or 0.0) if has_check_status_in_payload else 0.0
+            last_check_at = float(payload.get("last_check_at") or (now if last_check_status else 0.0)) if has_check_status_in_payload else 0.0
             cnt = int(conn.execute("SELECT COUNT(*) FROM model_profiles").fetchone()[0])
             set_active = bool(payload.get("is_active", cnt == 0))
             with conn:
@@ -766,8 +853,9 @@ def upsert_model_profile(
                 conn.execute(
                     """
                     INSERT INTO model_profiles
-                        (id, name, mode, provider, api_base, api_key, model_name, context_profile, reasoning_effort, is_active, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        (id, name, mode, provider, api_base, api_key, model_name, context_profile, reasoning_effort,
+                         enabled_models, last_check_status, last_check_ms, last_check_at, is_active, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         pid,
@@ -779,6 +867,10 @@ def upsert_model_profile(
                         model_name,
                         context_profile,
                         reasoning_effort,
+                        json.dumps(enabled_models, ensure_ascii=False),
+                        last_check_status,
+                        last_check_ms,
+                        last_check_at,
                         1 if set_active else 0,
                         now,
                     ),
@@ -787,6 +879,97 @@ def upsert_model_profile(
         return _row_to_profile(row, include_secret=False, strict_offline=strict_offline)
     finally:
         conn.close()
+
+
+def update_profile_check_status(
+    profile_id: str,
+    status: str,
+    latency_ms: float = 0.0,
+    db_path: Optional[Path] = None,
+) -> Optional[Dict[str, Any]]:
+    """更新指定模型通道的最近一次联通探测结果（绿/黄/红灯与耗时）。"""
+    if not profile_id:
+        return None
+    norm_status = _normalize_check_status(status)
+    now = time.time() if norm_status else 0.0
+    conn = _connect(db_path)
+    try:
+        row = conn.execute("SELECT id FROM model_profiles WHERE id = ?", (profile_id,)).fetchone()
+        if not row:
+            return None
+        with conn:
+            conn.execute(
+                "UPDATE model_profiles SET last_check_status = ?, last_check_ms = ?, last_check_at = ? WHERE id = ?",
+                (norm_status, float(latency_ms or 0.0), now, profile_id),
+            )
+        updated = conn.execute("SELECT * FROM model_profiles WHERE id = ?", (profile_id,)).fetchone()
+        return _row_to_profile(updated, include_secret=False) if updated else None
+    finally:
+        conn.close()
+
+
+def quick_switch_model(
+    profile_id: Optional[str] = None,
+    model_name: Optional[str] = None,
+    reasoning_effort: Optional[str] = None,
+    cfg_path=None,
+    db_path: Optional[Path] = None,
+) -> Optional[Dict[str, Any]]:
+    """主界面极速切换当前模型名与思考强度（可选同时切换通道），实时落盘 SQLite 与 config.ini。"""
+    import config_io
+    import model_adapter
+
+    ensure_default_profile_from_config(db_path=db_path)
+    conn = _connect(db_path)
+    try:
+        if profile_id:
+            row = conn.execute("SELECT * FROM model_profiles WHERE id = ?", (profile_id,)).fetchone()
+        else:
+            row = conn.execute("SELECT * FROM model_profiles ORDER BY is_active DESC, updated_at DESC LIMIT 1").fetchone()
+        if not row:
+            return None
+
+        pid = row["id"]
+        ex_keys = set(row.keys())
+        new_model = str(model_name).strip() if (model_name is not None and str(model_name).strip()) else row["model_name"]
+        cur_effort = row["reasoning_effort"] if "reasoning_effort" in ex_keys else "auto"
+        new_effort = (
+            model_adapter.normalize_reasoning_effort(reasoning_effort)
+            if (reasoning_effort is not None and str(reasoning_effort).strip() != "")
+            else model_adapter.normalize_reasoning_effort(cur_effort)
+        )
+        now = time.time()
+        with conn:
+            conn.execute("UPDATE model_profiles SET is_active = 0")
+            conn.execute(
+                """
+                UPDATE model_profiles
+                SET model_name = ?, reasoning_effort = ?, is_active = 1, updated_at = ?
+                WHERE id = ?
+                """,
+                (new_model, new_effort, now, pid),
+            )
+        updated = conn.execute("SELECT * FROM model_profiles WHERE id = ?", (pid,)).fetchone()
+    finally:
+        conn.close()
+
+    cur_cfg = model_adapter.load_model_settings(config_io.load_config(cfg_path))
+    model_adapter.save_model_settings(
+        {
+            "mode": updated["mode"],
+            "provider": updated["provider"],
+            "api_base": updated["api_base"],
+            "api_key": updated["api_key"] or "",
+            "model_name": updated["model_name"],
+            "context_profile": updated["context_profile"] or "auto",
+            "reasoning_effort": new_effort,
+            "strict_offline": cur_cfg["strict_offline"],
+            "prompt_preset": cur_cfg["prompt_preset"],
+            "custom_system_prompt": cur_cfg["custom_system_prompt"],
+        },
+        cfg_path=cfg_path,
+    )
+    return _row_to_profile(updated, include_secret=False, strict_offline=cur_cfg["strict_offline"])
 
 
 def activate_model_profile(

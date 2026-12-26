@@ -524,6 +524,70 @@
     .dot-sm.blue { background: #2563eb; }
     .dot-sm.orange { background: #ea580c; }
 
+    .status-lamp {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: inline-block;
+      background: #9ca3af;
+    }
+    .status-lamp.connected { background: #16a34a; box-shadow: 0 0 0 2.5px rgba(22, 163, 74, 0.22); }
+    .status-lamp.partial { background: #d97706; box-shadow: 0 0 0 2.5px rgba(217, 119, 6, 0.22); }
+    .status-lamp.failed { background: #dc2626; box-shadow: 0 0 0 2.5px rgba(220, 38, 38, 0.22); }
+    .status-lamp.idle { background: #9ca3af; }
+
+    .topbar-effort-group {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .topbar-effort-btn {
+      height: 24px;
+      padding: 0 7px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      transition: all 0.14s;
+      white-space: nowrap;
+    }
+    .topbar-effort-btn:hover { color: var(--ink); background: var(--bg-hover); }
+    .topbar-effort-btn.active {
+      background: var(--bg-surface);
+      color: var(--accent);
+      box-shadow: var(--shadow-sm);
+    }
+    .topbar-effort-btn.active[data-topbar-effort="low"] { color: var(--green-ink); }
+    .topbar-effort-btn.active[data-topbar-effort="medium"] { color: var(--blue-ink); }
+    .topbar-effort-btn.active[data-topbar-effort="high"] { color: #7c3aed; }
+    html[data-theme="dark"] .topbar-effort-btn.active[data-topbar-effort="high"] { color: #c4b5fd; }
+
+    .model-dd-section-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      padding: 5px 10px 2px;
+      letter-spacing: 0.02em;
+    }
+    .update-badge-dot {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #2563eb;
+      box-shadow: 0 0 0 2px var(--bg-surface);
+      display: none;
+    }
+    .update-badge-dot.visible { display: block; }
+
     .settings-tabs {
       display: flex;
       gap: 6px;
@@ -1650,9 +1714,318 @@
     .model-picker-empty {
       font-size: 12px;
       color: var(--ink-muted);
-      padding: 8px 4px;
+      padding: 10px 4px;
       text-align: center;
     }
+
+    /* 模型 3 步重构卡片与 400+ 模型筛选勾选 */
+    .step-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      background: var(--bg-surface);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .step-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .step-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .step-num {
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 750;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .btn-verify-primary {
+      width: 100%;
+      height: 38px;
+      border-radius: 9px;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 650;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn-verify-primary:hover:not(:disabled) { opacity: 0.92; }
+    .btn-verify-primary:disabled { opacity: 0.65; cursor: wait; }
+    .verify-status-banner {
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-size: 12.5px;
+      line-height: 1.5;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .verify-status-banner.connected {
+      background: var(--green-bg);
+      color: var(--green-ink);
+      border-color: var(--green-border);
+      font-weight: 600;
+    }
+    .verify-status-banner.partial {
+      background: var(--amber-bg);
+      color: var(--amber-ink);
+      border-color: var(--amber-border);
+    }
+    .verify-status-banner.failed {
+      background: var(--red-bg);
+      color: var(--red-ink);
+      border-color: var(--red-border);
+    }
+    .verify-status-banner.checking {
+      background: var(--blue-bg);
+      color: var(--blue-ink);
+      border-color: var(--blue-border);
+    }
+    .series-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .series-pill {
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--ink-secondary);
+      font-size: 11.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.12s;
+    }
+    .series-pill:hover { border-color: var(--border-strong); color: var(--ink); }
+    .series-pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .series-pill-cnt {
+      font-size: 10.5px;
+      opacity: 0.8;
+    }
+    .model-row-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: var(--bg-surface);
+      font-size: 12px;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .model-row-item:hover {
+      background: var(--bg-hover);
+      border-color: var(--border);
+    }
+    .model-row-item.current {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+    .model-row-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+    .model-row-check {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .model-row-id {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: pointer;
+      flex: 1;
+      min-width: 0;
+    }
+    .model-row-item.current .model-row-id {
+      color: var(--accent);
+      font-weight: 650;
+    }
+    .model-row-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .row-test-tag {
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .row-test-tag.ok { background: var(--green-bg); color: var(--green-ink); border: 1px solid var(--green-border); }
+    .row-test-tag.err { background: var(--red-bg); color: var(--red-ink); border: 1px solid var(--red-border); }
+    .enabled-models-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
+      padding: 7px 9px;
+      border-radius: 8px;
+      background: var(--bg-subtle);
+      border: 1px dashed var(--border-strong);
+      font-size: 11.5px;
+    }
+    .enabled-model-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+    .enabled-model-chip.current {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 650;
+    }
+    .enabled-model-chip button {
+      font-size: 11px;
+      color: var(--ink-muted);
+      padding: 0 2px;
+    }
+    .enabled-model-chip button:hover { color: var(--red-ink); }
+    .advanced-settings-details {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg-subtle);
+      padding: 9px 12px;
+    }
+    .advanced-settings-details > summary {
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 650;
+      color: var(--ink-secondary);
+      user-select: none;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .advanced-settings-details > summary::after {
+      content: "▾";
+      font-size: 11px;
+      transition: transform 0.15s;
+    }
+    .advanced-settings-details[open] > summary::after {
+      transform: rotate(180deg);
+    }
+    .advanced-settings-body {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    /* 内置更新面板与平滑自重启遮罩 */
+    .update-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      padding: 11px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      font-size: 12px;
+    }
+    .update-meta-item span { display: block; font-size: 11px; color: var(--ink-muted); }
+    .update-meta-item strong { font-family: var(--font-mono); font-size: 12px; color: var(--ink); word-break: break-all; }
+    .update-commits-list {
+      margin: 0;
+      padding: 8px 12px 8px 26px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.65;
+      color: var(--ink);
+      max-height: 180px;
+      overflow-y: auto;
+      display: none;
+    }
+    .update-commits-list.visible { display: block; }
+    .restart-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.56);
+      backdrop-filter: blur(4px);
+      z-index: 200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .restart-overlay.visible { display: flex; }
+    .restart-card {
+      width: 100%;
+      max-width: 380px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      box-shadow: var(--shadow-lg);
+      padding: 24px 22px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .restart-spinner {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      animation: spin360 0.85s linear infinite;
+    }
+    @keyframes spin360 { to { transform: rotate(360deg); } }
 
     .switch-row {
       display: flex;
@@ -1910,7 +2283,7 @@
         z-index: 26;
         box-shadow: var(--shadow-lg);
       }
-      .quick-cmd-btn, .model-pill { display: none; }
+      .quick-cmd-btn, .model-pill, .topbar-effort-group { display: none; }
       .search-header, .search-body, .ai-feed, .ai-composer-wrap { padding-left: 14px; padding-right: 14px; }
     }
   </style>
@@ -1953,12 +2326,23 @@
         <span id="boundaryText">纯本地离线</span>
       </button>
       <div class="model-switcher-wrap">
-        <button type="button" class="model-pill" id="btnModelPill" title="点击快速切换模型档位">
+        <button type="button" class="model-pill" id="btnModelPill" title="点击快速切换常用模型或通道">
+          <span class="status-lamp idle" id="topbarModelLamp"></span>
           <span id="activeModelLabel">本地直搜就绪</span>
           <span style="font-size:10px;opacity:0.7">▾</span>
         </button>
         <div class="model-dropdown" id="modelSwitcherDropdown" role="menu"></div>
       </div>
+      <div class="topbar-effort-group" id="topbarEffortGroup" role="radiogroup" aria-label="思考强度快速切换">
+        <button type="button" class="topbar-effort-btn active" data-topbar-effort="auto" title="自动（不附加 reasoning_effort）">自动</button>
+        <button type="button" class="topbar-effort-btn" data-topbar-effort="low" title="低档推理（快速）">低</button>
+        <button type="button" class="topbar-effort-btn" data-topbar-effort="medium" title="中档推理（均衡）">中</button>
+        <button type="button" class="topbar-effort-btn" data-topbar-effort="high" title="高档推理（深度思考）">高</button>
+      </div>
+      <button type="button" class="icon-btn with-badge" id="btnOpenUpdate" title="检查更新 / 一键 GitHub 更新" aria-label="检查更新">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+        <span class="update-badge-dot" id="updateBadgeDot"></span>
+      </button>
       <button type="button" class="icon-btn" id="btnOpenSettings" title="模型与隐私设置" aria-label="设置">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
@@ -2236,130 +2620,182 @@
     <button type="button" class="ctx-item" data-action="ai_only">✨ AI 整理此文档</button>
   </div>
 
-  <!-- 模型与隐私 / MCP / 知识源 设置 Modal (3 Tab) -->
+  <!-- 模型与隐私 / MCP / 知识源 / 版本更新 设置 Modal (4 Tab) -->
   <div class="modal-backdrop" id="settingsModal">
-    <div class="modal" style="max-width:650px">
+    <div class="modal" style="max-width:700px">
       <div class="modal-head">
-        <h2>设置中心 · 模型档位 / MCP 接入 / 系统</h2>
+        <h2>设置中心 · 模型接入 / MCP / 系统 / 版本更新</h2>
         <button type="button" class="icon-btn" data-close-modal="settingsModal">✕</button>
       </div>
       <div class="settings-tabs" role="tablist">
-        <button type="button" class="settings-tab active" data-settings-tab="models" id="settingsTabModels">🤖 模型与档位</button>
+        <button type="button" class="settings-tab active" data-settings-tab="models" id="settingsTabModels">🤖 模型与通道</button>
         <button type="button" class="settings-tab" data-settings-tab="mcp" id="settingsTabMcp">🔌 MCP 接入</button>
         <button type="button" class="settings-tab" data-settings-tab="system" id="settingsTabSystem">📁 知识源与系统</button>
+        <button type="button" class="settings-tab" data-settings-tab="update" id="settingsTabUpdate">🔄 版本与更新</button>
       </div>
       <div class="modal-body">
-        <!-- Tab 1: 模型与档位 -->
+        <!-- Tab 1: 极简 3 步模型接入与常用模型勾选 -->
         <div class="settings-pane active" id="settingsPaneModels">
           <div class="form-group">
             <div class="form-label">
-              <span>已保存模型档位（支持一键切换与多档位协作）</span>
-              <button type="button" class="link-btn" id="btnNewProfile">＋ 新建档位</button>
+              <span>已保存模型通道</span>
+              <button type="button" class="link-btn" id="btnNewProfile">＋ 新建通道</button>
             </div>
             <div class="profile-list" id="settingsProfileList"></div>
           </div>
 
           <input type="hidden" id="cfgProfileId">
 
-          <div class="form-group">
-            <div class="form-label">
-              <span>本机轻量模型一键探测（Ollama / LM Studio / llama-server）</span>
-              <button type="button" class="btn btn-xs" id="btnDiscoverLocal">🔍 一键探测本机模型</button>
+          <!-- 第 1 步｜通道与密钥 -->
+          <div class="step-card" id="stepCard1">
+            <div class="step-head">
+              <div class="step-title-wrap">
+                <span class="step-num">1</span>
+                <span>通道与密钥</span>
+              </div>
+              <span class="form-hint">切换预设不会覆盖您已手填的地址与 Key</span>
             </div>
-            <div id="discoverModelChips" style="display:flex;flex-direction:column;gap:6px"></div>
-          </div>
 
-          <div class="form-group">
-            <label class="form-label" for="cfgProfileName">档位显示名称</label>
-            <input type="text" class="field-input" id="cfgProfileName" placeholder="如：本机 Qwen2.5-3B 轻量档 / DeepSeek 强模型档">
-          </div>
-
-          <div class="form-group">
-            <span class="form-label">模型运行模式 <span class="form-hint">直搜始终纯本地，AI 整理按此模式调用</span></span>
             <div class="seg-3" id="modeSegGroup">
               <button type="button" class="seg-btn" data-mode-val="local">🟢 本地小模型</button>
               <button type="button" class="seg-btn" data-mode-val="cloud_cn">🔵 国产云端</button>
               <button type="button" class="seg-btn" data-mode-val="cloud_global">🟠 海外/聚合网关</button>
             </div>
-          </div>
 
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div class="form-group">
-              <label class="form-label" for="cfgProvider">服务预设（含开放聚合网关）</label>
+              <label class="form-label" for="cfgProvider">
+                <span>服务预设</span>
+                <span class="form-hint" id="cfgProviderNote"></span>
+              </label>
               <select class="field-select" id="cfgProvider"></select>
-              <span class="form-hint" id="cfgProviderNote"></span>
             </div>
+
+            <div style="display:grid;grid-template-columns:1.15fr 1fr;gap:10px">
+              <div class="form-group">
+                <label class="form-label" for="cfgApiBase">接口地址 (API Base URL)</label>
+                <input type="text" class="field-input" id="cfgApiBase" placeholder="http://localhost:53872/v1">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="cfgApiKey">
+                  <span>API Key</span>
+                  <span class="form-hint" id="cfgKeyHint">本地可留空</span>
+                </label>
+                <div style="display:flex;gap:6px">
+                  <input type="password" class="field-input" id="cfgApiKey" placeholder="留空表示保持原有密钥">
+                  <button type="button" class="btn btn-sm" id="btnToggleKeyVis">显示</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 第 2 步｜一键验证联通并拉取模型 -->
+          <div class="step-card" id="stepCard2">
+            <div class="step-head">
+              <div class="step-title-wrap">
+                <span class="step-num">2</span>
+                <span>一键验证联通并拉取模型</span>
+              </div>
+              <span class="form-hint">自动验证真实对话握手 + 拉取可用列表</span>
+            </div>
+            <button type="button" class="btn-verify-primary" id="btnVerifyAndFetch">⚡ 验证联通并拉取模型</button>
+            <div class="verify-status-banner idle" id="verifyStatusBanner" role="status" aria-live="polite">
+              <span id="verifyStatusIcon">⚪</span>
+              <span id="verifyStatusText">尚未验证，点击上方按钮拉取模型并测试真实对话联通。</span>
+            </div>
+          </div>
+
+          <!-- 第 3 步｜智能筛选与常用模型勾选 -->
+          <div class="step-card" id="stepCard3">
+            <div class="step-head">
+              <div class="step-title-wrap">
+                <span class="step-num">3</span>
+                <span>模型选择与常用勾选</span>
+              </div>
+              <span class="form-hint" id="modelPickerCountHint">勾 3–5 个常用模型，主界面顶栏一键秒切</span>
+            </div>
+
             <div class="form-group">
-              <label class="form-label" for="cfgContextProfile">上下文策略</label>
-              <select class="field-select" id="cfgContextProfile"></select>
+              <label class="form-label" for="cfgModelName">
+                <span>当前使用模型</span>
+                <span class="form-hint">可手输任意模型名，或在下方点击「设为当前」</span>
+              </label>
+              <div class="model-input-row">
+                <input type="text" class="field-input" id="cfgModelName" placeholder="如 gpt-6.2 / deepseek-chat / qwen2.5:7b">
+                <button type="button" class="btn btn-sm btn-fetch-models" id="btnFetchModelList">🔄 仅拉列表</button>
+              </div>
             </div>
-          </div>
 
-          <div class="form-group">
-            <label class="form-label" for="cfgApiBase">接口地址 (API Base URL) <span class="form-hint">自动规范化 /v1 与 /chat/completions</span></label>
-            <input type="text" class="field-input" id="cfgApiBase" placeholder="http://127.0.0.1:11434/v1">
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="cfgApiKey">
-              <span>API Key</span>
-              <span class="form-hint" id="cfgKeyHint">本地模式可留空</span>
-            </label>
-            <div style="display:flex;gap:6px">
-              <input type="password" class="field-input" id="cfgApiKey" placeholder="留空表示保持原有密钥或无密钥">
-              <button type="button" class="btn btn-sm" id="btnToggleKeyVis">显示</button>
+            <div class="form-group">
+              <div class="form-label">
+                <span>思考强度 (reasoning_effort)</span>
+                <span class="form-hint" id="cfgEffortHint">自动模式不附加参数，100% 兼容普通模型</span>
+              </div>
+              <div class="seg-4" id="effortSegGroup" role="radiogroup" aria-label="推理强度档位">
+                <button type="button" class="seg-btn active" data-effort-val="auto">⚡ 自动</button>
+                <button type="button" class="seg-btn effort-low" data-effort-val="low">🟢 低档</button>
+                <button type="button" class="seg-btn effort-medium" data-effort-val="medium">🔵 中档</button>
+                <button type="button" class="seg-btn effort-high" data-effort-val="high">🟣 高档</button>
+              </div>
             </div>
-          </div>
 
-          <div class="form-group">
-            <label class="form-label" for="cfgModelName">
-              <span>模型名称</span>
-              <span class="form-hint">可手输，或点击右侧拉取当前接口可用模型</span>
-            </label>
-            <div class="model-input-row">
-              <input type="text" class="field-input" id="cfgModelName" placeholder="如 qwen2.5:3b / deepseek-chat / gpt-6.3">
-              <button type="button" class="btn btn-sm btn-fetch-models" id="btnFetchModelList">🔄 拉取模型列表</button>
+            <div class="enabled-models-bar" id="enabledModelsBar">
+              <span style="font-weight:650;color:var(--ink-secondary)">⭐ 已勾选常用：</span>
+              <div id="enabledModelsChips" style="display:flex;flex-wrap:wrap;gap:5px;flex:1"></div>
             </div>
+
             <div class="model-picker-panel" id="modelPickerPanel">
               <div class="model-picker-head">
                 <span class="model-picker-status" id="modelPickerStatus"></span>
                 <button type="button" class="link-btn" id="btnCloseModelPicker">收起</button>
               </div>
-              <input type="text" class="field-input model-picker-filter" id="modelPickerFilter" placeholder="输入关键词过滤模型（如 6.3 / gpt / claude / qwen）...">
+              <input type="text" class="field-input model-picker-filter" id="modelPickerFilter" placeholder="搜索 400+ 模型（如 6.2 / codex / claude / gemini / qwen）...">
+              <div class="series-pills" id="modelSeriesPills"></div>
               <div class="model-picker-list" id="modelPickerList" role="listbox" aria-label="可用模型列表"></div>
             </div>
           </div>
 
-          <div class="form-group">
-            <div class="form-label">
-              <span>推理档位 / 思考强度 (reasoning_effort)</span>
-              <span class="form-hint" id="cfgEffortHint">自动模式不附加参数，100% 兼容普通模型</span>
-            </div>
-            <div class="seg-4" id="effortSegGroup" role="radiogroup" aria-label="推理强度档位">
-              <button type="button" class="seg-btn active" data-effort-val="auto">⚡ 自动</button>
-              <button type="button" class="seg-btn effort-low" data-effort-val="low">🟢 低档（快）</button>
-              <button type="button" class="seg-btn effort-medium" data-effort-val="medium">🔵 中档（均衡）</button>
-              <button type="button" class="seg-btn effort-high" data-effort-val="high">🟣 高档（深度）</button>
-            </div>
-          </div>
+          <!-- 默认折叠：高级设置 -->
+          <details class="advanced-settings-details" id="advancedModelDetails">
+            <summary>⚙️ 高级设置（通道名称 / 本机自动探测 / 上下文策略 / 严格离线 / 场景提示词）</summary>
+            <div class="advanced-settings-body">
+              <div class="form-group">
+                <div class="form-label">
+                  <span>本机轻量模型一键探测（Ollama / LM Studio / llama-server）</span>
+                  <button type="button" class="btn btn-xs" id="btnDiscoverLocal">🔍 一键探测本机模型</button>
+                </div>
+                <div id="discoverModelChips" style="display:flex;flex-direction:column;gap:6px"></div>
+              </div>
 
-          <div class="switch-row">
-            <div>
-              <div style="font-size:13px;font-weight:650">🛡️ 严格离线防出境模式 (strict_offline)</div>
-              <div class="form-hint">开启后，后端代码层硬拦截单模型与协作路由中一切非本机回环请求，彻底杜绝数据外发。</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                <div class="form-group">
+                  <label class="form-label" for="cfgProfileName">通道显示名称</label>
+                  <input type="text" class="field-input" id="cfgProfileName" placeholder="留空自动生成">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cfgContextProfile">上下文策略</label>
+                  <select class="field-select" id="cfgContextProfile"></select>
+                </div>
+              </div>
+
+              <div class="switch-row">
+                <div>
+                  <div style="font-size:13px;font-weight:650">🛡️ 严格离线防出境模式 (strict_offline)</div>
+                  <div class="form-hint">开启后，后端代码层硬拦截一切非本机回环请求（含云端模型与在线检查更新）。</div>
+                </div>
+                <input type="checkbox" class="switch-input" id="cfgStrictOffline">
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="cfgPromptPreset">AI 整理场景提示词预设</label>
+                <select class="field-select" id="cfgPromptPreset"></select>
+              </div>
+
+              <div class="form-group" id="customPromptGroup" style="display:none">
+                <label class="form-label" for="cfgCustomPrompt">自定义系统提示词</label>
+                <textarea class="field-textarea" id="cfgCustomPrompt" rows="3" placeholder="输入你希望 AI 遵守的角色与输出格式..."></textarea>
+              </div>
             </div>
-            <input type="checkbox" class="switch-input" id="cfgStrictOffline">
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="cfgPromptPreset">AI 整理场景提示词预设</label>
-            <select class="field-select" id="cfgPromptPreset"></select>
-          </div>
-
-          <div class="form-group" id="customPromptGroup" style="display:none">
-            <label class="form-label" for="cfgCustomPrompt">自定义系统提示词</label>
-            <textarea class="field-textarea" id="cfgCustomPrompt" rows="3" placeholder="输入你希望 AI 遵守的角色与输出格式..."></textarea>
-          </div>
+          </details>
 
           <div class="test-result-box" id="testResultBox"></div>
         </div>
@@ -2397,11 +2833,37 @@
             <div id="settingsSourcesList" style="display:flex;flex-direction:column;gap:6px"></div>
           </div>
         </div>
+
+        <!-- Tab 4: 版本与内置 GitHub 更新 -->
+        <div class="settings-pane" id="settingsPaneUpdate">
+          <div class="update-meta-grid" id="updateMetaBox">
+            <div class="update-meta-item"><span>当前版本</span><strong id="updCurrentVersion">-</strong></div>
+            <div class="update-meta-item"><span>当前分支 / Commit</span><strong id="updCurrentCommit">-</strong></div>
+            <div class="update-meta-item"><span>最近提交时间</span><strong id="updCommitTime">-</strong></div>
+            <div class="update-meta-item"><span>远程仓库</span><strong id="updRemoteUrl">-</strong></div>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn btn-primary" id="btnCheckUpdate">🔍 检查更新</button>
+            <button type="button" class="btn btn-save-new" id="btnApplyUpdate" style="display:none">⬇ 一键更新并重启</button>
+          </div>
+
+          <div class="verify-status-banner idle" id="updateStatusBanner" role="status" aria-live="polite">
+            <span id="updateStatusIcon">ℹ️</span>
+            <span id="updateStatusText">点击「检查更新」主动比对 GitHub 远程仓库（平时绝不后台私自联网）。</span>
+          </div>
+
+          <ul class="update-commits-list" id="updateCommitsList"></ul>
+
+          <div class="wizard-safety-banner">
+            🛡️ <strong>安全更新承诺：</strong>仅在干净 Git 工作区执行快进更新（<code>git pull --ff-only</code>），绝不触碰您的独立数据目录（配置 / 索引 / 便签）；若依赖同步失败将自动回退原版本，确保软件永不被更新坏。
+          </div>
+        </div>
       </div>
       <div class="modal-foot" id="settingsModalFoot">
-        <button type="button" class="btn" id="btnTestModel" style="margin-right:auto">测试连接</button>
+        <button type="button" class="btn" id="btnTestModel" style="margin-right:auto">⚡ 仅测当前模型</button>
         <button type="button" class="btn" data-close-modal="settingsModal">关闭</button>
-        <button type="button" class="btn btn-save-new" id="btnSaveAsNewProfile">＋ 另存为新档位</button>
+        <button type="button" class="btn btn-save-new" id="btnSaveAsNewProfile">＋ 另存为新通道</button>
         <button type="button" class="btn btn-primary" id="btnSaveModelCfg">保存并应用</button>
       </div>
     </div>
@@ -2648,6 +3110,17 @@
     </div>
   </div>
 
+  <!-- 更新后平滑重启遮罩 -->
+  <div class="restart-overlay" id="restartOverlay" role="dialog" aria-modal="true" aria-label="正在重启服务">
+    <div class="restart-card">
+      <div class="restart-spinner"></div>
+      <div style="font-size:15px;font-weight:700">正在重启并加载新版本...</div>
+      <div style="font-size:12.5px;color:var(--ink-secondary);line-height:1.5" id="restartStatusText">
+        服务重启完成后将自动刷新页面，您的配置与便签数据零损失。
+      </div>
+    </div>
+  </div>
+
   <!-- Toast 堆叠容器 -->
   <div class="toast-stack" id="toastStack"></div>
 
@@ -2699,8 +3172,19 @@
         scanPollTimer: null,
         isStreaming: false,
         keyTouched: false,
+        apiBaseUserEdited: false,
+        lastPresetApiBase: "",
+        lastPresetModel: "",
         fetchedModels: [],
         fetchedModelsLatencyMs: 0,
+        draftEnabledModels: new Set(),
+        selectedSeries: "all",
+        showAllModels: false,
+        rowTestResults: {},
+        lastVerifyStatus: "",
+        lastVerifyMs: 0,
+        updateInfo: null,
+        updateCheckResult: null,
         profileNameTouched: false,
         lastAutoProfileName: ""
       };
@@ -2899,6 +3383,15 @@
 
           const modelName = (info.ai_model && info.ai_model.model_name) || "未配置模型";
           const effort = normalizeEffort(info.ai_model && info.ai_model.reasoning_effort);
+          const checkStatus = (info.ai_model && info.ai_model.last_check_status) || "";
+          const checkMs = (info.ai_model && info.ai_model.last_check_ms) || 0;
+          const lamp = $("topbarModelLamp");
+          if (lamp) {
+            lamp.className = "status-lamp " + (checkStatus || "idle");
+            lamp.title = checkStatus === "connected"
+              ? ("已联通 · " + checkMs + " ms")
+              : (checkStatus === "partial" ? "列表通但对话握手失败" : (checkStatus === "failed" ? "最近一次验证失败" : "尚未验证联通"));
+          }
           const lbl = $("activeModelLabel");
           lbl.style.display = "inline-flex";
           lbl.style.alignItems = "center";
@@ -2910,10 +3403,7 @@
           nameTxt.style.textOverflow = "ellipsis";
           nameTxt.textContent = modelName;
           lbl.appendChild(nameTxt);
-          const effBadge = createEffortBadgeEl(effort);
-          if (effBadge) {
-            lbl.appendChild(effBadge);
-          }
+          syncTopbarEffortUI(effort);
 
           const presetMap = {};
           ((info.ai_model && info.ai_model.prompt_presets) || []).forEach((p) => { presetMap[p.id] = p.name; });
@@ -4581,7 +5071,29 @@
         }
       }
 
-      // --- 多档位模型池、快捷下拉切换与 3-Tab 设置中心 ---
+      // --- 多档位模型池、顶栏极速快切、3步配置与 4-Tab 设置中心 ---
+      function syncTopbarEffortUI(effort) {
+        const e = normalizeEffort(effort);
+        document.querySelectorAll("#topbarEffortGroup .topbar-effort-btn").forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-topbar-effort") === e);
+        });
+      }
+
+      async function quickSwitchModel(params) {
+        try {
+          const res = await apiJson("/api/model_profiles/quick_switch", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(params || {})
+          });
+          $("modelSwitcherDropdown").classList.remove("visible");
+          showToast(res.message || "已切换模型", "success");
+          await Promise.all([refreshSystemInfo(), refreshModelProfiles()]);
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      }
+
       async function refreshModelProfiles() {
         try {
           const data = await apiJson("/api/model_profiles");
@@ -4597,7 +5109,7 @@
             method: "POST"
           });
           $("modelSwitcherDropdown").classList.remove("visible");
-          showToast(res.message || "已切换模型档位", "success");
+          showToast(res.message || "已切换模型通道", "success");
           await Promise.all([refreshSystemInfo(), refreshModelProfiles()]);
         } catch (err) {
           showToast(err.message, "error");
@@ -4607,53 +5119,143 @@
       function renderTopbarModelDropdown() {
         const dd = $("modelSwitcherDropdown");
         dd.textContent = "";
-        state.modelProfiles.forEach((p) => {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "model-dd-item" + (p.is_active ? " active" : "");
 
-          const left = document.createElement("div");
-          left.style.display = "flex";
-          left.style.alignItems = "center";
-          left.style.gap = "8px";
-          left.style.minWidth = "0";
+        const activeProf = state.modelProfiles.find((p) => p.is_active) || state.modelProfiles[0] || null;
+        const curModel = (state.modelConfig && state.modelConfig.model_name) || (activeProf && activeProf.model_name) || "";
 
-          const dot = document.createElement("span");
-          dot.className = "dot-sm " + ((p.boundary && p.boundary.color) || "green");
+        // 1) 常用模型极速快切（聚合各通道已勾选的 enabled_models）
+        const favEntries = [];
+        const orderedProfiles = activeProf
+          ? [activeProf, ...state.modelProfiles.filter((p) => p.id !== activeProf.id)]
+          : state.modelProfiles.slice();
 
-          const txt = document.createElement("div");
-          txt.style.overflow = "hidden";
-          txt.style.minWidth = "0";
-          const titleRow = document.createElement("div");
-          titleRow.className = "model-dd-title-row";
-          const title = document.createElement("span");
-          const effort = normalizeEffort(p.reasoning_effort);
-          const rawTitle = p.name || p.model_name;
-          title.textContent = effort !== "auto" ? stripTrailingEffortTag(rawTitle) : rawTitle;
-          titleRow.appendChild(title);
-          const eBadge = createEffortBadgeEl(effort);
-          if (eBadge) titleRow.appendChild(eBadge);
-
-          const sub = document.createElement("span");
-          sub.className = "model-dd-sub";
-          const effSub = effort !== "auto" ? (" · " + EFFORT_META[effort].label) : "";
-          sub.textContent = p.model_name + effSub + " · " + ((p.boundary && p.boundary.short_label) || p.mode);
-          txt.appendChild(titleRow);
-          txt.appendChild(sub);
-
-          left.appendChild(dot);
-          left.appendChild(txt);
-          btn.appendChild(left);
-
-          if (p.is_active) {
-            const chk = document.createElement("span");
-            chk.textContent = "✓";
-            btn.appendChild(chk);
-          }
-
-          btn.addEventListener("click", () => activateProfileById(p.id));
-          dd.appendChild(btn);
+        orderedProfiles.forEach((p) => {
+          const list = Array.isArray(p.enabled_models) && p.enabled_models.length
+            ? p.enabled_models
+            : (p.model_name ? [p.model_name] : []);
+          list.forEach((mid) => {
+            favEntries.push({
+              profile: p,
+              model_name: mid,
+              is_current: Boolean(p.is_active && mid === curModel)
+            });
+          });
         });
+
+        if (favEntries.length) {
+          const sec1 = document.createElement("div");
+          sec1.className = "model-dd-section-label";
+          sec1.textContent = "⭐ 常用模型（点击秒切）";
+          dd.appendChild(sec1);
+
+          favEntries.slice(0, 18).forEach((entry) => {
+            const p = entry.profile;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "model-dd-item" + (entry.is_current ? " active" : "");
+
+            const left = document.createElement("div");
+            left.style.display = "flex";
+            left.style.alignItems = "center";
+            left.style.gap = "8px";
+            left.style.minWidth = "0";
+
+            const lamp = document.createElement("span");
+            lamp.className = "status-lamp " + (p.last_check_status || "idle");
+
+            const txt = document.createElement("div");
+            txt.style.overflow = "hidden";
+            txt.style.minWidth = "0";
+            const title = document.createElement("div");
+            title.style.fontFamily = "var(--font-mono)";
+            title.style.fontSize = "12px";
+            title.style.overflow = "hidden";
+            title.style.textOverflow = "ellipsis";
+            title.style.whiteSpace = "nowrap";
+            title.textContent = entry.model_name;
+
+            const sub = document.createElement("span");
+            sub.className = "model-dd-sub";
+            const chName = getProviderShortLabel(p.provider, p.api_base);
+            const msPart = p.last_check_status === "connected" && p.last_check_ms ? (" · " + p.last_check_ms + "ms") : "";
+            sub.textContent = chName + msPart + " · " + ((p.boundary && p.boundary.short_label) || p.mode);
+
+            txt.appendChild(title);
+            txt.appendChild(sub);
+            left.appendChild(lamp);
+            left.appendChild(txt);
+            btn.appendChild(left);
+
+            if (entry.is_current) {
+              const chk = document.createElement("span");
+              chk.textContent = "✓";
+              btn.appendChild(chk);
+            }
+
+            btn.addEventListener("click", () => quickSwitchModel({ profile_id: p.id, model_name: entry.model_name }));
+            dd.appendChild(btn);
+          });
+        }
+
+        // 2) 多通道列表（当保存超过 1 个通道时展示）
+        if (state.modelProfiles.length > 1) {
+          const sepCh = document.createElement("div");
+          sepCh.className = "ctx-sep";
+          dd.appendChild(sepCh);
+
+          const sec2 = document.createElement("div");
+          sec2.className = "model-dd-section-label";
+          sec2.textContent = "📡 已保存通道";
+          dd.appendChild(sec2);
+
+          state.modelProfiles.forEach((p) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "model-dd-item" + (p.is_active ? " active" : "");
+
+            const left = document.createElement("div");
+            left.style.display = "flex";
+            left.style.alignItems = "center";
+            left.style.gap = "8px";
+            left.style.minWidth = "0";
+
+            const dot = document.createElement("span");
+            dot.className = "dot-sm " + ((p.boundary && p.boundary.color) || "green");
+
+            const txt = document.createElement("div");
+            txt.style.overflow = "hidden";
+            txt.style.minWidth = "0";
+            const titleRow = document.createElement("div");
+            titleRow.className = "model-dd-title-row";
+            const title = document.createElement("span");
+            const effort = normalizeEffort(p.reasoning_effort);
+            const rawTitle = p.name || p.model_name;
+            title.textContent = effort !== "auto" ? stripTrailingEffortTag(rawTitle) : rawTitle;
+            titleRow.appendChild(title);
+            const eBadge = createEffortBadgeEl(effort);
+            if (eBadge) titleRow.appendChild(eBadge);
+
+            const sub = document.createElement("span");
+            sub.className = "model-dd-sub";
+            const favCnt = (p.enabled_models && p.enabled_models.length) ? (" · " + p.enabled_models.length + "个常用") : "";
+            sub.textContent = p.model_name + favCnt + " · " + ((p.boundary && p.boundary.short_label) || p.mode);
+            txt.appendChild(titleRow);
+            txt.appendChild(sub);
+
+            left.appendChild(dot);
+            left.appendChild(txt);
+            btn.appendChild(left);
+
+            if (p.is_active) {
+              const chk = document.createElement("span");
+              chk.textContent = "✓";
+              btn.appendChild(chk);
+            }
+
+            btn.addEventListener("click", () => activateProfileById(p.id));
+            dd.appendChild(btn);
+          });
+        }
 
         const sep = document.createElement("div");
         sep.className = "ctx-sep";
@@ -4662,7 +5264,7 @@
         const manageBtn = document.createElement("button");
         manageBtn.type = "button";
         manageBtn.className = "model-dd-item";
-        manageBtn.textContent = "⚙️ 管理模型档位 / 探测本机 / MCP";
+        manageBtn.textContent = "⚙️ 管理模型通道 / 勾选常用模型";
         manageBtn.addEventListener("click", () => {
           dd.classList.remove("visible");
           openSettingsModal("models");
@@ -4701,6 +5303,7 @@
           zhipu: "智谱GLM",
           minimax: "MiniMax",
           siliconflow: "硅基流动",
+          cockpit_local: "本机聚合网关",
           open_gateway: "聚合网关",
           openai: "OpenAI",
           gemini: "Gemini",
@@ -4710,8 +5313,8 @@
         const presets = (state.modelConfig && state.modelConfig.presets) || [];
         const found = presets.find((x) => x.id === providerId);
         if (found && found.name) return found.name.split(/[（(]/)[0].trim();
-        if (apiBase && /localhost|127\.0\.0\.1/i.test(apiBase)) return "本地网关";
-        return providerId || "模型档位";
+        if (apiBase && /localhost|127\.0\.0\.1/i.test(apiBase)) return "本机聚合网关";
+        return providerId || "模型通道";
       }
 
       function buildSuggestedProfileName(providerId, apiBase, modelName, effort) {
@@ -4739,15 +5342,179 @@
         }
       }
 
+      function setVerifyBanner(status, message, latencyMs) {
+        const banner = $("verifyStatusBanner");
+        const iconEl = $("verifyStatusIcon");
+        const txtEl = $("verifyStatusText");
+        if (!banner || !iconEl || !txtEl) return;
+        const s = status || "idle";
+        banner.className = "verify-status-banner " + s;
+        const iconMap = { connected: "🟢", partial: "🟡", failed: "🔴", checking: "⏳", idle: "⚪" };
+        iconEl.textContent = iconMap[s] || "⚪";
+        txtEl.textContent = message || "尚未验证，点击上方按钮测试真实对话联通并拉取可用模型。";
+        if (s === "connected" || s === "partial" || s === "failed") {
+          state.lastVerifyStatus = s;
+          state.lastVerifyMs = Number(latencyMs || 0);
+        } else if (s === "idle") {
+          state.lastVerifyStatus = "";
+          state.lastVerifyMs = 0;
+        }
+      }
+
+      function markConfigDirty() {
+        if (state.lastVerifyStatus) {
+          setVerifyBanner("idle", "配置已修改，建议重新点击「⚡ 验证联通并拉取模型」确认连通状态。");
+        }
+      }
+
+      const SERIES_ORDER = ["GPT·Codex", "Claude", "Gemini", "DeepSeek", "Qwen", "Llama", "其他"];
+
+      function classifyModelSeries(modelId) {
+        const low = String(modelId || "").toLowerCase();
+        if (/(?:^|[\/\-_:])(?:gpt|codex|o1|o3|o4|chatgpt)|codex/.test(low) || low.includes("openai/")) return "GPT·Codex";
+        if (low.includes("claude") || low.includes("anthropic")) return "Claude";
+        if (low.includes("gemini") || low.includes("gemma") || low.includes("google/")) return "Gemini";
+        if (low.includes("deepseek")) return "DeepSeek";
+        if (low.includes("qwen") || low.includes("qwq")) return "Qwen";
+        if (low.includes("llama") || low.includes("meta-llama")) return "Llama";
+        return "其他";
+      }
+
+      function renderEnabledModelsBar() {
+        const chipsBox = $("enabledModelsChips");
+        if (!chipsBox) return;
+        chipsBox.textContent = "";
+        const curModel = ($("cfgModelName").value || "").trim();
+        const list = Array.from(state.draftEnabledModels);
+        if (!list.length) {
+          const hint = document.createElement("span");
+          hint.className = "form-hint";
+          hint.textContent = "暂未勾选，请在下方模型列表中打勾加入常用模型（顶栏秒切）";
+          chipsBox.appendChild(hint);
+          return;
+        }
+        list.forEach((mid) => {
+          const chip = document.createElement("span");
+          chip.className = "enabled-model-chip" + (mid === curModel ? " current" : "");
+          const lbl = document.createElement("span");
+          lbl.style.cursor = "pointer";
+          lbl.title = "点击设为当前使用模型";
+          lbl.textContent = mid;
+          lbl.addEventListener("click", () => {
+            $("cfgModelName").value = mid;
+            maybeSyncSuggestedProfileName();
+            renderEnabledModelsBar();
+            if (state.fetchedModels.length) renderModelPickerList();
+          });
+          const rm = document.createElement("button");
+          rm.type = "button";
+          rm.title = "移出常用模型";
+          rm.textContent = "✕";
+          rm.addEventListener("click", () => {
+            state.draftEnabledModels.delete(mid);
+            renderEnabledModelsBar();
+            renderSeriesPills();
+            if (state.fetchedModels.length) renderModelPickerList();
+          });
+          chip.appendChild(lbl);
+          chip.appendChild(rm);
+          chipsBox.appendChild(chip);
+        });
+      }
+
       function resetModelPicker() {
         state.fetchedModels = [];
         state.fetchedModelsLatencyMs = 0;
+        state.selectedSeries = "all";
+        state.showAllModels = false;
+        state.rowTestResults = {};
         const panel = $("modelPickerPanel");
         if (panel) panel.classList.remove("visible");
         const list = $("modelPickerList");
         if (list) list.textContent = "";
+        const pills = $("modelSeriesPills");
+        if (pills) pills.textContent = "";
         const flt = $("modelPickerFilter");
         if (flt) flt.value = "";
+      }
+
+      function renderSeriesPills() {
+        const box = $("modelSeriesPills");
+        if (!box) return;
+        box.textContent = "";
+        if (!state.fetchedModels.length) return;
+
+        const counts = {};
+        state.fetchedModels.forEach((m) => {
+          const s = classifyModelSeries(m);
+          counts[s] = (counts[s] || 0) + 1;
+        });
+
+        const defs = [
+          { key: "all", label: "全部", count: state.fetchedModels.length },
+          { key: "__checked__", label: "已勾选", count: state.fetchedModels.filter((m) => state.draftEnabledModels.has(m)).length }
+        ];
+        SERIES_ORDER.forEach((s) => {
+          if (counts[s]) defs.push({ key: s, label: s, count: counts[s] });
+        });
+
+        defs.forEach((item) => {
+          const pill = document.createElement("button");
+          pill.type = "button";
+          pill.className = "series-pill" + (state.selectedSeries === item.key ? " active" : "");
+          pill.setAttribute("data-series-key", item.key);
+          const lbl = document.createElement("span");
+          lbl.textContent = item.label;
+          const cnt = document.createElement("span");
+          cnt.className = "series-pill-cnt";
+          cnt.textContent = String(item.count);
+          pill.appendChild(lbl);
+          pill.appendChild(cnt);
+          pill.addEventListener("click", () => {
+            state.selectedSeries = item.key;
+            state.showAllModels = false;
+            renderSeriesPills();
+            renderModelPickerList();
+          });
+          box.appendChild(pill);
+        });
+      }
+
+      async function testSingleModelRow(mid, btnEl) {
+        const apiBase = $("cfgApiBase").value.trim();
+        if (!apiBase) {
+          showToast("请先填写接口地址", "error");
+          return;
+        }
+        const origTxt = btnEl.textContent;
+        btnEl.disabled = true;
+        btnEl.textContent = "⏳";
+        try {
+          const payload = gatherSettingsForm(false);
+          payload.model_name = mid;
+          payload.persist_status = true;
+          const res = await apiJson("/api/models/test", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          state.rowTestResults[mid] = {
+            ok: Boolean(res.ok),
+            latency_ms: res.latency_ms || 0,
+            message: res.message || ""
+          };
+          setVerifyBanner(res.ok ? "connected" : "failed", res.message || (res.ok ? ("已联通 · " + mid) : "连接失败"), res.latency_ms);
+          renderModelPickerList();
+          showToast(res.message || (res.ok ? "测通成功" : "测通失败"), res.ok ? "success" : "error");
+        } catch (err) {
+          state.rowTestResults[mid] = { ok: false, latency_ms: 0, message: err.message };
+          setVerifyBanner("failed", err.message, 0);
+          renderModelPickerList();
+          showToast(err.message, "error");
+        } finally {
+          btnEl.disabled = false;
+          btnEl.textContent = origTxt;
+        }
       }
 
       function renderModelPickerList() {
@@ -4756,7 +5523,13 @@
         list.textContent = "";
         const kw = ($("modelPickerFilter").value || "").trim().toLowerCase();
         const curModel = ($("cfgModelName").value || "").trim();
-        const filtered = state.fetchedModels.filter((m) => !kw || m.toLowerCase().includes(kw));
+
+        const filtered = state.fetchedModels.filter((m) => {
+          if (kw && !m.toLowerCase().includes(kw)) return false;
+          if (state.selectedSeries === "__checked__") return state.draftEnabledModels.has(m);
+          if (state.selectedSeries !== "all" && classifyModelSeries(m) !== state.selectedSeries) return false;
+          return true;
+        });
 
         if (!state.fetchedModels.length) {
           const empty = document.createElement("div");
@@ -4768,38 +5541,178 @@
         if (!filtered.length) {
           const empty = document.createElement("div");
           empty.className = "model-picker-empty";
-          empty.textContent = "没有匹配「" + kw + "」的模型，请清空关键词或直接手动输入。";
+          empty.textContent = "没有匹配的模型，请切换系列或清空搜索词。";
           list.appendChild(empty);
           return;
         }
 
-        filtered.forEach((mid) => {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "model-picker-item" + (mid === curModel ? " selected" : "");
-          btn.setAttribute("role", "option");
-          btn.setAttribute("aria-selected", mid === curModel ? "true" : "false");
+        const cap = state.showAllModels ? filtered.length : Math.min(filtered.length, 150);
+        const frag = document.createDocumentFragment();
 
-          const nameSpan = document.createElement("span");
-          nameSpan.style.overflow = "hidden";
-          nameSpan.style.textOverflow = "ellipsis";
-          nameSpan.textContent = mid;
-          btn.appendChild(nameSpan);
+        for (let i = 0; i < cap; i++) {
+          const mid = filtered[i];
+          const isCurrent = mid === curModel;
+          const isChecked = state.draftEnabledModels.has(mid);
+          const row = document.createElement("div");
+          row.className = "model-row-item" + (isCurrent ? " current" : "");
+          row.setAttribute("role", "option");
+          row.setAttribute("aria-selected", isCurrent ? "true" : "false");
 
-          if (mid === curModel) {
-            const chk = document.createElement("span");
-            chk.textContent = "✓";
-            btn.appendChild(chk);
+          const left = document.createElement("div");
+          left.className = "model-row-left";
+
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.className = "model-row-check";
+          cb.checked = isChecked;
+          cb.title = "打勾加入常用模型（顶栏极速快切）";
+          cb.addEventListener("change", () => {
+            if (cb.checked) {
+              state.draftEnabledModels.add(mid);
+            } else {
+              state.draftEnabledModels.delete(mid);
+            }
+            renderEnabledModelsBar();
+            renderSeriesPills();
+          });
+
+          const idSpan = document.createElement("span");
+          idSpan.className = "model-row-id";
+          idSpan.title = mid;
+          idSpan.textContent = mid;
+          idSpan.addEventListener("click", () => {
+            $("cfgModelName").value = mid;
+            state.draftEnabledModels.add(mid);
+            maybeSyncSuggestedProfileName();
+            renderEnabledModelsBar();
+            renderSeriesPills();
+            renderModelPickerList();
+          });
+
+          left.appendChild(cb);
+          left.appendChild(idSpan);
+          row.appendChild(left);
+
+          const actions = document.createElement("div");
+          actions.className = "model-row-actions";
+
+          const tr = state.rowTestResults[mid];
+          if (tr) {
+            const tag = document.createElement("span");
+            tag.className = "row-test-tag " + (tr.ok ? "ok" : "err");
+            tag.title = tr.message || "";
+            tag.textContent = tr.ok ? ("🟢 " + tr.latency_ms + "ms") : "🔴 失败";
+            actions.appendChild(tag);
           }
 
-          btn.addEventListener("click", () => {
+          const useBtn = document.createElement("button");
+          useBtn.type = "button";
+          useBtn.className = "btn btn-xs" + (isCurrent ? " btn-primary" : "");
+          useBtn.textContent = isCurrent ? "✓ 当前" : "设为当前";
+          useBtn.addEventListener("click", () => {
             $("cfgModelName").value = mid;
+            state.draftEnabledModels.add(mid);
             maybeSyncSuggestedProfileName();
+            renderEnabledModelsBar();
+            renderSeriesPills();
             renderModelPickerList();
-            showToast("已选择模型：" + mid, "success");
+            showToast("已设为当前模型并加入常用：" + mid, "success");
           });
-          list.appendChild(btn);
-        });
+          actions.appendChild(useBtn);
+
+          const pingBtn = document.createElement("button");
+          pingBtn.type = "button";
+          pingBtn.className = "btn btn-xs";
+          pingBtn.title = "单模型真实对话测通";
+          pingBtn.textContent = "⚡ 测通";
+          pingBtn.addEventListener("click", () => testSingleModelRow(mid, pingBtn));
+          actions.appendChild(pingBtn);
+
+          row.appendChild(actions);
+          frag.appendChild(row);
+        }
+
+        if (filtered.length > cap) {
+          const moreBtn = document.createElement("button");
+          moreBtn.type = "button";
+          moreBtn.className = "btn btn-xs";
+          moreBtn.style.marginTop = "4px";
+          moreBtn.textContent = "还有 " + (filtered.length - cap) + " 个匹配模型 · 点击显示全部（建议输入关键词筛选）";
+          moreBtn.addEventListener("click", () => {
+            state.showAllModels = true;
+            renderModelPickerList();
+          });
+          frag.appendChild(moreBtn);
+        }
+
+        list.appendChild(frag);
+      }
+
+      async function verifyAndFetchModelsUI() {
+        const apiBase = $("cfgApiBase").value.trim();
+        if (!apiBase) {
+          showToast("请先填写接口地址 (API Base URL)", "error");
+          $("cfgApiBase").focus();
+          return;
+        }
+        const btn = $("btnVerifyAndFetch");
+        const panel = $("modelPickerPanel");
+        const statusEl = $("modelPickerStatus");
+        btn.disabled = true;
+        btn.textContent = "⏳ 正在拉取模型并测试对话握手...";
+        setVerifyBanner("checking", "正在同时拉取模型列表并执行真实对话握手，请稍候...");
+
+        try {
+          const payload = gatherSettingsForm(false);
+          payload.persist_status = true;
+          const res = await apiJson("/api/models/verify_and_fetch", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+
+          const models = Array.isArray(res.models) ? res.models : [];
+          state.fetchedModels = models;
+          state.fetchedModelsLatencyMs = res.list_latency_ms || res.latency_ms || 0;
+          state.selectedSeries = "all";
+          state.showAllModels = false;
+
+          if (res.checked_model && !$("cfgModelName").value.trim()) {
+            $("cfgModelName").value = res.checked_model;
+            maybeSyncSuggestedProfileName();
+          }
+          if (res.checked_model && res.status === "connected") {
+            state.rowTestResults[res.checked_model] = {
+              ok: true,
+              latency_ms: res.latency_ms || 0,
+              message: res.message || ""
+            };
+            if (!state.draftEnabledModels.size) {
+              state.draftEnabledModels.add(res.checked_model);
+              renderEnabledModelsBar();
+            }
+          }
+
+          setVerifyBanner(res.status || (res.ok ? "connected" : "failed"), res.message || "验证完成", res.latency_ms);
+
+          if (models.length) {
+            panel.classList.add("visible");
+            statusEl.className = "model-picker-status";
+            statusEl.textContent = "共拉取 " + models.length + " 个模型（可筛选系列并勾选常用模型）";
+            $("modelPickerFilter").value = "";
+            renderSeriesPills();
+            renderModelPickerList();
+          }
+          showToast(res.message || "验证完成", res.status === "connected" ? "success" : (res.status === "partial" ? "" : "error"));
+          refreshModelProfiles();
+          refreshSystemInfo();
+        } catch (err) {
+          setVerifyBanner("failed", err.message || "接口无法连接", 0);
+          showToast(err.message || "验证联通失败", "error");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "⚡ 验证联通并拉取模型";
+        }
       }
 
       async function fetchEndpointModelsUI() {
@@ -4845,9 +5758,12 @@
           }
           state.fetchedModels = Array.isArray(res.models) ? res.models : [];
           state.fetchedModelsLatencyMs = res.latency_ms || 0;
+          state.selectedSeries = "all";
+          state.showAllModels = false;
           statusEl.className = "model-picker-status";
           statusEl.textContent = res.message || ("已拉取 " + state.fetchedModels.length + " 个可用模型（" + state.fetchedModelsLatencyMs + " ms）");
           $("modelPickerFilter").value = "";
+          renderSeriesPills();
           renderModelPickerList();
           showToast(statusEl.textContent, state.fetchedModels.length ? "success" : "");
         } catch (err) {
@@ -4861,12 +5777,13 @@
           showToast(err.message || "拉取模型列表失败", "error");
         } finally {
           btn.disabled = false;
-          btn.textContent = "🔄 拉取模型列表";
+          btn.textContent = "🔄 仅拉列表";
         }
       }
 
       function populateProfileForm(profile, cfg, keepFetchedPicker) {
         state.keyTouched = false;
+        state.apiBaseUserEdited = false;
         if (!keepFetchedPicker) resetModelPicker();
         $("cfgProfileId").value = (profile && profile.id) || "";
         const mode = (profile && profile.mode) || (cfg && cfg.mode) || "local";
@@ -4875,6 +5792,12 @@
           b.classList.toggle("active", b.getAttribute("data-mode-val") === mode);
         });
         populateProviderSelect(mode, provider);
+
+        const presets = (state.modelConfig && state.modelConfig.presets) || [];
+        const curPreset = presets.find((x) => x.id === $("cfgProvider").value) || null;
+        state.lastPresetApiBase = curPreset ? curPreset.api_base : "";
+        state.lastPresetModel = curPreset ? curPreset.default_model : "";
+
         const apiBase = (profile && profile.api_base) || (cfg && cfg.api_base) || "";
         const modelName = (profile && profile.model_name) || (cfg && cfg.model_name) || "";
         const effort = normalizeEffort((profile && profile.reasoning_effort) || (cfg && cfg.reasoning_effort) || "auto");
@@ -4883,10 +5806,27 @@
         $("cfgContextProfile").value = (profile && profile.context_profile) || (cfg && cfg.context_profile) || "auto";
         setEffortUI(effort);
 
+        const enabledList = (profile && Array.isArray(profile.enabled_models))
+          ? profile.enabled_models
+          : (modelName ? [modelName] : []);
+        state.draftEnabledModels = new Set(enabledList.filter(Boolean));
+        renderEnabledModelsBar();
+
+        const checkSt = (profile && profile.last_check_status) || "";
+        const checkMs = (profile && profile.last_check_ms) || 0;
+        if (checkSt === "connected") {
+          setVerifyBanner("connected", "已联通 · " + modelName + (checkMs ? (" · " + checkMs + " ms") : ""), checkMs);
+        } else if (checkSt === "partial") {
+          setVerifyBanner("partial", "最近验证：列表可通但对话握手失败，建议检查 Key 或模型名后重新验证。", checkMs);
+        } else if (checkSt === "failed") {
+          setVerifyBanner("failed", "最近验证未通过，请检查地址/密钥并重新点击上方按钮验证。", checkMs);
+        } else {
+          setVerifyBanner("idle", "尚未验证，点击上方按钮拉取模型并测试真实对话联通。", 0);
+        }
+
         const loadedName = (profile && profile.name) || "";
         const suggested = buildSuggestedProfileName(provider, apiBase, modelName, effort);
-        const presets = (state.modelConfig && state.modelConfig.presets) || [];
-        const fullPresetName = (presets.find((x) => x.id === provider) || {}).name || provider;
+        const fullPresetName = (curPreset && curPreset.name) || provider;
         const legacyAutoName = fullPresetName + " · " + modelName;
         const isAutoTemplate = !loadedName || loadedName === suggested || loadedName === legacyAutoName;
         $("cfgProfileName").value = loadedName || suggested;
@@ -4910,7 +5850,7 @@
         if (!state.modelProfiles.length) {
           const d = document.createElement("div");
           d.className = "form-hint";
-          d.textContent = "暂无已保存档位，填写下方表单后点击「保存档位并应用」即可创建。";
+          d.textContent = "暂无已保存通道，填写下方配置后点击「保存并应用」即可创建。";
           list.appendChild(d);
           return;
         }
@@ -4924,8 +5864,9 @@
           left.style.gap = "8px";
           left.style.minWidth = "0";
 
-          const dot = document.createElement("span");
-          dot.className = "dot-sm " + ((p.boundary && p.boundary.color) || "green");
+          const lamp = document.createElement("span");
+          lamp.className = "status-lamp " + (p.last_check_status || "idle");
+          lamp.title = p.last_check_status === "connected" ? ("已联通 · " + (p.last_check_ms || 0) + "ms") : "点击验证按钮检测联通状态";
 
           const info = document.createElement("div");
           info.style.overflow = "hidden";
@@ -4941,10 +5882,11 @@
           const sub = document.createElement("div");
           sub.className = "form-hint";
           const effPart = effort !== "auto" ? (" · 推理:" + EFFORT_META[effort].label) : "";
-          sub.textContent = p.model_name + effPart + " · " + p.context_profile + " · " + ((p.boundary && p.boundary.short_label) || p.mode);
+          const favPart = (p.enabled_models && p.enabled_models.length) ? (" · " + p.enabled_models.length + "个常用") : "";
+          sub.textContent = p.model_name + effPart + favPart + " · " + ((p.boundary && p.boundary.short_label) || p.mode);
           info.appendChild(nm);
           info.appendChild(sub);
-          left.appendChild(dot);
+          left.appendChild(lamp);
           left.appendChild(info);
 
           const btns = document.createElement("div");
@@ -4975,7 +5917,7 @@
             delBtn.textContent = "✕";
             delBtn.addEventListener("click", async () => {
               await apiJson("/api/model_profiles/" + encodeURIComponent(p.id), { method: "DELETE" });
-              showToast("已删除模型档位");
+              showToast("已删除模型通道");
               await Promise.all([refreshModelProfiles(), refreshSystemInfo()]);
             });
             btns.appendChild(delBtn);
@@ -4988,19 +5930,177 @@
       }
 
       function setSettingsTab(tab) {
-        const active = tab === "mcp" ? "mcp" : (tab === "system" ? "system" : "models");
+        const active = ["models", "mcp", "system", "update"].includes(tab) ? tab : "models";
         state.settingsTab = active;
         $("settingsTabModels").classList.toggle("active", active === "models");
         $("settingsTabMcp").classList.toggle("active", active === "mcp");
         $("settingsTabSystem").classList.toggle("active", active === "system");
+        $("settingsTabUpdate").classList.toggle("active", active === "update");
         $("settingsPaneModels").classList.toggle("active", active === "models");
         $("settingsPaneMcp").classList.toggle("active", active === "mcp");
         $("settingsPaneSystem").classList.toggle("active", active === "system");
+        $("settingsPaneUpdate").classList.toggle("active", active === "update");
         $("btnTestModel").style.display = active === "models" ? "inline-flex" : "none";
         $("btnSaveAsNewProfile").style.display = active === "models" ? "inline-flex" : "none";
         $("btnSaveModelCfg").style.display = active === "models" ? "inline-flex" : "none";
         if (active === "mcp") loadMcpConfigTab();
         if (active === "system") renderSettingsSystemTab();
+        if (active === "update") loadUpdateInfoTab();
+      }
+
+      // --- 内置 GitHub 安全检查更新与平滑重启 ---
+      function setUpdateBanner(status, icon, text) {
+        const banner = $("updateStatusBanner");
+        if (!banner) return;
+        banner.className = "verify-status-banner " + (status || "idle");
+        $("updateStatusIcon").textContent = icon || "ℹ️";
+        $("updateStatusText").textContent = text || "";
+      }
+
+      async function loadUpdateInfoTab() {
+        try {
+          const info = await apiJson("/api/update/info");
+          state.updateInfo = info;
+          $("updCurrentVersion").textContent = "v" + (info.app_version || "0.2.0");
+          $("updCurrentCommit").textContent = info.git_available
+            ? ((info.branch || "HEAD") + " @ " + (info.commit || "-"))
+            : "非 Git 安装包";
+          $("updCommitTime").textContent = info.commit_time || "-";
+          $("updRemoteUrl").textContent = info.remote_url || "未配置远端仓库";
+          if (!state.updateCheckResult) {
+            if (info.strict_offline) {
+              setUpdateBanner("partial", "🛡️", "当前已开启严格离线模式，已禁止联网检查更新。");
+            } else if (!info.git_available) {
+              setUpdateBanner("partial", "📦", "当前目录不是 Git 仓库，暂不支持一键在线更新。");
+            } else if (info.dirty) {
+              setUpdateBanner("partial", "⚠️", "检测到本地工作区有未提交修改，可检查更新，但一键更新会自动保护您的改动不强行覆盖。");
+            } else {
+              setUpdateBanner("idle", "ℹ️", "点击「检查更新」主动比对 GitHub 远程仓库（平时绝不后台私自联网）。");
+            }
+          }
+        } catch (err) {
+          setUpdateBanner("failed", "🔴", "读取版本信息失败：" + err.message);
+        }
+      }
+
+      async function checkForUpdatesUI() {
+        const btn = $("btnCheckUpdate");
+        const applyBtn = $("btnApplyUpdate");
+        const listEl = $("updateCommitsList");
+        btn.disabled = true;
+        btn.textContent = "⏳ 检查中...";
+        setUpdateBanner("checking", "⏳", "正在连接 GitHub 远端仓库比对最新版本...");
+        listEl.classList.remove("visible");
+        listEl.textContent = "";
+
+        try {
+          const res = await apiJson("/api/update/check", { method: "POST" });
+          state.updateCheckResult = res;
+          if (!res.ok) {
+            applyBtn.style.display = "none";
+            setUpdateBanner("failed", "🔴", res.message || "检查更新失败");
+            return;
+          }
+          if (res.has_update) {
+            $("updateBadgeDot").classList.add("visible");
+            applyBtn.style.display = "inline-flex";
+            setUpdateBanner("connected", "✨", res.message || ("发现 " + res.behind_count + " 个新更新！"));
+            const commits = Array.isArray(res.commits) ? res.commits : [];
+            if (commits.length) {
+              commits.forEach((line) => {
+                const li = document.createElement("li");
+                li.textContent = line;
+                listEl.appendChild(li);
+              });
+              listEl.classList.add("visible");
+            }
+            showToast("发现 " + res.behind_count + " 个新版本更新", "success");
+          } else {
+            $("updateBadgeDot").classList.remove("visible");
+            applyBtn.style.display = "none";
+            setUpdateBanner("connected", "🟢", res.message || "当前已是最新版本！");
+            showToast("已是最新版本", "success");
+          }
+        } catch (err) {
+          applyBtn.style.display = "none";
+          setUpdateBanner("failed", "🔴", err.message || "检查更新失败");
+          showToast(err.message || "检查更新失败", "error");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "🔍 检查更新";
+        }
+      }
+
+      async function pollAndReloadAfterRestart(prevCommit, simulated) {
+        const overlay = $("restartOverlay");
+        const statusTxt = $("restartStatusText");
+        overlay.classList.add("visible");
+        if (simulated) {
+          statusTxt.textContent = "测试模式已完成模拟重启。";
+          setTimeout(() => overlay.classList.remove("visible"), 1200);
+          return;
+        }
+        let sawDown = false;
+        const startTs = Date.now();
+        const timer = setInterval(async () => {
+          const elapsed = Math.round((Date.now() - startTs) / 1000);
+          statusTxt.textContent = "正在等待新版本服务就绪（" + elapsed + "s）... 完成后将自动刷新页面。";
+          try {
+            const resp = await fetch("/api/system_info?ts=" + Date.now(), { cache: "no-store" });
+            if (resp.ok) {
+              const data = await resp.json().catch(() => ({}));
+              const commitChanged = prevCommit && data.git_commit && data.git_commit !== prevCommit;
+              if (sawDown || commitChanged || elapsed >= 4) {
+                clearInterval(timer);
+                statusTxt.textContent = "新版本已就绪，正在刷新界面...";
+                setTimeout(() => window.location.reload(), 250);
+              }
+            }
+          } catch (_) {
+            sawDown = true;
+          }
+          if (elapsed > 45) {
+            clearInterval(timer);
+            statusTxt.textContent = "重启耗时较长，请稍后手动刷新此页面。";
+          }
+        }, 800);
+      }
+
+      async function applyUpdateAndRestartUI() {
+        const applyBtn = $("btnApplyUpdate");
+        const checkBtn = $("btnCheckUpdate");
+        applyBtn.disabled = true;
+        checkBtn.disabled = true;
+        applyBtn.textContent = "⏳ 正在拉取更新与同步依赖...";
+        setUpdateBanner("checking", "⏳", "正在执行 git pull --ff-only 并按需同步依赖，请勿关闭窗口...");
+
+        const prevCommit = (state.updateInfo && state.updateInfo.commit) || (state.systemInfo && state.systemInfo.git_commit) || "";
+        try {
+          const res = await apiJson("/api/update/apply", { method: "POST" });
+          if (!res.ok) {
+            setUpdateBanner("failed", "🔴", res.message || "更新失败");
+            showToast(res.message || "更新失败", "error");
+            return;
+          }
+          if (!res.updated) {
+            applyBtn.style.display = "none";
+            $("updateBadgeDot").classList.remove("visible");
+            setUpdateBanner("connected", "🟢", res.message || "当前已是最新版本");
+            return;
+          }
+          setUpdateBanner("connected", "🟢", res.message || "更新成功，正在平滑重启...");
+          showToast("更新完成，正在重启服务...", "success");
+          const rst = await apiJson("/api/update/restart", { method: "POST" });
+          closeModal("settingsModal");
+          pollAndReloadAfterRestart(prevCommit, Boolean(rst.simulated));
+        } catch (err) {
+          setUpdateBanner("failed", "🔴", err.message || "更新执行失败");
+          showToast(err.message || "更新执行失败", "error");
+        } finally {
+          applyBtn.disabled = false;
+          checkBtn.disabled = false;
+          applyBtn.textContent = "⬇ 一键更新并重启";
+        }
       }
 
       async function loadMcpConfigTab() {
@@ -5093,6 +6193,23 @@
         $("cfgKeyHint").textContent = isLocal ? "本地模式可留空" : "云端模式必填（仅保存于本机，绝不通过 MCP 暴露）";
       }
 
+      function applyPresetSafely(preset) {
+        if (!preset) return;
+        const curBase = $("cfgApiBase").value.trim();
+        const canReplaceBase = !curBase || (!state.apiBaseUserEdited && curBase === state.lastPresetApiBase);
+        if (canReplaceBase) {
+          $("cfgApiBase").value = preset.api_base;
+          state.apiBaseUserEdited = false;
+        }
+        const curModel = $("cfgModelName").value.trim();
+        const canReplaceModel = !curModel || curModel === state.lastPresetModel;
+        if (canReplaceModel) {
+          $("cfgModelName").value = preset.default_model;
+        }
+        state.lastPresetApiBase = preset.api_base;
+        state.lastPresetModel = preset.default_model;
+      }
+
       function setSettingsModeUI(mode, applyPresetDefaults) {
         document.querySelectorAll("#modeSegGroup .seg-btn").forEach((b) => {
           b.classList.toggle("active", b.getAttribute("data-mode-val") === mode);
@@ -5101,11 +6218,8 @@
         if (applyPresetDefaults) {
           const presets = (state.modelConfig && state.modelConfig.presets) || [];
           const p = presets.find((x) => x.id === $("cfgProvider").value);
-          if (p) {
-            $("cfgApiBase").value = p.api_base;
-            $("cfgModelName").value = p.default_model;
-          }
-          resetModelPicker();
+          applyPresetSafely(p);
+          markConfigDirty();
           maybeSyncSuggestedProfileName();
         }
       }
@@ -5166,6 +6280,11 @@
               : suggested;
           }
         }
+        const modelNameVal = $("cfgModelName").value.trim();
+        const enabledArr = Array.from(state.draftEnabledModels);
+        if (modelNameVal && !enabledArr.length) {
+          enabledArr.push(modelNameVal);
+        }
         return {
           id: asNew ? "" : curId,
           source_profile_id: asNew ? curId : "",
@@ -5173,9 +6292,12 @@
           mode,
           provider: $("cfgProvider").value,
           api_base: $("cfgApiBase").value.trim(),
-          model_name: $("cfgModelName").value.trim(),
+          model_name: modelNameVal,
           context_profile: $("cfgContextProfile").value || "auto",
           reasoning_effort: effort,
+          enabled_models: enabledArr,
+          last_check_status: state.lastVerifyStatus,
+          last_check_ms: state.lastVerifyMs,
           api_key: state.keyTouched ? keyVal : "__KEEP__",
           strict_offline: $("cfgStrictOffline").checked,
           prompt_preset: $("cfgPromptPreset").value,
@@ -5444,10 +6566,18 @@
         });
 
         $("btnOpenSettings").addEventListener("click", () => openSettingsModal("models"));
+        $("btnOpenUpdate").addEventListener("click", () => openSettingsModal("update"));
         $("btnBoundaryBadge").addEventListener("click", () => openSettingsModal("models"));
         $("btnModelPill").addEventListener("click", (ev) => {
           ev.stopPropagation();
           $("modelSwitcherDropdown").classList.toggle("visible");
+        });
+        $("topbarEffortGroup").addEventListener("click", (ev) => {
+          const btn = ev.target.closest(".topbar-effort-btn[data-topbar-effort]");
+          if (!btn) return;
+          const level = btn.getAttribute("data-topbar-effort");
+          syncTopbarEffortUI(level);
+          quickSwitchModel({ reasoning_effort: level });
         });
         document.addEventListener("click", (ev) => {
           if (!ev.target.closest(".model-switcher-wrap")) {
@@ -5459,9 +6589,14 @@
           askConfirm("停止本地服务", "确定要优雅关闭星空本地知识大脑后台服务吗？关闭后需重新启动才能继续访问。", async () => {
             try {
               const res = await apiJson("/api/shutdown", { method: "POST" });
-              showToast(res.message || "服务正在关闭", "success");
+              showToast(res.message || "后台服务已停止，可直接关闭窗口", "success");
             } catch (err) {
-              showToast(err.message, "error");
+              const msg = String((err && err.message) || "");
+              if ((err && err.name === "TypeError") || /failed to fetch|networkerror|load failed|fetch/i.test(msg)) {
+                showToast("后台服务已停止，可直接关闭窗口", "success");
+              } else {
+                showToast(msg || "后台服务已停止，可直接关闭窗口", "success");
+              }
             }
           }, true);
         });
@@ -5766,25 +6901,37 @@
           }, true);
         });
 
-        // 设置 Modal 3-Tab 与档位交互
+        // 设置 Modal 4-Tab 与 3 步模型接入 / 内置更新交互
         document.querySelectorAll(".settings-tab").forEach((tabBtn) => {
           tabBtn.addEventListener("click", () => setSettingsTab(tabBtn.getAttribute("data-settings-tab")));
         });
+        $("btnCheckUpdate").addEventListener("click", checkForUpdatesUI);
+        $("btnApplyUpdate").addEventListener("click", applyUpdateAndRestartUI);
         $("btnNewProfile").addEventListener("click", () => {
-          populateProfileForm({ id: "", name: "", mode: "local", provider: "ollama", api_base: "http://127.0.0.1:11434/v1", model_name: "qwen2.5:3b", context_profile: "compact", reasoning_effort: "auto", has_api_key: false }, state.modelConfig);
-          $("cfgProfileName").focus();
+          populateProfileForm({ id: "", name: "", mode: "cloud_global", provider: "cockpit_local", api_base: "http://localhost:53872/v1", model_name: "gpt-6.2", context_profile: "auto", reasoning_effort: "auto", enabled_models: [], has_api_key: false }, state.modelConfig);
+          $("cfgApiBase").focus();
         });
         $("cfgProfileName").addEventListener("input", () => {
           const val = $("cfgProfileName").value.trim();
           state.profileNameTouched = Boolean(val && val !== state.lastAutoProfileName);
         });
+        $("cfgApiBase").addEventListener("input", () => {
+          state.apiBaseUserEdited = true;
+          markConfigDirty();
+        });
         $("cfgModelName").addEventListener("input", () => {
+          markConfigDirty();
           maybeSyncSuggestedProfileName();
+          renderEnabledModelsBar();
           if (state.fetchedModels.length) renderModelPickerList();
         });
+        $("btnVerifyAndFetch").addEventListener("click", verifyAndFetchModelsUI);
         $("btnFetchModelList").addEventListener("click", fetchEndpointModelsUI);
         $("btnCloseModelPicker").addEventListener("click", () => $("modelPickerPanel").classList.remove("visible"));
-        $("modelPickerFilter").addEventListener("input", renderModelPickerList);
+        $("modelPickerFilter").addEventListener("input", () => {
+          state.showAllModels = false;
+          renderModelPickerList();
+        });
         $("effortSegGroup").addEventListener("click", (ev) => {
           const btn = ev.target.closest(".seg-btn[data-effort-val]");
           if (!btn) return;
@@ -5812,15 +6959,15 @@
         $("cfgProvider").addEventListener("change", () => {
           const presets = (state.modelConfig && state.modelConfig.presets) || [];
           const p = presets.find((x) => x.id === $("cfgProvider").value);
-          if (p) {
-            $("cfgApiBase").value = p.api_base;
-            $("cfgModelName").value = p.default_model;
-          }
+          applyPresetSafely(p);
           updateProviderNote();
-          resetModelPicker();
+          markConfigDirty();
           maybeSyncSuggestedProfileName();
         });
-        $("cfgApiKey").addEventListener("input", () => { state.keyTouched = true; });
+        $("cfgApiKey").addEventListener("input", () => {
+          state.keyTouched = true;
+          markConfigDirty();
+        });
         $("btnToggleKeyVis").addEventListener("click", () => {
           const inp = $("cfgApiKey");
           const isPwd = inp.type === "password";
@@ -5891,20 +7038,22 @@
         });
 
         $("btnTestModel").addEventListener("click", async () => {
-          const box = $("testResultBox");
-          box.className = "test-result-box ok";
-          box.textContent = "正在测试模型连接，请稍候...";
+          setVerifyBanner("checking", "正在测试当前模型真实对话握手...");
           try {
+            const payload = gatherSettingsForm(false);
+            payload.persist_status = true;
             const res = await apiJson("/api/models/test", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(gatherSettingsForm())
+              body: JSON.stringify(payload)
             });
-            box.className = "test-result-box " + (res.ok ? "ok" : "err");
-            box.textContent = res.message || (res.ok ? "连接成功" : "连接失败");
+            setVerifyBanner(res.ok ? "connected" : "failed", res.message || (res.ok ? "连接成功" : "连接失败"), res.latency_ms);
+            showToast(res.message || (res.ok ? "连接成功" : "连接失败"), res.ok ? "success" : "error");
+            refreshModelProfiles();
+            refreshSystemInfo();
           } catch (err) {
-            box.className = "test-result-box err";
-            box.textContent = err.message;
+            setVerifyBanner("failed", err.message, 0);
+            showToast(err.message, "error");
           }
         });
 

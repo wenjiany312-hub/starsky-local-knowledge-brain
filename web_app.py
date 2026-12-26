@@ -24,6 +24,7 @@ import indexer
 import model_adapter
 import notes_store
 import security_utils
+import updater
 from app_paths import (
     APP_DIR,
     ensure_config_exists,
@@ -238,9 +239,26 @@ def get_system_info():
 
     port = cfg.getint("SYSTEM", "port", fallback=8000)
     exclude_rules = config_io.get_exclude_rules(cfg_file)
+    try:
+        active_prof = notes_store.get_active_model_profile(
+            include_secret=False, strict_offline=model_cfg["strict_offline"]
+        )
+        if active_prof:
+            model_cfg["active_profile_id"] = active_prof["id"]
+            model_cfg["enabled_models"] = active_prof.get("enabled_models", [])
+            model_cfg["last_check_status"] = active_prof.get("last_check_status", "")
+            model_cfg["last_check_ms"] = active_prof.get("last_check_ms", 0.0)
+            model_cfg["last_check_at"] = active_prof.get("last_check_at", 0.0)
+    except Exception:
+        pass
+    ver_info = updater.get_version_info()
     return {
         "ai_model": model_cfg,
         "boundary": model_cfg["boundary"],
+        "app_version": ver_info["app_version"],
+        "git_commit": ver_info["commit"],
+        "git_branch": ver_info["branch"],
+        "git_available": ver_info["git_available"],
         "vector_engine": {
             "model_name": "BAAI/bge-small-zh-v1.5",
             "dimension": 512,
@@ -369,6 +387,42 @@ def delete_model_profile_api(profile_id: str):
     return {"status": "ok", "message": "已删除模型档位"}
 
 
+@app.post("/api/model_profiles/quick_switch")
+async def quick_switch_model_api(req: Request):
+    """主界面顶栏极速切换当前模型名与思考强度（无需重新打开设置弹窗）。"""
+    try:
+        payload = await req.json()
+    except Exception:
+        payload = {}
+
+    profile_id = str(payload.get("profile_id") or "").strip() or None
+    model_name = payload.get("model_name")
+    reasoning_effort = payload.get("reasoning_effort")
+    if model_name is not None:
+        model_name = str(model_name).strip()
+        if not model_name:
+            return JSONResponse({"status": "error", "message": "模型名称不能为空"}, status_code=400)
+
+    prof = notes_store.quick_switch_model(
+        profile_id=profile_id,
+        model_name=model_name,
+        reasoning_effort=reasoning_effort,
+        cfg_path=get_config_file(),
+    )
+    if prof is None:
+        return JSONResponse({"status": "error", "message": "未找到目标模型通道"}, status_code=404)
+
+    updated_cfg = model_adapter.get_public_model_config(config_io.load_config(get_config_file()))
+    effort_label = model_adapter.REASONING_EFFORTS.get(prof["reasoning_effort"], {}).get("short_label", "自动")
+    return {
+        "status": "ok",
+        "message": f"已切换至 {prof['model_name']}（思考强度：{effort_label}）",
+        "profile": prof,
+        "config": updated_cfg,
+        "boundary": updated_cfg["boundary"],
+    }
+
+
 @app.post("/api/models/test")
 async def test_model_connection_api(req: Request):
     try:
@@ -389,10 +443,91 @@ async def test_model_connection_api(req: Request):
             merged[k] = payload[k]
     if "strict_offline" in payload:
         merged["strict_offline"] = bool(payload["strict_offline"])
-    if "api_key" in payload and payload["api_key"] not in (None, "__KEEP__"):
+    if "api_key" in payload and payload["api_key"] not in (None, "__KEEP__", ""):
         merged["api_key"] = str(payload["api_key"]).strip()
+    elif "api_key" in payload and payload["api_key"] == "" and not prof:
+        merged["api_key"] = ""
 
     res = model_adapter.test_connection(merged)
+    if profile_id and prof and payload.get("persist_status", False):
+        notes_store.update_profile_check_status(
+            profile_id,
+            "connected" if res.get("ok") else "failed",
+            float(res.get("latency_ms") or 0.0),
+        )
+    return res
+
+
+@app.post("/api/models/verify_and_fetch")
+async def verify_and_fetch_models_api(req: Request):
+    """组合验证接口：一键同时拉取模型列表 + 对当前/首个模型做真实对话握手测试，返回绿/黄/红三态。"""
+    try:
+        payload = await req.json()
+    except Exception:
+        payload = {}
+
+    stored = model_adapter.load_model_settings(config_io.load_config(ensure_config_exists()))
+    merged = dict(stored)
+    profile_id = str(payload.get("profile_id") or payload.get("id") or "").strip()
+    prof = notes_store.get_model_profile(profile_id, include_secret=True) if profile_id else None
+    if prof:
+        for k in ("mode", "provider", "api_base", "model_name", "context_profile", "reasoning_effort", "api_key"):
+            if prof.get(k) is not None:
+                merged[k] = prof[k]
+    for k in ("mode", "provider", "api_base", "timeout_sec", "context_profile", "reasoning_effort"):
+        if k in payload and payload[k] is not None and str(payload[k]).strip() != "":
+            merged[k] = payload[k]
+    if "model_name" in payload and payload["model_name"] is not None:
+        merged["model_name"] = str(payload["model_name"]).strip()
+    if "strict_offline" in payload:
+        merged["strict_offline"] = bool(payload["strict_offline"])
+
+    raw_key = payload.get("api_key", "__KEEP__")
+    if raw_key not in (None, "__KEEP__", ""):
+        merged["api_key"] = str(raw_key).strip()
+    elif prof and prof.get("api_key"):
+        merged["api_key"] = str(prof["api_key"]).strip()
+    elif raw_key == "__KEEP__":
+        merged["api_key"] = str(stored.get("api_key") or "").strip()
+    else:
+        merged["api_key"] = ""
+
+    try:
+        res = model_adapter.verify_and_fetch_models(merged)
+    except model_adapter.StrictOfflineBlockedError as e:
+        return JSONResponse(
+            {
+                "ok": False,
+                "status": "failed",
+                "models": [],
+                "count": 0,
+                "latency_ms": 0.0,
+                "checked_model": merged.get("model_name", ""),
+                "message": str(e),
+            },
+            status_code=403,
+        )
+    except (model_adapter.ModelConfigError, ValueError) as e:
+        return JSONResponse(
+            {
+                "ok": False,
+                "status": "failed",
+                "models": [],
+                "count": 0,
+                "latency_ms": 0.0,
+                "checked_model": merged.get("model_name", ""),
+                "message": str(e),
+            },
+            status_code=400,
+        )
+
+    if profile_id and prof and payload.get("persist_status", True):
+        if (merged.get("api_base") or "").strip() == (prof.get("api_base") or "").strip():
+            notes_store.update_profile_check_status(
+                profile_id,
+                res.get("status", ""),
+                float(res.get("latency_ms") or 0.0),
+            )
     return res
 
 
@@ -1137,6 +1272,65 @@ async def export_table_api(req: Request):
             headers={"Content-Disposition": _content_disposition(filename)},
         )
     return JSONResponse({"status": "error", "message": f"不支持的表格格式：{fmt}"}, status_code=400)
+
+
+# --- 内置 GitHub 安全检查更新与平滑自重启 ---
+
+
+@app.get("/api/update/info")
+def get_update_info_api():
+    """纯本地读取当前版本与仓库元数据（绝不联网）。"""
+    cfg = config_io.load_config(ensure_config_exists())
+    settings = model_adapter.load_model_settings(cfg)
+    info = updater.get_version_info()
+    info["strict_offline"] = bool(settings.get("strict_offline", False))
+    return info
+
+
+@app.post("/api/update/check")
+def check_update_api():
+    """仅用户主动点击时触发：检查 GitHub 远端分支是否有新更新。"""
+    cfg = config_io.load_config(ensure_config_exists())
+    settings = model_adapter.load_model_settings(cfg)
+    strict_offline = bool(settings.get("strict_offline", False))
+    res = updater.check_for_updates(strict_offline=strict_offline)
+    if res.get("blocked_offline"):
+        return JSONResponse(res, status_code=403)
+    return res
+
+
+@app.post("/api/update/apply")
+def apply_update_api():
+    """安全快进拉取更新、同步依赖、失败自动回退。"""
+    cfg = config_io.load_config(ensure_config_exists())
+    settings = model_adapter.load_model_settings(cfg)
+    strict_offline = bool(settings.get("strict_offline", False))
+    res = updater.apply_update(strict_offline=strict_offline, run_sync=True)
+    if res.get("blocked_offline"):
+        return JSONResponse(res, status_code=403)
+    if res.get("dirty"):
+        return JSONResponse(res, status_code=409)
+    return res
+
+
+@app.post("/api/update/restart")
+def restart_after_update_api(req: Request):
+    """平滑自重启：先返回 200 OK，再后台拉起新实例并优雅退出旧进程。"""
+    cfg = config_io.load_config(ensure_config_exists())
+    port = cfg.getint("SYSTEM", "port", fallback=8000)
+    try:
+        import launcher_service
+
+        rt = launcher_service.read_runtime_info()
+        if rt and rt.get("port"):
+            port = int(rt["port"])
+        elif req.url.port:
+            port = int(req.url.port)
+    except Exception:
+        if req.url.port:
+            port = int(req.url.port)
+
+    return updater.schedule_self_restart(port=port, delay_sec=0.6)
 
 
 @app.post("/api/shutdown")

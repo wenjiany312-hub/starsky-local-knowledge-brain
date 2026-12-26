@@ -124,6 +124,16 @@ MODEL_PRESETS: List[Dict[str, Any]] = [
     },
     # --- 海外 / 开放聚合网关 API (cloud_global) ---
     {
+        "id": "cockpit_local",
+        "mode": "cloud_global",
+        "name": "本机聚合网关（Cockpit Tools 等）",
+        "api_base": "http://localhost:53872/v1",
+        "default_model": "gpt-6.2",
+        "models_hint": ["gpt-6.2", "gpt-6.3", "gpt-5.3-codex", "claude-sonnet-4-5", "gemini-2.5-pro"],
+        "requires_key": True,
+        "note": "经本机聚合网关转发上游云端（自动绕过系统代理，注意数据合规边界）",
+    },
+    {
         "id": "open_gateway",
         "mode": "cloud_global",
         "name": "开放式自定义聚合网关 (OpenAI 兼容)",
@@ -524,6 +534,8 @@ def _infer_mode_and_provider(api_base: str, raw_mode: str = "", raw_provider: st
             provider = "lmstudio"
         elif "8080" in lower_base and mode == "local":
             provider = "llama_server"
+        elif "53872" in lower_base and mode != "local":
+            provider = "cockpit_local"
         elif "deepseek.com" in lower_base:
             provider = "deepseek"
         elif "aliyuncs.com" in lower_base:
@@ -628,6 +640,17 @@ def compute_data_boundary(settings: Dict[str, Any]) -> Dict[str, Any]:
             "strict_offline": False,
             "is_loopback": loopback,
             "detail": "本地直搜完全离线；点击 AI 整理时仅发送当前问题与命中的精选片段至国内云端。",
+        }
+
+    if loopback:
+        return {
+            "level": "cloud_global",
+            "color": "orange",
+            "label": "本机聚合网关 · 转发云端",
+            "short_label": "聚合网关云端",
+            "strict_offline": False,
+            "is_loopback": True,
+            "detail": "经本机聚合网关（自动绕过系统代理）转发上游云端；本地直搜完全离线，仅 AI 整理时外发命中片段。",
         }
 
     return {
@@ -873,11 +896,29 @@ def parse_sse_lines(lines: Iterable[str]) -> Generator[Dict[str, Any], None, Non
             yield {"type": ev_type, "content": ev_text}
 
 
+def _is_max_tokens_unsupported_error(status_code: int, detail_text: str) -> bool:
+    if status_code != 400:
+        return False
+    low = (detail_text or "").lower()
+    if "max_completion_tokens" in low:
+        return True
+    if "max_tokens" in low and any(
+        tok in low
+        for tok in ("unsupported", "not supported", "invalid", "unknown", "unrecognized", "extra_forbidden", "use ")
+    ):
+        return True
+    return False
+
+
 def _is_reasoning_effort_unsupported_error(status_code: int, detail_text: str) -> bool:
     if status_code != 400:
         return False
     low = (detail_text or "").lower()
-    return any(tok in low for tok in ("reasoning_effort", "unknown", "unrecognized", "extra_forbidden"))
+    if "reasoning_effort" in low:
+        return True
+    if ("max_tokens" in low or "max_completion_tokens" in low) and "reasoning_effort" not in low:
+        return False
+    return any(tok in low for tok in ("unknown", "unrecognized", "extra_forbidden"))
 
 
 def stream_chat(
@@ -1314,12 +1355,22 @@ def test_connection(
     settings: Dict[str, Any],
     client: Optional[httpx.Client] = None,
 ) -> Dict[str, Any]:
-    """测试模型端点连通性（校验配置、严格离线与真实握手）。"""
+    """测试模型端点连通性（真实对话握手 + reasoning_effort + HTTP 400 智能兼容降级 + 密钥脱敏）。"""
     t0 = time.perf_counter()
+    model_name = str(settings.get("model_name") or "qwen2.5:7b").strip()
+    effort = normalize_reasoning_effort(settings.get("reasoning_effort", "auto"))
+    api_key_secret = str(settings.get("api_key") or "").strip()
+
     try:
         chat_url, headers = validate_for_request(settings)
     except (StrictOfflineBlockedError, ModelConfigError) as e:
-        return {"ok": False, "message": str(e), "latency_ms": 0.0}
+        return {
+            "ok": False,
+            "status": "failed",
+            "checked_model": model_name,
+            "message": _redact_secret(str(e), api_key_secret),
+            "latency_ms": 0.0,
+        }
 
     own_client = client is None
     if own_client:
@@ -1329,17 +1380,44 @@ def test_connection(
             is_local=(settings.get("mode") == "local"),
         )
 
+    attempt_payload: Dict[str, Any] = {
+        "model": model_name,
+        "messages": [{"role": "user", "content": "Reply with OK"}],
+        "max_tokens": 16,
+        "stream": False,
+    }
+    reasoning_effort_supported: Optional[bool] = None
+    if effort in {"low", "medium", "high"}:
+        attempt_payload["reasoning_effort"] = effort
+        reasoning_effort_supported = True
+
+    token_param_used = "max_tokens"
+    compat_notes: List[str] = []
+
     try:
-        payload = {
-            "model": settings.get("model_name") or "qwen2.5:7b",
-            "messages": [{"role": "user", "content": "Reply with OK"}],
-            "max_tokens": 8,
-            "stream": False,
-        }
-        resp = client.post(chat_url, headers=headers, json=payload)
-        latency_ms = round((time.perf_counter() - t0) * 1000, 1)
-        if resp.status_code >= 400:
-            detail = resp.text[:300]
+        for _attempt in range(4):
+            resp = client.post(chat_url, headers=headers, json=attempt_payload)
+            latency_ms = round((time.perf_counter() - t0) * 1000, 1)
+            if resp.status_code < 400:
+                compat_downgraded = len(compat_notes) > 0
+                compat_suffix = f"（{'；'.join(compat_notes)}）" if compat_notes else ""
+                return {
+                    "ok": True,
+                    "status": "connected",
+                    "url": chat_url,
+                    "status_code": resp.status_code,
+                    "latency_ms": latency_ms,
+                    "checked_model": model_name,
+                    "reasoning_effort": effort,
+                    "reasoning_effort_supported": reasoning_effort_supported,
+                    "token_param_used": token_param_used,
+                    "compat_downgraded": compat_downgraded,
+                    "compat_notes": compat_notes,
+                    "message": f"已联通 · {model_name} · {latency_ms} ms{compat_suffix}",
+                }
+
+            raw_text = resp.text[:400]
+            detail = raw_text
             try:
                 j = resp.json()
                 if isinstance(j, dict) and j.get("error"):
@@ -1347,27 +1425,203 @@ def test_connection(
                     detail = eobj.get("message", detail) if isinstance(eobj, dict) else str(eobj)
             except Exception:
                 pass
+
+            combined_err = f"{raw_text} {detail}"
+            if "max_tokens" in attempt_payload and _is_max_tokens_unsupported_error(resp.status_code, combined_err):
+                attempt_payload.pop("max_tokens", None)
+                attempt_payload["max_completion_tokens"] = 16
+                token_param_used = "max_completion_tokens"
+                compat_notes.append("自动兼容 max_completion_tokens")
+                continue
+            if "max_completion_tokens" in attempt_payload and _is_max_tokens_unsupported_error(resp.status_code, combined_err):
+                attempt_payload.pop("max_completion_tokens", None)
+                token_param_used = "omitted"
+                compat_notes.append("自动省略 token 上限参数")
+                continue
+            if "reasoning_effort" in attempt_payload and _is_reasoning_effort_unsupported_error(resp.status_code, combined_err):
+                attempt_payload.pop("reasoning_effort", None)
+                reasoning_effort_supported = False
+                compat_notes.append("当前模型不支持 reasoning_effort，已自动降级")
+                continue
+
+            safe_detail = _redact_secret(str(detail), api_key_secret)
             return {
                 "ok": False,
+                "status": "failed",
                 "url": chat_url,
                 "status_code": resp.status_code,
                 "latency_ms": latency_ms,
-                "message": f"连接被拒绝 (HTTP {resp.status_code})：{detail}",
+                "checked_model": model_name,
+                "reasoning_effort": effort,
+                "reasoning_effort_supported": reasoning_effort_supported,
+                "token_param_used": token_param_used,
+                "compat_downgraded": len(compat_notes) > 0,
+                "compat_notes": compat_notes,
+                "message": f"连接被拒绝 (HTTP {resp.status_code})：{safe_detail}",
             }
-        return {
-            "ok": True,
-            "url": chat_url,
-            "status_code": resp.status_code,
-            "latency_ms": latency_ms,
-            "message": f"连接成功！模型 {settings.get('model_name')} 响应正常（耗时 {latency_ms} ms）。",
-        }
-    except Exception as e:
+
         return {
             "ok": False,
+            "status": "failed",
             "url": chat_url,
             "latency_ms": round((time.perf_counter() - t0) * 1000, 1),
-            "message": f"连接测试失败：{e}",
+            "checked_model": model_name,
+            "compat_downgraded": len(compat_notes) > 0,
+            "compat_notes": compat_notes,
+            "message": "多次参数兼容降级后仍被服务端拒绝，请检查模型名与网关协议。",
+        }
+    except Exception as e:
+        safe_err = _redact_secret(str(e), api_key_secret)
+        return {
+            "ok": False,
+            "status": "failed",
+            "url": chat_url,
+            "latency_ms": round((time.perf_counter() - t0) * 1000, 1),
+            "checked_model": model_name,
+            "message": f"连接测试失败：{safe_err}",
         }
     finally:
         if own_client and client is not None:
             client.close()
+
+
+def verify_and_fetch_models(
+    settings: Dict[str, Any],
+    client: Optional[httpx.Client] = None,
+) -> Dict[str, Any]:
+    """一键验证联通并拉取模型列表，返回三态状态灯：
+    - connected（绿灯）：接口可达且对话握手通过；
+    - partial（黄灯）：模型列表拉取成功，但对话握手失败（如 Key 无效或模型名不可用）；
+    - failed（红灯）：接口不可达或鉴权/协议全面失败。
+    """
+    api_base = str(settings.get("api_base") or "").strip()
+    api_key = str(settings.get("api_key") or "").strip()
+    mode = str(settings.get("mode") or "cloud_global").strip().lower()
+    strict_offline = bool(settings.get("strict_offline", False))
+    timeout_sec = max(1.0, min(float(settings.get("timeout_sec") or 12.0), 30.0))
+    requested_model = str(settings.get("model_name") or "").strip()
+
+    models_url = normalize_models_url(api_base)
+    assert_network_allowed(models_url, strict_offline)
+
+    list_res = fetch_endpoint_models(
+        api_base=api_base,
+        api_key=api_key,
+        mode=mode,
+        strict_offline=strict_offline,
+        timeout_sec=timeout_sec,
+        client=client,
+    )
+
+    models: List[str] = list_res.get("models") or []
+    list_ok = bool(list_res.get("ok"))
+
+    # /models 不可用时：若服务端返回 404/405/501 且用户已填模型名，仍尝试直接做对话握手
+    if not list_ok:
+        if list_res.get("status_code") in {404, 405, 501} and requested_model:
+            chat_res = test_connection({**settings, "model_name": requested_model}, client=client)
+            if chat_res.get("ok"):
+                compat_notes = chat_res.get("compat_notes") or []
+                compat_suffix = f"（{'；'.join(compat_notes)}）" if compat_notes else ""
+                return {
+                    "ok": True,
+                    "status": "connected",
+                    "url": chat_res.get("url") or models_url,
+                    "latency_ms": chat_res.get("latency_ms", list_res.get("latency_ms", 0.0)),
+                    "list_latency_ms": list_res.get("latency_ms", 0.0),
+                    "models": [],
+                    "count": 0,
+                    "checked_model": requested_model,
+                    "list_ok": False,
+                    "chat_ok": True,
+                    "compat_downgraded": bool(chat_res.get("compat_downgraded")),
+                    "compat_notes": compat_notes,
+                    "reasoning_effort_supported": chat_res.get("reasoning_effort_supported"),
+                    "message": f"已联通 · {requested_model} · {chat_res.get('latency_ms', 0)} ms（端点未开放 /models 列表）{compat_suffix}",
+                }
+            return {
+                "ok": False,
+                "status": "failed",
+                "url": chat_res.get("url") or models_url,
+                "latency_ms": chat_res.get("latency_ms", list_res.get("latency_ms", 0.0)),
+                "list_latency_ms": list_res.get("latency_ms", 0.0),
+                "models": [],
+                "count": 0,
+                "checked_model": requested_model,
+                "list_ok": False,
+                "chat_ok": False,
+                "compat_downgraded": False,
+                "compat_notes": [],
+                "message": chat_res.get("message") or list_res.get("message") or "接口无法连接",
+            }
+        return {
+            "ok": False,
+            "status": "failed",
+            "url": models_url,
+            "latency_ms": list_res.get("latency_ms", 0.0),
+            "list_latency_ms": list_res.get("latency_ms", 0.0),
+            "models": [],
+            "count": 0,
+            "checked_model": requested_model,
+            "list_ok": False,
+            "chat_ok": False,
+            "compat_downgraded": False,
+            "compat_notes": [],
+            "message": list_res.get("message") or "接口无法连接",
+        }
+
+    # /models 拉取成功：优先验证当前填写模型；若未填写或不在列表中？优先按用户手填测，空则测首个模型
+    target_model = requested_model or (models[0] if models else "")
+    if not target_model:
+        return {
+            "ok": False,
+            "status": "partial",
+            "url": models_url,
+            "latency_ms": list_res.get("latency_ms", 0.0),
+            "list_latency_ms": list_res.get("latency_ms", 0.0),
+            "models": [],
+            "count": 0,
+            "checked_model": "",
+            "list_ok": True,
+            "chat_ok": False,
+            "compat_downgraded": False,
+            "compat_notes": [],
+            "message": "接口可访问但未返回可用模型列表，请手动填写模型名后再验证。",
+        }
+
+    chat_res = test_connection({**settings, "model_name": target_model}, client=client)
+    if chat_res.get("ok"):
+        compat_notes = chat_res.get("compat_notes") or []
+        compat_suffix = f"（{'；'.join(compat_notes)}）" if compat_notes else ""
+        return {
+            "ok": True,
+            "status": "connected",
+            "url": chat_res.get("url") or models_url,
+            "latency_ms": chat_res.get("latency_ms", 0.0),
+            "list_latency_ms": list_res.get("latency_ms", 0.0),
+            "models": models,
+            "count": len(models),
+            "checked_model": target_model,
+            "list_ok": True,
+            "chat_ok": True,
+            "compat_downgraded": bool(chat_res.get("compat_downgraded")),
+            "compat_notes": compat_notes,
+            "reasoning_effort_supported": chat_res.get("reasoning_effort_supported"),
+            "message": f"已联通 · {target_model} · {chat_res.get('latency_ms', 0)} ms（共拉取 {len(models)} 个模型）{compat_suffix}",
+        }
+
+    return {
+        "ok": False,
+        "status": "partial",
+        "url": chat_res.get("url") or models_url,
+        "latency_ms": chat_res.get("latency_ms") or list_res.get("latency_ms", 0.0),
+        "list_latency_ms": list_res.get("latency_ms", 0.0),
+        "models": models,
+        "count": len(models),
+        "checked_model": target_model,
+        "list_ok": True,
+        "chat_ok": False,
+        "compat_downgraded": bool(chat_res.get("compat_downgraded")),
+        "compat_notes": chat_res.get("compat_notes") or [],
+        "message": f"列表通（{len(models)} 个模型），但对话握手失败（{target_model}）：{chat_res.get('message', '未知错误')}",
+    }

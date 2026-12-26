@@ -332,6 +332,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument("--data-dir", type=str, default=None, help="覆盖用户数据目录（等同设置 STARSKY_DATA_DIR）")
     parser.add_argument("--check-ready", action="store_true", help="检查是否已有健康服务在运行（退出码 0/1）")
     parser.add_argument("--create-shortcut", action="store_true", help="仅在 Windows 上创建桌面快捷方式")
+    parser.add_argument("--wait-pid", type=int, default=None, help="内部平滑自重启使用：等待旧进程退出并释放端口")
     return parser.parse_args(argv)
 
 
@@ -354,6 +355,15 @@ def main(argv=None) -> int:
             return 0
         port = args.port or get_configured_port()
         return 0 if probe_healthy_instance(f"http://127.0.0.1:{port}", timeout=0.8) else 1
+
+    if args.wait_pid and args.wait_pid > 0:
+        wait_port = args.port if args.port is not None else get_configured_port()
+        log(f"Restart handoff: waiting for previous PID {args.wait_pid} and port {wait_port}...")
+        deadline = time.time() + 8.0
+        while time.time() < deadline:
+            if not is_pid_alive(args.wait_pid) and not is_port_in_use(wait_port):
+                break
+            time.sleep(0.1)
 
     # 1. 单实例复用检查
     existing = find_existing_healthy_instance()
