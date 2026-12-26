@@ -260,6 +260,11 @@ def _print_human(report: Dict[str, Any]) -> None:
 
 
 def main(argv=None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        try:
+            sys.stdout.reconfigure(encoding="utf-8")
+        except Exception:
+            pass
     parser = argparse.ArgumentParser(description="星空本地知识大脑跨平台自检工具")
     parser.add_argument("--json", action="store_true", help="输出标准 JSON 诊断结果")
     parser.add_argument("--data-dir", type=str, default=None, help="指定待检查的数据目录（覆盖 STARSKY_DATA_DIR）")
