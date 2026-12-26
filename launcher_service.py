@@ -117,14 +117,20 @@ def pick_available_port(preferred_port: int, max_span: int = 100, host: str = "1
 
 
 def probe_healthy_instance(url: str, timeout: float = 1.5) -> bool:
-    """检查目标 URL 是否为健康的星空本地知识大脑实例（GET /api/system_info 返回 200）。"""
-    check_url = url.rstrip("/") + "/api/system_info"
+    """检查目标 URL 是否为健康的星空本地知识大脑实例（优先毫秒级 /api/health，兼容旧版 /api/system_info）。"""
+    base = url.rstrip("/")
     try:
         with httpx.Client(trust_env=False, timeout=timeout) as client:
-            resp = client.get(check_url)
+            resp = client.get(base + "/api/health")
             if resp.status_code == 200:
                 data = resp.json()
-                return isinstance(data, dict) and "ai_model" in data and "boundary" in data
+                if isinstance(data, dict) and data.get("ok") is True and data.get("app") == "starsky-knowledge-brain":
+                    return True
+            if resp.status_code == 404:
+                resp2 = client.get(base + "/api/system_info")
+                if resp2.status_code == 200:
+                    data2 = resp2.json()
+                    return isinstance(data2, dict) and "ai_model" in data2 and "boundary" in data2
     except Exception:
         return False
     return False

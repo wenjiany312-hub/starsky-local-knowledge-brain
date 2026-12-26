@@ -11,7 +11,7 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 from urllib.parse import quote
 
 import uvicorn
@@ -169,6 +169,21 @@ def index():
     return HTMLResponse("<h1>index.html not found</h1>", status_code=404)
 
 
+@app.get("/api/health")
+def health_api():
+    """零磁盘/零数据库极速健康探测，确保十万级索引下桌面启动器也能在毫秒级拉起窗口。"""
+    return {
+        "ok": True,
+        "app": "starsky-knowledge-brain",
+        "pid": os.getpid(),
+        "is_indexing": _is_indexing,
+    }
+
+
+_SYS_SOURCE_CACHE: Dict[str, Any] = {"key": None, "counts": {}}
+_CATALOG_CACHE: Dict[str, Any] = {"key": None, "data": None}
+
+
 @app.get("/api/system_info")
 def get_system_info():
     cfg_file = ensure_config_exists()
@@ -178,75 +193,95 @@ def get_system_info():
     upload_dir = get_upload_dir()
     upload_dir.mkdir(parents=True, exist_ok=True)
 
-    # 优先从已建库 SQLite 直接统计每个知识源的已索引文档数（纯 SQLite 查询，十万级文档也毫秒级响应）
+    # 优先从已建库 SQLite 统计每个知识源的已索引文档数（带 db_mtime/size 缓存，十万级文档毫秒级响应）
     db_file = get_db_file()
     has_db_files = stats["total_files"] > 0 and db_file.exists()
     sources = []
-    conn_stat = None
+
+    source_entries: List[tuple] = []
+    if cfg.has_section("KNOWLEDGE_SOURCES"):
+        for k, v in cfg.items("KNOWLEDGE_SOURCES"):
+            v = (v or "").strip()
+            if v:
+                source_entries.append((k, v))
+
+    db_sig = None
     if has_db_files:
         try:
-            conn_stat = sqlite3.connect(str(db_file))
-        except Exception:
-            conn_stat = None
+            st_db = db_file.stat()
+            db_sig = (str(db_file), st_db.st_mtime_ns, st_db.st_size, tuple(v for _, v in source_entries))
+        except OSError:
+            db_sig = None
 
-    try:
-        if cfg.has_section("KNOWLEDGE_SOURCES"):
-            for k, v in cfg.items("KNOWLEDGE_SOURCES"):
-                v = (v or "").strip()
-                if not v:
-                    continue
-                exists = os.path.exists(v)
-                doc_cnt = 0
-                if exists:
-                    if conn_stat is not None:
-                        try:
-                            abs_v = os.path.abspath(v)
-                            pref = abs_v if abs_v.endswith(os.sep) else abs_v + os.sep
-                            if os.name == "nt":
-                                row = conn_stat.execute(
-                                    "SELECT COUNT(*) FROM files WHERE lower(file_path) = lower(?) OR lower(file_path) LIKE lower(?)",
-                                    (abs_v, pref.replace("\\", "\\") + "%"),
-                                ).fetchone()
-                            else:
-                                row = conn_stat.execute(
-                                    "SELECT COUNT(*) FROM files WHERE file_path = ? OR file_path LIKE ?",
-                                    (abs_v, pref + "%"),
-                                ).fetchone()
-                            doc_cnt = int(row[0]) if row else 0
-                        except Exception:
-                            doc_cnt = 0
-                    elif not has_db_files:
-                        # 首次尚未建库时仅做轻量有限探测（不跟随符号链接，上限 200 目录防止卡死）
-                        try:
-                            walked_dirs = 0
-                            for root, dirs, files in os.walk(v, followlinks=False):
-                                walked_dirs += 1
-                                if walked_dirs > 200:
-                                    break
-                                dirs[:] = [
-                                    d
-                                    for d in dirs
-                                    if d.lower() not in indexer.IGNORE_DIRS_LOWER
-                                    and not d.startswith(".")
-                                    and not os.path.islink(os.path.join(root, d))
-                                ]
-                                for fl in files:
-                                    if os.path.splitext(fl)[1].lower() in security_utils.ALLOWED_EXTENSIONS:
-                                        doc_cnt += 1
-                        except OSError:
-                            pass
-                sources.append(
-                    {
-                        "id": k,
-                        "path": v,
-                        "name": os.path.basename(v.rstrip("/\\")) or v,
-                        "exists": exists,
-                        "doc_count": doc_cnt,
-                    }
-                )
-    finally:
-        if conn_stat is not None:
-            conn_stat.close()
+    cached_counts: Optional[Dict[str, int]] = None
+    if db_sig is not None and _SYS_SOURCE_CACHE.get("key") == db_sig:
+        cached_counts = _SYS_SOURCE_CACHE.get("counts")
+
+    if cached_counts is None and has_db_files and source_entries:
+        cached_counts = {}
+        try:
+            conn_stat = sqlite3.connect(str(db_file), timeout=2.0)
+            try:
+                for _, v in source_entries:
+                    if not os.path.exists(v):
+                        cached_counts[v] = 0
+                        continue
+                    abs_v = os.path.abspath(v)
+                    pref = abs_v if abs_v.endswith(os.sep) else abs_v + os.sep
+                    if os.name == "nt":
+                        row = conn_stat.execute(
+                            "SELECT COUNT(*) FROM files WHERE lower(file_path) = lower(?) OR lower(file_path) LIKE lower(?)",
+                            (abs_v, pref + "%"),
+                        ).fetchone()
+                    else:
+                        row = conn_stat.execute(
+                            "SELECT COUNT(*) FROM files WHERE file_path = ? OR file_path LIKE ?",
+                            (abs_v, pref + "%"),
+                        ).fetchone()
+                    cached_counts[v] = int(row[0]) if row else 0
+            finally:
+                conn_stat.close()
+            if db_sig is not None:
+                _SYS_SOURCE_CACHE["key"] = db_sig
+                _SYS_SOURCE_CACHE["counts"] = cached_counts
+        except Exception:
+            cached_counts = {}
+
+    for k, v in source_entries:
+        exists = os.path.exists(v)
+        doc_cnt = 0
+        if exists:
+            if has_db_files and cached_counts is not None:
+                doc_cnt = int(cached_counts.get(v, 0))
+            elif not has_db_files:
+                # 首次尚未建库时仅做轻量有限探测（不跟随符号链接，上限 200 目录防止卡死）
+                try:
+                    walked_dirs = 0
+                    for root, dirs, files in os.walk(v, followlinks=False):
+                        walked_dirs += 1
+                        if walked_dirs > 200:
+                            break
+                        dirs[:] = [
+                            d
+                            for d in dirs
+                            if d.lower() not in indexer.IGNORE_DIRS_LOWER
+                            and not d.startswith(".")
+                            and not os.path.islink(os.path.join(root, d))
+                        ]
+                        for fl in files:
+                            if os.path.splitext(fl)[1].lower() in security_utils.ALLOWED_EXTENSIONS:
+                                doc_cnt += 1
+                except OSError:
+                    pass
+        sources.append(
+            {
+                "id": k,
+                "path": v,
+                "name": os.path.basename(v.rstrip("/\\")) or v,
+                "exists": exists,
+                "doc_count": doc_cnt,
+            }
+        )
 
     port = cfg.getint("SYSTEM", "port", fallback=8000)
     exclude_rules = config_io.get_exclude_rules(cfg_file)
@@ -1020,25 +1055,44 @@ async def open_file_api(req: Request):
 
 
 @app.get("/api/catalog")
-def get_catalog_api():
+def get_catalog_api(max_files: int = 1500):
     db_file = get_db_file()
     docs_file = get_docs_file()
-    files_map: Dict[str, Dict[str, Any]] = {}
-    ext_stats: Dict[str, int] = {}
-    total_chunks = 0
+    max_files = max(100, min(int(max_files or 1500), 10000))
 
     if db_file.exists():
         try:
-            conn = sqlite3.connect(str(db_file))
+            st_db = db_file.stat()
+            cache_key = (str(db_file), st_db.st_mtime_ns, st_db.st_size, max_files)
+            if _CATALOG_CACHE.get("key") == cache_key and _CATALOG_CACHE.get("data") is not None:
+                return _CATALOG_CACHE["data"]
+        except OSError:
+            cache_key = None
+
+        files_map: Dict[str, Dict[str, Any]] = {}
+        ext_stats: Dict[str, int] = {}
+        total_files = 0
+        total_chunks = 0
+        try:
+            conn = sqlite3.connect(str(db_file), timeout=3.0)
             conn.row_factory = sqlite3.Row
             try:
+                agg_rows = conn.execute(
+                    "SELECT lower(COALESCE(NULLIF(ext,''), 'txt')) AS ext_name, COUNT(*) AS cnt, COALESCE(SUM(chunk_count), 0) AS chunks FROM files GROUP BY ext_name"
+                ).fetchall()
+                for ar in agg_rows:
+                    cnt = int(ar["cnt"])
+                    ext_stats[str(ar["ext_name"])] = cnt
+                    total_files += cnt
+                    total_chunks += int(ar["chunks"])
+
                 rows = conn.execute(
-                    "SELECT file_path, file_name, category, ext, chunk_count, status, warning FROM files ORDER BY file_name ASC"
+                    "SELECT file_path, file_name, category, ext, chunk_count, status, warning "
+                    "FROM files ORDER BY chunk_count DESC, file_name ASC LIMIT ?",
+                    (max_files,),
                 ).fetchall()
                 for r in rows:
                     ext = (r["ext"] or "txt").lower()
-                    ext_stats[ext] = ext_stats.get(ext, 0) + 1
-                    total_chunks += int(r["chunk_count"])
                     src = r["file_path"]
                     folder = os.path.basename(os.path.dirname(src)) or r["category"]
                     files_map[src] = {
@@ -1057,8 +1111,53 @@ def get_catalog_api():
         except Exception:
             files_map = {}
 
-    if not files_map and docs_file.exists():
+        if total_files > 0 or files_map:
+            folders_dict: Dict[str, Dict[str, Any]] = {}
+            for item in files_map.values():
+                fp_key = item["folder_path"] or item["folder"]
+                if fp_key not in folders_dict:
+                    folders_dict[fp_key] = {
+                        "folder_name": item["folder"],
+                        "folder_path": item["folder_path"],
+                        "files_count": 0,
+                        "chunks_count": 0,
+                        "files": [],
+                    }
+                folders_dict[fp_key]["files_count"] += 1
+                folders_dict[fp_key]["chunks_count"] += item["chunks"]
+                folders_dict[fp_key]["files"].append(
+                    {
+                        "name": item["name"],
+                        "ext": item["ext"],
+                        "chunks": item["chunks"],
+                        "source": item["source"],
+                        "status": item["status"],
+                        "warning": item["warning"],
+                    }
+                )
+            folder_list = sorted(folders_dict.values(), key=lambda x: (-x["chunks_count"], x["folder_name"]))
+            for fl in folder_list:
+                fl["files"].sort(key=lambda x: x["name"])
+            result = {
+                "total_files": total_files,
+                "total_chunks": total_chunks,
+                "displayed_files": len(files_map),
+                "truncated": total_files > len(files_map),
+                "ext_stats": ext_stats,
+                "folders": folder_list,
+            }
+            if cache_key is not None:
+                _CATALOG_CACHE["key"] = cache_key
+                _CATALOG_CACHE["data"] = result
+            return result
+
+    files_map = {}
+    ext_stats = {}
+    total_chunks = 0
+    if docs_file.exists():
         try:
+            if docs_file.stat().st_size > 30 * 1024 * 1024:
+                return {"total_files": 0, "total_chunks": 0, "ext_stats": {}, "folders": [], "truncated": True}
             docs = json.loads(docs_file.read_text(encoding="utf-8"))
             total_chunks = len(docs)
             for d in docs:
@@ -1086,7 +1185,7 @@ def get_catalog_api():
         except Exception as e:
             return {"error": str(e), "total_files": 0, "total_chunks": 0, "categories": [], "ext_stats": {}}
 
-    folders_dict: Dict[str, Dict[str, Any]] = {}
+    folders_dict = {}
     for item in files_map.values():
         fp_key = item["folder_path"] or item["folder"]
         if fp_key not in folders_dict:

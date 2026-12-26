@@ -202,20 +202,38 @@ class KnowledgeEngine:
         warnings: List[Dict[str, str]] = []
         if db_file.exists():
             try:
-                conn = sqlite3.connect(str(db_file))
-                conn.row_factory = sqlite3.Row
-                try:
-                    total_files = int(conn.execute("SELECT COUNT(*) FROM files").fetchone()[0])
-                    total_chunks = int(conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0])
-                    w_rows = conn.execute(
-                        "SELECT file_name, file_path, warning FROM files WHERE warning != '' LIMIT 200"
-                    ).fetchall()
-                    warnings = [
-                        {"file_name": r["file_name"], "source": r["file_path"], "warning": r["warning"]}
-                        for r in w_rows
-                    ]
-                finally:
-                    conn.close()
+                st_db = db_file.stat()
+                cache_key = (str(db_file), st_db.st_mtime_ns, st_db.st_size)
+                cached = getattr(self, "_stats_cache", None)
+                if cached and cached.get("key") == cache_key:
+                    total_files = cached["total_files"]
+                    total_chunks = cached["total_chunks"]
+                    warnings = cached["warnings"]
+                else:
+                    conn = sqlite3.connect(str(db_file), timeout=2.0)
+                    conn.row_factory = sqlite3.Row
+                    try:
+                        # 直接从 files 表汇总 chunk_count，避免对百万行 chunks 表全表扫描
+                        row = conn.execute(
+                            "SELECT COUNT(*) AS cnt, COALESCE(SUM(chunk_count), 0) AS chunks FROM files"
+                        ).fetchone()
+                        total_files = int(row["cnt"]) if row else 0
+                        total_chunks = int(row["chunks"]) if row else 0
+                        w_rows = conn.execute(
+                            "SELECT file_name, file_path, warning FROM files WHERE warning != '' LIMIT 200"
+                        ).fetchall()
+                        warnings = [
+                            {"file_name": r["file_name"], "source": r["file_path"], "warning": r["warning"]}
+                            for r in w_rows
+                        ]
+                        self._stats_cache = {
+                            "key": cache_key,
+                            "total_files": total_files,
+                            "total_chunks": total_chunks,
+                            "warnings": warnings,
+                        }
+                    finally:
+                        conn.close()
             except Exception:
                 pass
         else:
