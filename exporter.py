@@ -54,6 +54,20 @@ def export_markdown(payload: Dict[str, Any]) -> Tuple[str, bytes]:
         "",
     ]
 
+    if kind == "conversation":
+        for i, turn in enumerate(payload.get("turns") or [], 1):
+            edited_label = " · 已人工编辑" if turn.get("edited") else ""
+            lines.extend([f"## 第 {i} 轮{edited_label}", "", "### 提问", "", str(turn.get("query") or ""),
+                          "", "### 回答", "", str(turn.get("answer") or ""), ""])
+            if turn.get("error"):
+                lines.extend([f"未完成 · {turn['error']}", ""])
+            refs = _normalize_items(turn)
+            lines.extend([f"### 本轮来源 · {len(refs)}", ""])
+            for n, ref in enumerate(refs, 1):
+                name = ref.get("file_name") or ref.get("title") or "来源"
+                lines.extend([f"- [{n}] {name} · {ref.get('location') or ''} · {ref.get('source') or ''}",
+                              "", str(ref.get("content") or ref.get("snippet") or ""), ""])
+
     if query:
         lines.extend([f"## 检索词 / 提问", "", query, ""])
 
@@ -95,6 +109,9 @@ def export_markdown(payload: Dict[str, Any]) -> Tuple[str, bytes]:
                 lines.append("")
 
     md_text = "\n".join(lines).strip() + "\n"
+    if kind in ("conversation", "notes"):
+        # Encode raw HTML and neutralize inline/reference links and image syntax.
+        md_text = html.escape(md_text, quote=False).replace("[", "&#91;")
     filename = f"{_safe_export_stem(title)}.md"
     return filename, md_text.encode("utf-8")
 
@@ -546,6 +563,42 @@ def _theme_css_vars(theme: str) -> str:
 """
 
 
+def _conversation_blocks(turns, toc):
+    """Namespace each turn's citations and headings within the report template."""
+    blocks = []
+    for i, turn in enumerate(turns, 1):
+        query = str(turn.get("query") or "")
+        refs = _normalize_items(turn)
+        prefix = f"turn-{i}"
+        toc.append({"id": prefix, "level": 2, "text": f"{i}. {query[:34]}"})
+        answer, _, _ = render_markdown_to_html(
+            str(turn.get("answer") or ""), citations_count=len(refs), strip_leading_h1=False
+        )
+        answer = answer.replace('href="#cite-', f'href="#{prefix}-cite-').replace(' id="', f' id="{prefix}-')
+        # Keep user links as text in an offline archive.
+        answer = re.sub(r'<a href="[^"]*" target="_blank"[^>]*>(.*?)</a>', r'\1', answer)
+        edited = " · 已人工编辑" if turn.get("edited") else ""
+        blocks.extend([
+            f'<section class="report-card report-prose" id="{prefix}">',
+            f'<span class="src-badge">第 {i} 轮{edited}</span>',
+            f'<h2 style="white-space:pre-wrap">{html.escape(query)}</h2>', answer,
+        ])
+        if turn.get("error"):
+            blocks.append(f'<p>未完成 · {html.escape(str(turn["error"]))}</p>')
+        blocks.append(f'<h3>本轮来源 · {len(refs)}</h3>')
+        for n, ref in enumerate(refs, 1):
+            name = html.escape(str(ref.get("file_name") or ref.get("title") or "来源"))
+            loc = html.escape(str(ref.get("location") or ""))
+            path = html.escape(str(ref.get("source") or ""))
+            snippet = html.escape(str(ref.get("content") or ref.get("snippet") or ""))
+            blocks.append(
+                f'<div class="cite-row" id="{prefix}-cite-{n}"><strong>[{n}] {name}</strong> {loc}'
+                f'<div class="src-path">{path}</div><p style="white-space:pre-wrap">{snippet}</p></div>'
+            )
+        blocks.append("</section>")
+    return blocks
+
+
 def export_html(payload: Dict[str, Any]) -> Tuple[str, bytes]:
     kind = str(payload.get("kind") or "search")
     raw_title = str(payload.get("title") or "星空本地知识大脑导出").strip()
@@ -586,6 +639,10 @@ def export_html(payload: Dict[str, Any]) -> Tuple[str, bytes]:
         kpi_pills.append('<span class="kpi-pill kpi-edited">已人工核对编辑</span>')
 
     blocks: List[str] = []
+    if kind == "conversation":
+        turns = payload.get("turns") or []
+        kpi_pills.append(f'<span class="kpi-pill">完整对话 · {len(turns)} 轮</span>')
+        blocks.extend(_conversation_blocks(turns, toc_items))
     if rendered_answer_html:
         blocks.append(f'<section class="report-card report-prose" id="sec-body">{rendered_answer_html}</section>')
 

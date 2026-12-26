@@ -113,11 +113,13 @@ def is_port_in_use(port: int, host: str = "127.0.0.1") -> bool:
 
 def pick_available_port(preferred_port: int, max_span: int = 100, host: str = "127.0.0.1") -> int:
     """从 preferred_port 起挑选空闲端口，若被占用则自动顺延。"""
-    start = max(1024, min(int(preferred_port), 65000))
-    for p in range(start, min(start + max_span, 65535)):
+    start = max(1024, min(int(preferred_port), 65535))
+    # Exhaust the high end before wrapping to unprivileged ports.
+    for offset in range(min(max_span, 65536 - 1024)):
+        p = 1024 + (start - 1024 + offset) % (65536 - 1024)
         if not is_port_in_use(p, host=host):
             return p
-    raise RuntimeError(f"端口 {start}..{start + max_span - 1} 均被占用，无法启动本地服务。")
+    raise RuntimeError(f"端口 从 {start} 起尝试 {max_span} 个均被占用，无法启动本地服务。")
 
 
 def probe_healthy_instance(url: str, timeout: float = 1.5) -> bool:

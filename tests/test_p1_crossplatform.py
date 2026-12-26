@@ -134,7 +134,7 @@ def test_launcher_port_fallback_and_runtime_json_lifecycle(tmp_path):
     try:
         picked = launcher_service.pick_available_port(occupied_port, max_span=30)
         assert picked != occupied_port
-        assert occupied_port < picked < occupied_port + 30
+        assert 0 < (picked - occupied_port) % (65536 - 1024) < 30
     finally:
         blocker.close()
 
@@ -417,3 +417,10 @@ def test_windows_scripts_and_install_docs_static_checks():
     assert "%LOCALAPPDATA%\\StarskyBrain" in win_uninst and "--purge-data" in win_uninst
     assert "macOS 已本机实测" in doc_md and "Windows 待真机验收" in doc_md
     assert "Gatekeeper" in doc_md and "SmartScreen" in doc_md and "TCC" in doc_md
+
+def test_high_ports_preserve_requested_start_and_wrap(monkeypatch):
+    monkeypatch.setattr(launcher_service, "is_port_in_use", lambda p, host: p in {65368, 65534, 65535})
+    assert launcher_service.pick_available_port(65368, 2) == 65369
+    assert launcher_service.pick_available_port(65534, 3) == 1024
+    with pytest.raises(RuntimeError):
+        launcher_service.pick_available_port(65534, 2)

@@ -3386,6 +3386,64 @@
       .quick-cmd-btn, .model-pill, .topbar-effort-group { display: none; }
       .search-header, .search-body, .ai-feed, .ai-composer-wrap { padding-left: 14px; padding-right: 14px; }
     }
+    [data-theme="light"] { --bg-canvas:#fffdf8; --bg-surface:#fffefa; --bg-sidebar:#f8f5ee; --ink-muted:#706c64; }
+    .kb-header-row,.kb-header-title-wrap,.tree-header,.ai-toolbar,.ai-toolbar>div,.search-meta-bar,.note-batch-bar { flex-wrap:wrap; }
+    .kb-header-title,.tree-controls,.topbar-right,.topbar-left,.topbar-center { flex-shrink:0; white-space:nowrap; }
+    .kb-header-title-wrap,.kb-header-actions { width:100%; justify-content:space-between; }
+    .kb-header-title { font-size:15px; }
+    .kb-header-stats { font-size:11.5px; }
+    .kb-header-actions { margin:4px 0; }
+    .kb-header-actions .btn { height:29px; }
+    .kb-header-actions .import-menu-wrap { order:3; }
+    #btnStartScan { flex:1; }
+    .sidebar { overflow-y:auto; width:min(292px,95vw); }
+    .sidebar>* { flex-shrink:0; }
+    .tree-scroll { flex:1 0 140px; }
+    .tree-header { gap:6px; }
+    .tree-controls { gap:10px; }
+    .history-meta { flex-wrap:wrap; }
+    .note-card-title span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .note-card-head { flex-wrap:wrap; }
+    .topbar-left,.topbar-center,.topbar-right { min-width:fit-content; }
+    @media(max-width:520px){ .topbar-right { min-width:0; } }
+    #topicModal .modal-foot { display:flex; gap:8px; padding:14px; justify-content:flex-end; }
+    #catalogCoverage,details,#chatList,#runningVersion,.guide-actions,#sendBoundary { font-size:12px; color:var(--ink-secondary); }
+    details summary { cursor:pointer; padding:5px 0; }
+    #catalogCoverage { padding:0 14px 7px; }
+    .guide-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
+    .welcome-card { padding:clamp(16px,3vw,32px); margin:12px auto; }
+    #searchWelcome p:last-child { margin-bottom:0; }
+    #chatName { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:16em; }
+    #chatStatus:empty { display:none; }
+    #chatList { max-height:46vh; flex:auto; padding:8px 0; }
+    #chatList .history-query { text-align:left; width:100%; }
+    #chatList .history-meta { justify-content:space-between; }
+    #sendBoundary { padding:4px 0; overflow-wrap:anywhere; }
+    #topicFile { overflow-wrap:anywhere; }
+    .ai-toolbar { padding:10px 14px; }
+    .ai-toolbar>div { min-width:0; }
+    .topbar { height:auto; min-height:48px; flex-wrap:wrap; padding:7px 12px; }
+    .topbar-right { flex-wrap:wrap; gap:5px; }
+    .search-input,.ai-textarea { min-width:0; }
+    @media(max-width:1360px){ .quick-cmd-btn,.topbar-effort-group { display:none; } }
+    @media(max-width:1120px){ .focus-pill-btn,.model-switcher-wrap { display:none; } }
+    @media(max-width:820px){
+      .topbar { gap:4px; padding:6px; }
+      .topbar-right { gap:2px; }
+      .topbar-left,.topbar-right,.topbar-center { max-width:100%; }
+      .mode-tab { padding:4px 8px; }
+      .ai-toolbar { max-height:32vh; overflow:auto; flex-shrink:0; }
+      .ai-composer-wrap { padding:8px; }
+      .depth-mode-seg { flex-wrap:wrap; }
+    }
+    @media(max-width:520px){
+      .brand-icon,.mode-tab svg { display:none; }
+      .brand { font-size:12px; gap:4px; }
+      .topbar-right { width:100%; justify-content:space-between; }
+      .topbar-left { gap:4px; }
+      .ai-feed { padding:10px; }
+      .export-grid { grid-template-columns:1fr; }
+    }
   </style>
 </head>
 <body>
@@ -3401,7 +3459,7 @@
             <path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3z"/>
           </svg>
         </span>
-        <span>星空本地知识大脑</span>
+        <span>星空本地知识大脑</span><span id="runningVersion"></span>
       </div>
       <button type="button" class="quick-cmd-btn" id="btnQuickSearch" title="快速聚焦本地检索">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -3496,6 +3554,7 @@
             <span class="kb-header-stats"><span id="statFiles">0</span> 篇 · <span id="statChunks">0</span> 切片</span>
           </div>
           <div class="kb-header-actions">
+            <button class="btn btn-xs" id="btnChoose">选择文件夹</button>
             <div class="import-menu-wrap">
               <button type="button" class="btn btn-xs" id="btnImportMenu" aria-haspopup="true" aria-expanded="false" title="导入本地文件夹或文档">
                 <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -3521,9 +3580,9 @@
                 </button>
               </div>
             </div>
-            <button type="button" class="btn btn-xs" id="btnStartScan" title="增量扫描关联目录入库（仅解析新增与变更文件）">
+            <button type="button" class="btn btn-xs" id="btnStartScan" title="扫描整理关联目录入库（仅解析新增与变更文件）">
               <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-              <span>增量扫描</span>
+              <span>扫描整理</span>
             </button>
           </div>
         </div>
@@ -3552,14 +3611,17 @@
           </div>
         </div>
 
-        <div class="source-list" id="configuredSourcesList"></div>
+        <details><summary id="sourceSummary">资料来源 · 管理</summary>
+          <div class="source-list" id="configuredSourcesList"></div>
+        </details>
       </div>
 
       <div class="tree-header">
-        <span>文档目录树 <span id="scopeCountHint"></span></span>
+        <span id="scopeCountHint"></span>
         <div class="tree-controls">
-          <button type="button" class="link-btn" id="btnScopeAll">全选</button>
-          <button type="button" class="link-btn" id="btnScopeClear">清空</button>
+          <button class="link-btn" id="btnFold">全部折叠</button>
+          <button type="button" class="link-btn" id="btnScopeAll">全选展示</button>
+          <button type="button" class="link-btn" id="btnScopeClear" title="恢复全库搜索，保留所有资料">清除选择</button>
         </div>
       </div>
 
@@ -3567,11 +3629,11 @@
         <div class="catalog-view-switch" role="tablist" aria-label="目录视图切换">
           <button type="button" class="view-pill active" id="btnCatalogViewTree" data-catalog-view="tree">
             <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-            <span>文件夹树</span>
+            <span>原目录</span>
           </button>
           <button type="button" class="view-pill" id="btnCatalogViewTopics" data-catalog-view="topics">
             <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
-            <span>主题归类</span>
+            <span>按主题</span>
           </button>
         </div>
         <select class="catalog-ext-select" id="catalogExtSelect" aria-label="按格式筛选">
@@ -3582,8 +3644,12 @@
         <button type="button" class="btn btn-xs btn-prune-clean" id="btnPruneDevFormatsSidebar" title="一键从本地索引安全删除历史 .json / .yaml / .jsonl 杂项，完整保留所有 PDF/Word/PPT/Excel/XMind/MD/HTML/TXT 与便签">清理非知识格式(JSON/YAML)</button>
       </div>
 
+      <div id="catalogCoverage"></div>
+      <div id="catalogPaging" style="display:none;justify-content:space-between;padding:0 14px 6px;font-size:12px">
+        <button class="link-btn" id="pagePrev">上一页</button><span id="pageLabel"></span><button class="link-btn" id="pageNext">下一页</button>
+      </div>
       <div class="tree-scroll" id="catalogTree">
-        <div class="empty-hint">暂未入库文档。<br>请点击上方「+ 导入」添加文件夹或直接拖入文件，再点击「增量扫描」。</div>
+        <div class="empty-hint">暂未入库文档。<br>请点击上方「+ 导入」添加文件夹或直接拖入文件，再点击「扫描整理」。</div>
       </div>
     </aside>
 
@@ -3621,31 +3687,14 @@
 
         <div class="search-body" id="searchResultsBody">
           <div class="welcome-card" id="searchWelcome">
-            <h1>把私有文档变成随时可查、可溯源的本机知识库</h1>
-            <p>默认启动「纯本地直搜」，不需要配置任何大模型 API Key；只有当你主动切换到「AI 整理」或勾选片段送入模型时，才会按顶部数据边界调用所选模型。</p>
-            <div class="pillar-grid">
-              <div class="pillar">
-                <h3>
-                  <svg class="ui-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                  纯本地全文直搜
-                </h3>
-                <p>内置 SQLite FTS5 中英双字分词与可选本地向量混合检索，保留 PDF 页码、Word 表格与 Excel 多 Sheet 定位。</p>
-              </div>
-              <div class="pillar">
-                <h3>
-                  <svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                  清晰可控数据边界
-                </h3>
-                <p>支持本机 Ollama / LM Studio、国产官方接口与海外云端切换，并内置代码层「严格离线防出境」硬开关。</p>
-              </div>
-              <div class="pillar">
-                <h3>
-                  <svg class="ui-icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-                  便签沉淀与核对导出
-                </h3>
-                <p>命中片段可一键贴入右侧便签或勾选送入 AI 整理，支持全屏人工核对编辑后导出 MD / HTML / PDF / PNG / Excel。</p>
-              </div>
+            <h1>散落的文档，找得到，用得上。</h1>
+            <p id="firstSteps">选择文件夹后扫描整理，按主题或原目录找资料。归类不会移动原件。</p>
+            <div class="guide-actions">
+              <button class="btn btn-sm btn-primary" id="guideStart">选择文件夹</button>
+              <button class="btn btn-sm" id="guideTopics">按主题找</button>
+              <button class="btn btn-sm" id="guideTree">查看原目录</button>
             </div>
+            <p>离线直搜无需模型。需要时再用 AI 整理、核对来源并导出。</p>
           </div>
           <div class="results-list" id="searchResultsList" style="display:none"></div>
         </div>
@@ -3675,7 +3724,10 @@
               <option value="local_then_cloud">本地提炼 → 强模型成稿</option>
             </select>
             <button type="button" class="btn btn-xs" id="btnNewChat">+ 新对话</button>
-            <button type="button" class="btn btn-xs" id="btnClearHistory">清空历史</button>
+            <button type="button" class="btn btn-xs" id="btnChatHistory">历史对话</button>
+            <button type="button" class="btn btn-xs" id="btnExportChat" disabled>导出整段</button>
+            <button class="link-btn" id="chatStatus" aria-live="polite"></button>
+            <span id="chatName"></span>
           </div>
         </div>
 
@@ -3688,6 +3740,7 @@
         </div>
 
         <div class="ai-composer-wrap">
+          <div id="sendBoundary"></div>
           <div class="ai-composer">
             <div class="ai-context-bar" id="aiSelectedContextBar" style="display:none"></div>
             <div class="ai-input-row">
@@ -3813,6 +3866,7 @@
       <svg class="ui-icon" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
       <span>打开原文件所在位置</span>
     </button>
+    <button class="ctx-item" data-action="topic">调整主题 · 可选 AI 建议</button>
     <button type="button" class="ctx-item" data-action="open_file">
       <svg class="ui-icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
       <span>打开原文件</span>
@@ -4210,7 +4264,7 @@
       <div class="modal-foot" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
         <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink-secondary);cursor:pointer">
           <input type="checkbox" id="wizardAutoScan" checked style="accent-color:var(--accent)">
-          <span>关联后立即启动增量扫描</span>
+          <span>关联后立即启动扫描整理</span>
         </label>
         <div style="display:flex;gap:8px">
           <button type="button" class="btn" data-close-modal="scanWizardModal">取消</button>
@@ -4323,6 +4377,34 @@
   </div>
 
   <!-- 通用确认 Modal（彻底替代 window.confirm） -->
+  <div class="modal-backdrop" id="topicModal">
+    <div class="modal modal-sm">
+      <div class="modal-head"><h2>调整主题</h2><button class="icon-btn" data-close-modal="topicModal">✕</button></div>
+      <div class="modal-body">
+        <p id="topicFile"></p>
+        <select class="field-select" id="topicChoice" aria-label="选择主题"></select>
+        <p id="topicHint"></p>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" id="btnSuggestTopic">AI 建议</button>
+        <button class="btn btn-primary" id="btnSaveTopic">保存主题</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="chatsModal">
+    <div class="modal modal-sm">
+      <div class="modal-head"><h2>历史对话</h2><button class="icon-btn" data-close-modal="chatsModal" aria-label="关闭">✕</button></div>
+      <div class="modal-body">
+        <p>本机保存所有已完成轮次。点标题继续或导出，打开不会发送。追问最多带入当前对话最近 8 轮，受字数限制。</p>
+        <input class="field-input" type="search" id="chatFilter" placeholder="搜索标题或日期，如 2026-12-26">
+        <div id="chatList" class="history-list"></div>
+        <details id="chatManage"><summary>管理全部对话</summary>
+          <button class="btn btn-xs btn-danger" id="btnClearHistory">清空所有对话</button>
+        </details>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="confirmModal">
     <div class="modal modal-sm">
       <div class="modal-head">
@@ -4623,7 +4705,7 @@
         const hero = document.createElement("div");
         hero.className = "help-hero";
         const h3 = document.createElement("h3");
-        h3.textContent = "星空本地知识大脑是什么？";
+        h3.textContent = "散落的文档，找得到，用得上。";
         const p = document.createElement("p");
         p.textContent = "一款面向 Windows 与 macOS 的轻量化本地知识直搜 + 可控 AI 整理工作台。对您关联的本地文件夹仅执行只读扫描，绝不修改、移动或删除任何原始文档。";
         hero.appendChild(h3);
@@ -4639,9 +4721,9 @@
         grid.className = "help-steps-grid";
         const steps = [
           { n: "1", t: "选资料", d: "点击左上角「+ 导入」，支持选择本地文件夹、粘贴路径、常用区安全向导，或直接拖入单个/多个文件。" },
-          { n: "2", t: "增量扫描", d: "点击「增量扫描」建立本地 SQLite FTS5 全文索引；后续仅解析新增与变动文件，支持随时取消且不损库。" },
-          { n: "3", t: "本地直搜与原文溯源", d: "无需配置任何 API Key 即可纯本地离线直搜，高亮命中片段、一键查看原文切片或定位到本机原文件。" },
-          { n: "4", t: "AI 整理、人工核对与导出", d: "勾选或全选命中文档交由 AI 整理，支持全屏多轮沟通、直接人工核对编辑正文，并保留完整出处导出多格式。" }
+          { n: "2", t: "扫描整理", d: "选择文件夹后点「扫描整理」。以后只处理新增或变动的资料。照片不入库。" },
+          { n: "3", t: "本地直搜与原文溯源", d: "搜索已扫描资料，点「定位」找原文件。按主题只归类当前展示项，按文件名、路径和分类关键词匹配。文件旁「⋯」可手动改主题或确认仅发文件名给模型。清除选择不会删文件。" },
+          { n: "4", t: "AI 整理、人工核对与导出", d: "直搜勾选后先预览。发送前核对本机或第三方模型。历史对话中点标题继续，导出整段保留各轮来源。便签可单条或勾选合并导出。" }
         ];
         steps.forEach((st) => {
           const card = document.createElement("div");
@@ -5021,9 +5103,11 @@
         }
       }
 
-      function saveReaderMarkdownEdit(silent) {
+      async function saveReaderMarkdownEdit(silent) {
+        if (chatBusy || state.isStreaming) return false;
         if (!state.readerIsAiReport || state.readerTurnIdx < 0 || !state.history[state.readerTurnIdx]) return false;
         const editedMd = $("readerMarkdownEditor").value;
+        if (!editedMd.trim()) { showToast("请保留回答内容"); return false; }
         const turn = state.history[state.readerTurnIdx];
         turn.answer = editedMd;
         turn.edited = true;
@@ -5036,8 +5120,8 @@
         $("readerEditedBadge").classList.add("visible");
         $("readerBody").innerHTML = S.renderMarkdownSafe(editedMd, (turn.citations || []).length);
         renderAiFeed();
-        persistHistory();
-        if (!silent) showToast("已保存人工修改，后续导出与追问均采用最新版本", "success");
+        if (!await persistHistory()) return false;
+        if (!silent) showToast("已保存人工修改", "success");
         return true;
       }
 
@@ -5051,7 +5135,7 @@
         dock.classList.add("visible");
         const turn = state.history[state.readerTurnIdx];
         const citeCnt = (turn && turn.citations && turn.citations.length) || 0;
-        const turnCnt = state.history.filter((t) => t && t.query && t.answer).length;
+        const turnCnt = state.history.filter((t) => t && t.query && t.answer && !t.error).length;
         $("readerChatContextInfo").textContent =
           "已锁定当前报告与 " + citeCnt + " 条引用出处 · 已关联最近 " + Math.min(turnCnt, 8) + " 轮对话上下文";
 
@@ -5063,9 +5147,9 @@
           b.className = "followup-chip";
           b.textContent = chip.label;
           b.disabled = state.isStreaming;
-          b.addEventListener("click", () => {
+          b.addEventListener("click", async () => {
             if (state.isStreaming) return;
-            if (state.readerDirty) saveReaderMarkdownEdit(true);
+            if (state.readerDirty && !await saveReaderMarkdownEdit(true)) return;
             sendAiQuery(chip.prompt, { syncFullscreen: true });
           });
           chipsWrap.appendChild(b);
@@ -5278,6 +5362,14 @@
         try {
           const info = await apiJson("/api/system_info");
           state.systemInfo = info;
+          $("runningVersion").textContent = "v" + info.app_version;
+          const ready = info.total_files > 0;
+          const hasFolders = (info.knowledge_sources || []).length > 0;
+          $("firstSteps").textContent = ready
+            ? "输入关键词搜索已扫描资料。新增或修改文件后，再点「扫描整理」。归类不会移动原件。"
+            : "选择文件夹 → 扫描整理 → 按主题或原目录找资料。归类不会移动原件。";
+          $("guideStart").textContent = ready ? "搜索已扫描资料" : hasFolders ? "扫描整理" : "选择文件夹";
+          $("guideStart").onclick = () => ready ? $("localSearchInput").focus() : $(hasFolders ? "btnStartScan" : "btnPickFolder").click();
           state.modelConfig = info.ai_model;
           $("statFiles").textContent = String(info.total_files || 0);
           $("statChunks").textContent = String(info.total_chunks || 0);
@@ -5287,6 +5379,7 @@
           badge.className = "boundary-badge " + (b.color || "green");
           $("boundaryText").textContent = (b.strict_offline ? "🔒 " : "") + (b.short_label || b.label || "纯本地离线");
           badge.title = b.detail || "";
+          $("sendBoundary").textContent = (b.short_label || b.label) + " · 发送时模型可见问题、检索或锁定片段及本对话近期内容。";
 
           const modelName = (info.ai_model && info.ai_model.model_name) || "未配置模型";
           const effort = normalizeEffort(info.ai_model && info.ai_model.reasoning_effort);
@@ -5329,6 +5422,8 @@
       function renderConfiguredSources(sources) {
         const box = $("configuredSourcesList");
         box.textContent = "";
+        $("sourceSummary").textContent = "资料来源 · " + sources.length + " 个文件夹" +
+          (sources.some(src => !src.exists) ? " · 有失效路径" : "") + " · 管理";
         if (!sources.length) return;
         sources.forEach((src) => {
           const chip = document.createElement("div");
@@ -5336,7 +5431,7 @@
 
           const nameSpan = document.createElement("span");
           nameSpan.className = "source-chip-name";
-          nameSpan.title = src.path + " (" + src.doc_count + " 份文档)";
+          nameSpan.title = src.path + " (" + src.doc_count + " 份已扫描文档)";
           nameSpan.textContent = (src.exists ? "📁 " : "⚠️ ") + src.name + " (" + src.doc_count + ")";
 
           const rmBtn = document.createElement("button");
@@ -5352,7 +5447,7 @@
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({ path: src.path })
                 });
-                showToast("已移除目录，点击「增量扫描入库」即可更新索引", "success");
+                showToast("已移除目录，点击「扫描整理」即可更新索引", "success");
                 await refreshSystemInfo();
               } catch (e) {
                 showToast(e.message, "error");
@@ -5367,13 +5462,24 @@
       }
 
       // --- 左侧文档目录树与范围勾选 ---
-      async function refreshCatalog() {
+      let catalogRequest = 0;
+      async function refreshCatalog(page = state.catalog?.page || 1) {
+        const seq = ++catalogRequest;
         try {
-          const url = state.catalogExtFilter
-            ? "/api/catalog?ext=" + encodeURIComponent(state.catalogExtFilter)
-            : "/api/catalog";
-          const cat = await apiJson(url);
+          const qs = new URLSearchParams({ext: state.catalogExtFilter, page: String(page)});
+          const cat = await apiJson("/api/catalog?" + qs);
+          if (seq !== catalogRequest) return;
           state.catalog = cat;
+          const shown = cat.displayed_files || 0;
+          $("catalogCoverage").textContent = cat.error || ("全库 " + cat.total_files + " 篇 · " +
+            (cat.active_ext_filter ? cat.active_ext_filter.toUpperCase() + " " : "") + "展示 " + shown + " 篇" +
+            (cat.truncated && !cat.pages ? "（已截断）" : "") + "。主题仅统计本页，未勾选时搜索全库。");
+          $("catalogPaging").style.display = cat.pages > 1 ? "flex" : "none";
+          $("pageLabel").textContent = "第 " + cat.page + " / " + cat.pages + " 页";
+          $("pagePrev").disabled = cat.page <= 1;
+          $("pageNext").disabled = cat.page >= cat.pages;
+          $("pagePrev").onclick = () => refreshCatalog(cat.page - 1);
+          $("pageNext").onclick = () => refreshCatalog(cat.page + 1);
           renderCatalogTree();
           updateScopeIndicators();
         } catch (err) {
@@ -5442,6 +5548,69 @@
         }
       }
 
+      async function adjustTopic(file) {
+        const request = (op, extra = {}) => apiJson("/api/topics", {
+          method: "POST", headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({source: file.source, op, ...extra})
+        });
+        try {
+          const {name, target, labels, boundary, topic, default: rule} = await request("preview");
+          const select = $("topicChoice");
+          select.disabled = false;
+          select.replaceChildren(new Option("自动归类 · " + labels[rule], ""));
+          for (const [key, label] of Object.entries(labels)) select.add(new Option(label, key));
+          select.value = topic;
+          $("topicFile").textContent = name;
+          $("topicHint").textContent = "直接选择即可。仅改变本机分类，不移动文件。";
+          const suggest = $("btnSuggestTopic");
+          suggest.disabled = false;
+          suggest.onclick = () => {
+            if (boundary.strict_offline && !boundary.is_loopback) return showToast("严格离线已阻止外发", "error");
+            const local = boundary.level === "local" && boundary.is_loopback;
+            askConfirm(local ? "使用本机模型建议主题？" : "向第三方模型发送文件名？",
+              target.model_name + " · " + target.api_base + " 将收到文件名「" + name + "」和预设主题列表。文件名可能含隐私，不发送路径、正文、对话或其他文件。", async () => {
+                suggest.disabled = true;
+                select.disabled = true;
+                try {
+                  const result = await request("suggest", {name, target, confirmed:true});
+                  if (select.onchange !== changed || !$("topicModal").classList.contains("visible")) return;
+                  select.value = result.topic;
+                  $("topicHint").textContent = "模型建议 · 可修改，点击保存后生效。";
+                } catch (err) { showToast(err.message, "error"); }
+                finally { if (select.onchange === changed) suggest.disabled = select.disabled = false; }
+              });
+          };
+          const changed = () => { $("topicHint").textContent = "手动选择 · 保存后生效"; };
+          select.onchange = changed;
+          $("btnSaveTopic").onclick = async () => {
+            if (select.disabled) return showToast("正在获取建议");
+            try {
+              await request("save", {topic:select.value});
+              closeModal("topicModal");
+              await refreshCatalog();
+              showToast("已更新本机主题");
+            } catch (err) { showToast(err.message, "error"); }
+          };
+          openModal("topicModal");
+        } catch (err) { showToast(err.message, "error"); }
+      }
+
+      function appendFiles(box, files) {
+        let cursor = 0;
+        const more = document.createElement("button");
+        more.className = "link-btn";
+        more.onclick = () => {
+          more.remove();
+          files.slice(cursor, cursor + 80).forEach(file => box.append(createTreeFileRow(file)));
+          cursor += 80;
+          if (cursor < files.length) {
+            more.textContent = "继续显示（还有 " + (files.length - cursor) + " 篇）";
+            box.append(more);
+          }
+        };
+        more.click();
+      }
+
       function createTreeFileRow(file) {
         const fRow = document.createElement("div");
         fRow.className = "tree-file-row";
@@ -5481,10 +5650,18 @@
           fRow.appendChild(w);
         }
 
+        const locate = document.createElement("button");
+        locate.className = "link-btn";
+        locate.style.flexShrink = "0";
+        locate.title = "打开原文件所在位置";
+        locate.textContent = "定位";
+        locate.onclick = () => openLocalLocation(file.source);
+        fRow.append(locate);
         const moreBtn = document.createElement("button");
         moreBtn.type = "button";
         moreBtn.className = "file-more-btn";
-        moreBtn.title = "更多操作（右键亦可）";
+        moreBtn.style.opacity = "1";
+        moreBtn.title = "调整主题或更多操作";
         moreBtn.textContent = "⋯";
         moreBtn.addEventListener("click", (ev) => {
           ev.stopPropagation();
@@ -5537,13 +5714,13 @@
           empty.className = "empty-hint";
           empty.textContent = state.catalogExtFilter
             ? "当前格式筛选下暂无文档。"
-            : "暂未入库文档。请选择本地文件夹或拖拽上传文件，再点击「增量扫描入库」。";
+            : "暂未入库文档。请选择本地文件夹或拖拽上传文件，再点击「扫描整理」。";
           container.appendChild(empty);
           return;
         }
 
         const totalNodes = countTreeNodes(treeNodes);
-        const defaultExpandMaxDepth = totalNodes > 28 ? 0 : 1;
+        const defaultExpandMaxDepth = state.foldTree || state.catalog.displayed_files > 150 ? -1 : totalNodes > 28 ? 0 : 1;
 
         function buildNodeEl(node, depth) {
           const wrap = document.createElement("div");
@@ -5602,9 +5779,7 @@
             (node.children || []).forEach((ch) => {
               bodyBox.appendChild(buildNodeEl(ch, depth + 1));
             });
-            (node.files || []).forEach((file) => {
-              bodyBox.appendChild(createTreeFileRow(file));
-            });
+            appendFiles(bodyBox, node.files || []);
           }
 
           if (isExpanded) {
@@ -5669,7 +5844,7 @@
           card.className = "tree-topic-card";
           const scopeList = tp.scope_paths || [];
           const allScoped = scopeList.length > 0 && scopeList.every((p) => state.scopePaths.has(p));
-          const isOpen = state.expandedTopicIds.has(tp.id) || (state.expandedTopicIds.size === 0 && idx === 0 && topics.length <= 4);
+          const isOpen = state.expandedTopicIds.has(tp.id) || (!state.foldTopics && state.expandedTopicIds.size === 0 && idx === 0 && topics.length <= 4 && tp.files_count < 80);
 
           const row = document.createElement("div");
           row.className = "tree-topic-row" + (allScoped ? " scoped" : "");
@@ -5717,9 +5892,7 @@
           function ensureFilesRendered() {
             if (filesBox.dataset.rendered === "1") return;
             filesBox.dataset.rendered = "1";
-            (tp.files || []).forEach((file) => {
-              filesBox.appendChild(createTreeFileRow(file));
-            });
+            appendFiles(filesBox, tp.files || []);
           }
 
           if (isOpen) ensureFilesRendered();
@@ -5731,6 +5904,7 @@
               state.expandedTopicIds.add(tp.id);
               toggle.textContent = "▾";
             } else {
+              state.foldTopics = true;
               state.expandedTopicIds.delete(tp.id);
               toggle.textContent = "▸";
             }
@@ -5786,7 +5960,7 @@
         const menu = $("fileContextMenu");
         menu.classList.add("visible");
         const maxX = window.innerWidth - 210;
-        const maxY = window.innerHeight - 170;
+        const maxY = window.innerHeight - menu.offsetHeight - 8;
         menu.style.left = Math.max(8, Math.min(x, maxX)) + "px";
         menu.style.top = Math.max(8, Math.min(y, maxY)) + "px";
       }
@@ -5826,7 +6000,9 @@
         const file = state.contextTargetFile;
         const act = btn.getAttribute("data-action");
         hideFileContextMenu();
-        if (act === "open_location") {
+        if (act === "topic") {
+          adjustTopic(file);
+        } else if (act === "open_location") {
           openLocalLocation(file.source);
         } else if (act === "open_file") {
           openLocalFile(file.source);
@@ -5925,7 +6101,7 @@
             opts.body = JSON.stringify({ retry_files: retryFiles });
           }
           const res = await apiJson("/api/scan", opts);
-          showToast(res.message || "开始增量扫描");
+          showToast(res.message || "开始扫描整理");
           $("scanReportBox").classList.remove("visible");
           startScanPolling();
         } catch (err) {
@@ -5985,7 +6161,7 @@
               await refreshSystemInfo();
               await refreshCatalog();
               if (p.status === "done") {
-                showToast(p.message || "增量扫描完成", "success");
+                showToast(p.message || "扫描整理完成", "success");
               } else if (p.status === "cancelled") {
                 showToast(p.message || "扫描已安全取消", "");
               } else if (p.status === "error") {
@@ -6180,6 +6356,7 @@
       const QUESTION_INTENT_RE = /(怎么|如何|方案|步骤|为什么|为何|怎样|技巧|攻略|建议|策略|流程|对比|区别|总结|？|\?)/;
 
       function launchActionPlanFromResults(items, queryText) {
+        if (!chatReady()) return;
         if (!items || !items.length) {
           showToast("请先勾选至少 1 篇文档，或直接点击生成深度方案按钮", "info");
           return;
@@ -6221,7 +6398,7 @@
         $("aiPromptInput").value = qClean
           ? "请综合已选的 " + items.length + " 篇本地文档资料，针对「" + qClean + "」输出一份结构化、可落地的深度实战方案：\n1. 核心结论与关键判断\n2. 完整方法论框架与量化参考指标/对比表\n3. 分阶段可落地实操 SOP 清单\n4. 边界条件与风险避坑要点\n请在本地依据后标注出处 [1][2]，延伸分析清晰标注 AI 延伸补充。"
           : "请综合已选的 " + items.length + " 篇本地文档资料，提炼核心结论、实操步骤、量化指标与避坑要点，并标注出处 [1][2]。";
-        sendAiQuery();
+        $("aiPromptInput").focus();
       }
 
       // --- 纯本地直搜 ---
@@ -6301,7 +6478,7 @@
         if (!res.results.length) {
           const empty = document.createElement("div");
           empty.className = "empty-hint";
-          empty.textContent = "未在当前范围内找到与「" + res.query + "」匹配的片段。请尝试更换关键词，或点击左侧「增量扫描入库」。";
+          empty.textContent = "未在当前范围内找到与「" + res.query + "」匹配的片段。请尝试更换关键词，或点击左侧「扫描整理」。";
           list.appendChild(empty);
           return;
         }
@@ -6751,6 +6928,8 @@
           const url = "/api/notes" + (qs.toString() ? "?" + qs.toString() : "");
           const data = await apiJson(url);
           state.notes = data.notes || [];
+          const visible = new Set(state.notes.map(n => n.id));
+          for (const id of state.selectedNoteIds) if (!visible.has(id)) state.selectedNoteIds.delete(id);
           state.noteCategories = data.categories || [];
           state.noteTags = data.tags || [];
           const total = data.total != null ? data.total : state.notes.length;
@@ -6944,6 +7123,11 @@
             }, true);
           });
 
+          const exportBtn = document.createElement("button");
+          exportBtn.className = "btn btn-xs";
+          exportBtn.textContent = "导出";
+          exportBtn.onclick = () => exportNotes([n], n.title || "随手记");
+          headBtns.appendChild(exportBtn);
           headBtns.appendChild(editBtn);
           headBtns.appendChild(pinBtn);
           headBtns.appendChild(delBtn);
@@ -7128,24 +7312,126 @@
       }
 
       // --- AI 整理对话与流式渲染 ---
-      async function loadHistory() {
+      let chats = null;
+      let chatBusy = false;
+      let unsavedChat = false;
+
+      function chatReady() {
+        if (!chats || state.isStreaming || chatBusy || unsavedChat || state.inlineEditTurnIdx >= 0) {
+          showToast("请等待对话加载或生成完成，并先保存修改。", "error");
+          return false;
+        }
+        return true;
+      }
+
+      async function syncChats(op, id) {
+        if (chatBusy) return false;
+        chatBusy = true;
+        const saving = op === "save";
+        const status = $("chatStatus");
+        status.textContent = saving ? "正在保存…" : "正在读取…";
         try {
-          const hist = await apiJson("/api/history");
-          state.history = Array.isArray(hist) ? hist : [];
-          renderAiFeed();
-        } catch (_) {
-          state.history = [];
+          const data = await apiJson("/api/chats", op ? {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({op, id, revision: chats.revision,
+              confirm: op === "clear", turns: saving ? state.history : undefined})
+          } : undefined);
+          if (!data.revision || !Array.isArray(data.turns)) throw new Error("对话数据不完整");
+          const switched = !saving && (!op || !chats || op === "select" || data.active !== chats.active);
+          chats = data;
+          unsavedChat = false;
+          if (switched) {
+            state.history = chats.turns;
+            state.aiSelectedChunks = [];
+            state.inlineEditTurnIdx = state.readerTurnIdx = -1;
+            $("aiPromptInput").value = "";
+            $("readerChatInput").value = "";
+            renderAiFeed();
+          }
+          status.textContent = "";
+          const active = chats.sessions.find(s => s.id === chats.active);
+          $("chatName").textContent = active ? active.title : "新对话";
+          $("chatName").title = $("chatName").textContent;
+          $("btnExportChat").disabled = !state.history.length;
+          if ($("chatsModal").classList.contains("visible")) renderChats();
+          return true;
+        } catch (err) {
+          if (saving) unsavedChat = true;
+          status.textContent = saving ? "未保存 · 重试" : "读取失败 · 重试";
+          showToast(err.message, "error");
+          return false;
+        } finally {
+          chatBusy = false;
         }
       }
 
-      async function persistHistory() {
-        try {
-          await fetch("/api/history", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(state.history.slice(-30))
-          });
-        } catch (_) {}
+      function loadHistory() { return syncChats(); }
+      function persistHistory() { return syncChats("save", chats.active); }
+
+      function renderChats() {
+        const list = $("chatList");
+        list.replaceChildren();
+        const filter = $("chatFilter").value.trim().toLowerCase();
+        for (const item of chats.sessions) {
+          const date = new Date(item.updated);
+          const stamp = date.toLocaleDateString("sv-SE") + " " + date.toTimeString().slice(0, 5);
+          if (!(item.title + " " + stamp).toLowerCase().includes(filter)) continue;
+          const row = document.createElement("div");
+          row.className = "history-card";
+          const open = document.createElement("button");
+          open.className = "history-query";
+          open.textContent = item.title;
+          open.onclick = () => switchChat(item.id);
+          const meta = document.createElement("div");
+          meta.className = "history-meta";
+          meta.textContent = stamp + " · " + item.count + " 轮" + (item.id === chats.active ? " · 当前" : "");
+          const del = document.createElement("button");
+          del.className = "link-btn";
+          del.textContent = "删除";
+          del.onclick = () => askConfirm("删除这一段对话？", "将删除「" + item.title + "」的全部轮次和编辑内容，无法撤销。",
+            () => syncChats("delete", item.id), true);
+          for (const fmt of ["html","md"]) {
+            const download = document.createElement("button");
+            download.className = "link-btn";
+            download.textContent = fmt.toUpperCase();
+            download.title = "下载整段对话（包含逐轮来源及路径）";
+            download.onclick = async () => {
+              try {
+                const data = await apiJson("/api/chats/" + encodeURIComponent(item.id));
+                await executeExport(fmt, {kind:"conversation", title:item.title.slice(0, 40), turns:data.turns}, true);
+              } catch (err) { showToast(err.message, "error"); }
+            };
+            meta.append(download);
+          }
+          meta.append(del);
+          row.append(open, meta);
+          list.append(row);
+        }
+        if (!list.children.length) list.textContent = filter ? "没有匹配的对话" : "尚无历史对话";
+        $("btnClearHistory").disabled = !chats.sessions.length;
+      }
+
+      async function switchChat(id) {
+        if (!chatReady()) return;
+        if (id && chats.active === id) return closeModal("chatsModal");
+        const select = async () => {
+          if (await syncChats("select", id)) {
+            closeModal("chatsModal");
+            $("aiPromptInput").focus();
+          }
+        };
+        if ($("aiPromptInput").value.trim() || state.aiSelectedChunks.length) {
+          askConfirm("切换对话？", "将清除未发送的草稿及锁定片段，保留左侧搜索范围。", select);
+        } else await select();
+      }
+
+      function exportNotes(notes, title) {
+        if (!notes.length) return showToast("暂无便签可导出", "error");
+        openExportModal({kind: "notes", title, items: notes.map(n => ({
+          file_name: n.title, category: n.category || "默认",
+          location: [n.location, ...(n.tags || []).map(t => "#" + t)].filter(Boolean).join(" "),
+          content: n.content, source: n.source || n.source_ref?.source || ""
+        }))});
       }
 
       const QUICK_FOLLOWUP_CHIPS = [
@@ -7180,7 +7466,7 @@
       function renderAiSelectedContext() {
         const bar = $("aiSelectedContextBar");
         bar.textContent = "";
-        const completedTurns = state.history.filter((t) => t && t.query && t.answer).length;
+        const completedTurns = state.history.filter((t) => t && t.query && t.answer && !t.error).length;
         if (!state.aiSelectedChunks.length && completedTurns === 0) {
           bar.style.display = "none";
           return;
@@ -7204,7 +7490,7 @@
         if (completedTurns > 0) {
           const ctxPill = document.createElement("span");
           ctxPill.className = "meta-tag loc";
-          ctxPill.textContent = "连续追问上下文已开启（已记住最近 " + Math.min(completedTurns, 8) + " 轮对话）";
+          ctxPill.textContent = "追问最多参考本对话最近 " + Math.min(completedTurns, 8) + " 轮（受字数限制）";
           bar.appendChild(ctxPill);
         }
       }
@@ -7258,6 +7544,7 @@
             editLbl.textContent = state.inlineEditTurnIdx === turnIdx ? "退出编辑" : "核对/编辑";
             btnInlineEdit.appendChild(editLbl);
             btnInlineEdit.addEventListener("click", () => {
+              if (chatBusy || state.isStreaming) return showToast("请等待保存或回答完成");
               state.inlineEditTurnIdx = state.inlineEditTurnIdx === turnIdx ? -1 : turnIdx;
               renderAiFeed();
             });
@@ -7325,12 +7612,13 @@
               bSave.className = "btn btn-primary btn-xs";
               bSave.textContent = "保存修改";
               bSave.addEventListener("click", () => {
+                if (!ta.value.trim()) return showToast("请保留回答内容");
+                if (chatBusy || state.isStreaming) return showToast("请等待保存或回答完成");
                 turn.answer = ta.value;
                 turn.edited = true;
                 state.inlineEditTurnIdx = -1;
                 renderAiFeed();
-                persistHistory();
-                showToast("已保存人工修改，后续导出与追问均采用最新版本", "success");
+                persistHistory().then(ok => { if (ok) showToast("已保存人工修改", "success"); });
               });
               bGroup.appendChild(bCancel);
               bGroup.appendChild(bSave);
@@ -7423,7 +7711,7 @@
             actions.appendChild(bExp);
             aCard.appendChild(actions);
 
-            if (turnIdx === state.history.length - 1 || !state.isStreaming) {
+            if (turnIdx === state.history.length - 1 && !state.isStreaming) {
               const followWrap = document.createElement("div");
               followWrap.className = "followup-chips";
               const fLabel = document.createElement("span");
@@ -7455,7 +7743,7 @@
       }
 
       async function sendAiQuery(overridePrompt, opts) {
-        if (state.isStreaming) return;
+        if (!chatReady()) return;
         const syncFullscreen = Boolean(opts && opts.syncFullscreen);
         const q = (typeof overridePrompt === "string" ? overridePrompt : $("aiPromptInput").value).trim();
         if (!q) return;
@@ -7465,7 +7753,7 @@
 
         const priorHistory = [];
         let latestCitations = [];
-        const validPriorTurns = state.history.filter((t) => t && t.query && t.answer);
+        const validPriorTurns = state.history.filter((t) => t && t.query && t.answer && !t.error);
         validPriorTurns.slice(-8).forEach((t) => {
           priorHistory.push({ role: "user", content: t.query });
           priorHistory.push({ role: "assistant", content: t.answer });
@@ -9015,6 +9303,9 @@
       }
 
       function openExportModal(payload) {
+        document.querySelectorAll("[data-export-fmt]").forEach(b => {
+          b.style.display = payload.kind === "conversation" && !["html","md"].includes(b.dataset.exportFmt) ? "none" : "";
+        });
         state.exportPayload = payload;
         state.lastExportedPath = "";
         $("exportTitleInput").value = payload.title || "星空本地知识大脑导出";
@@ -9169,7 +9460,7 @@
         }, "image/png");
       }
 
-      async function executeExport(fmt, directPayload) {
+      async function executeExport(fmt, directPayload, download = false) {
         const basePayload = directPayload || state.exportPayload;
         if (!basePayload) return;
         const modalVisible = $("exportModal").classList.contains("visible");
@@ -9206,7 +9497,7 @@
         }
 
         // 模式 A：直接保存到用户指定的本机文件夹
-        if (state.exportSaveMode !== "browser") {
+        if (!download && state.exportSaveMode !== "browser") {
           const targetDir = ($("exportTargetDirInput").value || state.exportTargetDir || "").trim();
           const body = {
             format: fmt,
@@ -9387,11 +9678,12 @@
             color: "amber"
           });
         });
-        $("btnReaderChatSend").addEventListener("click", () => {
+        $("btnReaderChatSend").addEventListener("click", async () => {
           const prompt = $("readerChatInput").value.trim();
           if (!prompt || state.isStreaming) return;
+          if (state.readerDirty && !await saveReaderMarkdownEdit(true)) return;
+          if (!chatReady()) return;
           $("readerChatInput").value = "";
-          if (state.readerDirty) saveReaderMarkdownEdit(true);
           sendAiQuery(prompt, { syncFullscreen: true });
         });
         $("readerChatInput").addEventListener("keydown", (ev) => {
@@ -9551,14 +9843,24 @@
           }
         });
 
-        $("btnScopeAll").addEventListener("click", () => {
-          const roots = (state.catalog && state.catalog.tree) || [];
-          if (roots.length) {
-            roots.forEach((r) => { if (r.path) state.scopePaths.add(r.path); });
+        $("btnChoose").onclick = () => $("btnPickFolder").click();
+        for (const view of ["Topics","Tree"]) $("guide" + view).onclick = () => {
+          $("leftSidebar").classList.remove("collapsed");
+          $("btnCatalogView" + view).click();
+        };
+        $("btnFold").onclick = () => {
+          if (state.catalogView === "topics") {
+            state.foldTopics = true;
+            state.expandedTopicIds.clear();
           } else {
-            ((state.catalog && state.catalog.folders) || []).forEach((fl) => {
-              fl.files.forEach((f) => state.scopePaths.add(f.source));
-            });
+            state.foldTree = true;
+            state.expandedTreePaths.clear();
+          }
+          renderCatalogTree();
+        };
+        $("btnScopeAll").addEventListener("click", () => {
+          for (const fl of state.catalog?.folders || []) {
+            fl.files.forEach(f => state.scopePaths.add(f.source));
           }
           renderCatalogTree();
           updateScopeIndicators();
@@ -9581,7 +9883,7 @@
         });
         $("catalogExtSelect").addEventListener("change", () => {
           state.catalogExtFilter = $("catalogExtSelect").value || "";
-          refreshCatalog();
+          refreshCatalog(1);
         });
         $("btnPruneDevFormatsSidebar").addEventListener("click", () => {
           pruneDisabledFormatsAction($("btnPruneDevFormatsSidebar"));
@@ -9676,18 +9978,30 @@
         $("aiPromptInput").addEventListener("keydown", (ev) => {
           if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); sendAiQuery(); }
         });
-        $("btnNewChat").addEventListener("click", () => {
-          state.history = [];
-          renderAiFeed();
-          showToast("已开启新对话");
-        });
-        $("btnClearHistory").addEventListener("click", () => {
-          askConfirm("清空历史对话", "确定清空本机保存的 AI 整理对话历史吗？", async () => {
-            await fetch("/api/history", { method: "DELETE" });
-            state.history = [];
-            renderAiFeed();
-            showToast("已清空对话历史");
-          }, true);
+        $("btnNewChat").onclick = () => switchChat("");
+        $("chatStatus").onclick = () => unsavedChat ? persistHistory() : loadHistory();
+        $("btnChatHistory").onclick = () => {
+          if (!chatReady()) return;
+          $("chatFilter").value = "";
+          $("chatManage").open = false;
+          renderChats();
+          openModal("chatsModal");
+          $("chatFilter").focus();
+        };
+        $("chatFilter").oninput = renderChats;
+        $("btnClearHistory").onclick = () => askConfirm("清空本机全部对话？",
+          "将永久删除全部 " + chats.sessions.length + " 段对话（包括筛选外的记录）。便签和查找历史保留。",
+          () => syncChats("clear"), true);
+        $("btnExportChat").onclick = () => {
+          if (state.isStreaming || state.inlineEditTurnIdx >= 0) return showToast("请先完成回答或编辑");
+          openExportModal({kind: "conversation", title: "整段对话 · " + $("chatName").textContent.slice(0, 36),
+            turns: state.history.map(({query, answer, edited, citations, error}) => ({query, answer, edited, citations, error}))});
+        };
+        window.addEventListener("beforeunload", ev => {
+          if (chatBusy || unsavedChat || state.isStreaming || state.inlineEditTurnIdx >= 0 || state.readerDirty) {
+            ev.preventDefault();
+            ev.returnValue = "";
+          }
         });
 
         // 便签贴（默认折叠单行快记，点击/聚焦平滑展开，保存或空闲收起）
@@ -9755,18 +10069,7 @@
         $("btnNotesBatchExport").addEventListener("click", () => {
           const picked = state.notes.filter((n) => state.selectedNoteIds.has(n.id));
           if (!picked.length) return;
-          openExportModal({
-            kind: "notes",
-            title: "精选便签合集_" + picked.length + "条",
-            items: picked.map((n) => ({
-              title: n.title,
-              file_name: n.title,
-              category: n.category || "默认",
-              location: (n.tags || []).map((t) => "#" + t).join(" "),
-              content: n.content,
-              source: n.source || ""
-            }))
-          });
+          exportNotes(picked, "精选便签合集_" + picked.length + "条");
         });
         $("btnNotesBatchAi").addEventListener("click", () => {
           const picked = state.notes.filter((n) => state.selectedNoteIds.has(n.id));
@@ -9783,21 +10086,7 @@
           $("aiPromptInput").value = "请将我勾选的这 " + picked.length + " 条便签进行归纳汇总、提炼核心结论并给出行动清单。";
           $("aiPromptInput").focus();
         });
-        $("btnExportNotes").addEventListener("click", () => {
-          if (!state.notes.length) return showToast("暂无便签可导出", "error");
-          openExportModal({
-            kind: "notes",
-            title: "星空便签贴合集",
-            items: state.notes.map((n) => ({
-              title: n.title,
-              file_name: n.title,
-              category: n.category || "默认",
-              location: (n.tags || []).join(", "),
-              content: n.content,
-              source: n.source || ""
-            }))
-          });
-        });
+        $("btnExportNotes").onclick = () => exportNotes(state.notes, "星空便签贴合集");
 
         // 查找历史事件
         let histSearchTimer = null;
@@ -10123,7 +10412,8 @@
       async function boot() {
         applyTheme(state.theme);
         applyWideCanvasState(state.wideCanvas, false);
-        applyRightDrawerState(state.rightCollapsed, false);
+        applyRightDrawerState(state.rightCollapsed || innerWidth <= 1120, false);
+        if (innerWidth <= 820) $("leftSidebar").classList.add("collapsed");
         syncDepthModeUI();
         syncExportSaveModeUI();
         renderHelpGuideContent($("helpModalBody"));

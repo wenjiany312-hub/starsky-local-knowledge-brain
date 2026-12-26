@@ -268,6 +268,10 @@ def validate_export_dir(dir_path: str) -> Tuple[bool, Optional[Path], str]:
 
     # 拦截直接以 / 或受保护 POSIX 系统目录开头的原始输入
     posix_raw = raw.replace("\\", "/")
+    # Windows resolves /System against the current drive, losing the raw prefix.
+    for blocked in _POSIX_BLOCKED_EXPORT_ROOTS:
+        if posix_raw.casefold() == blocked.casefold() or posix_raw.casefold().startswith(blocked.casefold() + "/"):
+            return False, None, f"安全拦截：禁止向系统关键目录写入导出文件（{blocked}）"
     if posix_raw.rstrip("/") == "":
         return False, None, "安全拦截：禁止向系统根目录写入导出文件"
 

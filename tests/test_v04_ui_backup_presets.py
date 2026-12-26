@@ -184,7 +184,12 @@ def test_backup_zip_slip_and_malicious_archive_blocked(isolated_v04_env, tmp_pat
         zp = bdir / zname
         with zipfile.ZipFile(zp, "w") as zf:
             zf.writestr("manifest.json", valid_manifest)
-            zf.writestr(bad_member, data)
+            # Preserve the raw ZIP member even on Windows, where ZipInfo converts separators.
+            entry = zipfile.ZipInfo(bad_member)
+            entry.filename = bad_member
+            zf.writestr(entry, data)
+        with zipfile.ZipFile(zp) as zf:
+            assert zf.infolist()[-1].orig_filename == bad_member
         with pytest.raises(backup_restore.BackupValidationError):
             backup_restore.validate_backup_zip(zp)
         with pytest.raises(backup_restore.BackupValidationError):
@@ -254,7 +259,10 @@ def test_restore_creates_rollback_snapshot_and_reloads_engine(isolated_v04_env, 
     (kb / "after_doc.md").write_text("# 变更后文档\n唯一锚点：MUTATED_AFTER_TOKEN_202。", encoding="utf-8")
     ok2, _ = indexer.build_index(enable_vector=False)
     assert ok2
-    client.post("/api/history", json=[{"query": "变更后提问", "answer": "变更后回答"}])
+    old = client.get("/api/chats").json()
+    updated = client.post("/api/chats", json={"revision": old["revision"], "op": "save",
+        "id": old["active"], "turns": old["turns"] + [{"query": "变更后提问", "answer": "变更后回答"}]})
+    assert len(updated.json()["turns"]) == 2
 
     # 确认变更后状态生效
     assert len(client.post("/api/search", json={"query": "MUTATED_AFTER_TOKEN_202"}).json()["results"]) == 1
@@ -548,10 +556,10 @@ def test_ui_help_notion_guardrails_version_and_audit():
     assert "云端数据边界与计费说明" in html_text
     assert 'id="backupPanel"' in html_text
 
-    # 版本号 0.4.1 同步 + 审计 0 违规
-    assert updater.APP_VERSION == "0.4.1"
-    assert 'version = "0.4.1"' in (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert "[v0.4.1]" in (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    # 版本号 0.5.0 同步 + 审计 0 违规
+    assert updater.APP_VERSION == "0.5.0"
+    assert 'version = "0.5.0"' in (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert "[v0.5.0]" in (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
 
     audit = pre_release_audit.run_audit(REPO_ROOT)
     assert audit["ok"] is True, f"Audit violations: {audit['violations']}"

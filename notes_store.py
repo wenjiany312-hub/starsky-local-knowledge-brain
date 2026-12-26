@@ -143,6 +143,10 @@ def _connect(db_path: Optional[Path] = None) -> sqlite3.Connection:
         conn.execute("PRAGMA synchronous=NORMAL;")
         conn.executescript(
             """
+            CREATE TABLE IF NOT EXISTS topic_overrides (
+                source TEXT PRIMARY KEY,
+                topic TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS sticky_notes (
                 id TEXT PRIMARY KEY,
                 title TEXT NOT NULL,
@@ -1027,5 +1031,34 @@ def delete_model_profile(profile_id: str, db_path: Optional[Path] = None) -> boo
                 if nxt:
                     conn.execute("UPDATE model_profiles SET is_active = 1 WHERE id = ?", (nxt["id"],))
         return True
+    finally:
+        conn.close()
+
+
+def topic_overrides(paths):
+    """Read only the bounded catalog page, even on older SQLite builds."""
+    conn = _connect()
+    try:
+        result = {}
+        paths = list(paths)
+        for start in range(0, len(paths), 500):
+            batch = paths[start:start + 500]
+            placeholders = ",".join("?" for _ in batch)
+            result.update(conn.execute(
+                f"SELECT source, topic FROM topic_overrides WHERE source IN ({placeholders})", batch
+            ))
+        return result
+    finally:
+        conn.close()
+
+
+def save_topic(source: str, topic: str):
+    conn = _connect()
+    try:
+        with conn:
+            if topic:
+                conn.execute("INSERT OR REPLACE INTO topic_overrides VALUES (?, ?)", (source, topic))
+            else:
+                conn.execute("DELETE FROM topic_overrides WHERE source=?", (source,))
     finally:
         conn.close()

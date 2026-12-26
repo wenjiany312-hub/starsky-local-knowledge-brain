@@ -146,6 +146,8 @@ def _collect_data_counts(base_dir: Path) -> Dict[str, int]:
             arr = json.loads(chat_f.read_text(encoding="utf-8"))
             if isinstance(arr, list):
                 counts["chat_turns"] = len(arr)
+            elif isinstance(arr, dict) and arr.get("schema") == 1:
+                counts["chat_turns"] = sum(len(s["turns"]) for s in arr["sessions"].values())
         except Exception:
             pass
 
@@ -339,7 +341,10 @@ def validate_backup_zip(zip_path: Path) -> Dict[str, Any]:
             if unix_mode == stat.S_IFLNK:
                 raise BackupValidationError(f"安全拦截：备份包包含非法符号链接 ({info.filename})")
 
-            norm_name = _validate_archive_member_name(info.filename)
+            # ZipInfo.filename normalizes backslashes on Windows and truncates NULs.
+            norm_name = _validate_archive_member_name(info.orig_filename)
+            if norm_name != info.filename or norm_name in member_names:
+                raise BackupValidationError("备份条目名称不一致或重复")
             total_uncompressed += max(0, int(info.file_size))
             if total_uncompressed > MAX_UNCOMPRESSED_BYTES:
                 raise BackupValidationError("安全拦截：备份解压体积超出 2 GiB 安全上限")

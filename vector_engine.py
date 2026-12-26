@@ -112,17 +112,17 @@ def _normalize_scope_paths(scope_paths: Optional[List[str]]) -> List[str]:
     return out
 
 
-def _matches_scope(file_path: str, norm_scopes: List[str]) -> bool:
+def _matches_scope(file_path: str, norm_scopes: set[str]) -> bool:
     if not norm_scopes:
         return True
     fp = os.path.normcase(os.path.abspath(file_path))
-    for sc in norm_scopes:
-        if fp == sc:
-            return True
-        prefix = sc if sc.endswith(os.sep) else sc + os.sep
-        if fp.startswith(prefix):
-            return True
-    return False
+    # Check ancestors once instead of scanning thousands of selected paths per hit.
+    while fp not in norm_scopes:
+        parent = os.path.dirname(fp)
+        if parent == fp:
+            return False
+        fp = parent
+    return True
 
 
 def _make_snippet(content: str, terms: List[str], max_len: int = 260) -> str:
@@ -453,7 +453,7 @@ class KnowledgeEngine:
         self,
         query: str,
         terms: List[str],
-        norm_scopes: List[str],
+        norm_scopes: set[str],
         limit: int = 40,
         include_dev_formats: bool = True,
         target_files: int = 0,
@@ -581,7 +581,7 @@ class KnowledgeEngine:
         self,
         query: str,
         terms: List[str],
-        norm_scopes: List[str],
+        norm_scopes: set[str],
         limit: int = 40,
         include_dev_formats: bool = True,
     ) -> List[Dict[str, Any]]:
@@ -666,7 +666,7 @@ class KnowledgeEngine:
     def _vector_search(
         self,
         query: str,
-        norm_scopes: List[str],
+        norm_scopes: set[str],
         top_k: int = 30,
         include_dev_formats: bool = True,
     ) -> List[Dict[str, Any]]:
@@ -717,7 +717,7 @@ class KnowledgeEngine:
         self._check_and_reload()
         q = (query or "").strip()
         top_k = max(1, min(int(top_k or 12), 50))
-        norm_scopes = _normalize_scope_paths(scope_paths)
+        norm_scopes = set(_normalize_scope_paths(scope_paths))
         fts_plan = _build_fts_match_plan(q)
         raw_terms = extract_query_terms(q)
         # 优先把去停用词后的实词段放前面用于高亮与加权，避免「如何」抢占匹配与摘要位置
