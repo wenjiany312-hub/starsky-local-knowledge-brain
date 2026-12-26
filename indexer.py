@@ -16,6 +16,7 @@ import os
 import re
 import sqlite3
 import tempfile
+import threading
 import time
 import xml.etree.ElementTree as ET
 import zipfile
@@ -52,8 +53,29 @@ IGNORE_DIRS = {
     ".idea",
     ".vscode",
     "models",
+    # 系统目录与常见缓存目录（跨 macOS / Windows 保护）
+    "Windows",
+    "Program Files",
+    "Program Files (x86)",
+    "ProgramData",
+    "AppData",
+    "Library",
+    "System",
+    "Applications",
+    "System Volume Information",
+    "Recovery",
+    "PerfLogs",
+    "MSOCache",
+    "Caches",
+    "__MACOSX",
+    ".Spotlight-V100",
+    ".Trashes",
+    ".fseventsd",
+    ".TemporaryItems",
 }
+IGNORE_DIRS_LOWER = {d.lower() for d in IGNORE_DIRS}
 SENSITIVE_NAME_KEYWORDS = ("借款", "流水", "对账单", "发票", "社保", "密码", "合同公章")
+SCAN_REPORT_ITEM_LIMIT = 200
 
 CJK_RUN_RE = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf]+")
 ALNUM_RUN_RE = re.compile(r"[A-Za-z0-9_.\-]+")
@@ -70,7 +92,103 @@ class ExtractedDocument:
     segments: List[ExtractedSegment] = field(default_factory=list)
     is_scanned_pdf: bool = False
     warning: str = ""
+    error: str = ""
     page_count: int = 0
+
+
+def _should_exclude_dir(
+    dir_name: str,
+    full_dir_path: str,
+    source_root: str,
+    custom_exclude_dirs: List[str],
+) -> Tuple[bool, str]:
+    """判断子目录是否应被跳过。返回 (should_skip, reason_code)。"""
+    if not dir_name:
+        return True, "system_or_hidden"
+    if dir_name.startswith(".") or dir_name.lower() in IGNORE_DIRS_LOWER:
+        return True, "system_or_hidden"
+    try:
+        if os.path.islink(full_dir_path):
+            return True, "symlink"
+    except OSError:
+        return True, "symlink"
+
+    if custom_exclude_dirs:
+        try:
+            rel_norm = os.path.relpath(full_dir_path, source_root).replace("\\", "/").strip("/").lower()
+        except ValueError:
+            rel_norm = ""
+        full_norm = full_dir_path.replace("\\", "/").strip("/").lower()
+        name_low = dir_name.lower()
+        for rule in custom_exclude_dirs:
+            rule_norm = rule.replace("\\", "/").strip("/").lower()
+            if not rule_norm:
+                continue
+            if "/" in rule_norm:
+                if (
+                    rel_norm == rule_norm
+                    or rel_norm.startswith(rule_norm + "/")
+                    or f"/{rule_norm}/" in f"/{rel_norm}/"
+                    or f"/{rule_norm}/" in f"/{full_norm}/"
+                ):
+                    return True, f"custom:{rule}"
+            else:
+                if name_low == rule_norm:
+                    return True, f"custom:{rule}"
+    return False, ""
+
+
+def _make_empty_scan_report() -> Dict[str, Any]:
+    return {
+        "discovered_files": 0,
+        "processed_files": 0,
+        "indexed_files": 0,
+        "parsed_files": 0,
+        "reused_files": 0,
+        "removed_files": 0,
+        "cancelled": False,
+        "counts": {
+            "too_large": 0,
+            "scanned_pdf": 0,
+            "privacy_filtered": 0,
+            "excluded_dirs": 0,
+            "symlink_skipped": 0,
+            "error": 0,
+            "empty": 0,
+        },
+        "skipped": [],
+        "failed": [],
+        "retryable_files": [],
+    }
+
+
+def _record_skip(report: Dict[str, Any], reason_code: str, file_name: str, source: str, reason: str) -> None:
+    if reason_code in report["counts"]:
+        report["counts"][reason_code] += 1
+    if len(report["skipped"]) < SCAN_REPORT_ITEM_LIMIT:
+        report["skipped"].append(
+            {
+                "file_name": file_name,
+                "source": source,
+                "reason_code": reason_code,
+                "reason": reason,
+            }
+        )
+
+
+def _record_failure(report: Dict[str, Any], file_name: str, source: str, reason: str) -> None:
+    report["counts"]["error"] += 1
+    if len(report["failed"]) < SCAN_REPORT_ITEM_LIMIT:
+        report["failed"].append(
+            {
+                "file_name": file_name,
+                "source": source,
+                "reason_code": "error",
+                "reason": reason,
+            }
+        )
+    if source and source not in report["retryable_files"] and len(report["retryable_files"]) < SCAN_REPORT_ITEM_LIMIT:
+        report["retryable_files"].append(source)
 
 
 def tokenize_for_fts(text: str) -> str:
@@ -135,6 +253,8 @@ def _extract_pdf(file_path: str) -> ExtractedDocument:
     page_count = 0
     total_non_ws = 0
     pypdfium_ok = False
+    pypdf_ok = False
+    first_err: Optional[Exception] = None
 
     try:
         import pypdfium2 as pdfium
@@ -158,8 +278,11 @@ def _extract_pdf(file_path: str) -> ExtractedDocument:
             pypdfium_ok = True
         finally:
             pdf.close()
-    except Exception:
+    except PermissionError:
+        raise
+    except Exception as e:
         pypdfium_ok = False
+        first_err = e
 
     # 若 pypdfium2 失败或未提取到任何文本，尝试 pypdf 兜底
     if (not pypdfium_ok) or (page_count > 0 and total_non_ws < 20):
@@ -180,8 +303,15 @@ def _extract_pdf(file_path: str) -> ExtractedDocument:
                 total_non_ws = fb_non_ws
             if page_count == 0:
                 page_count = fb_pages
-        except Exception:
-            pass
+            pypdf_ok = True
+        except PermissionError:
+            raise
+        except Exception as e:
+            if first_err is None:
+                first_err = e
+
+    if not pypdfium_ok and not pypdf_ok and first_err is not None:
+        raise RuntimeError(f"PDF 损坏或无法读取：{first_err}") from first_err
 
     if page_count > 0 and total_non_ws < 20:
         return ExtractedDocument(
@@ -627,8 +757,12 @@ def extract_document(file_path: str) -> ExtractedDocument:
         if ext in {".txt", ".jsonl", ".yaml"}:
             text = _read_text_auto(file_path).strip()
             return ExtractedDocument(segments=[ExtractedSegment(location="全文", text=text)] if text else [])
+    except PermissionError as e:
+        err_msg = f"权限不足，无法读取：{e}"
+        return ExtractedDocument(segments=[], warning=err_msg, error=err_msg)
     except Exception as e:
-        return ExtractedDocument(segments=[], warning=f"解析失败：{e}")
+        err_msg = f"解析失败（文件可能已损坏）：{e}"
+        return ExtractedDocument(segments=[], warning=err_msg, error=err_msg)
     return ExtractedDocument(segments=[])
 
 
@@ -775,12 +909,47 @@ def _atomic_write_npy(target: Path, arr: np.ndarray) -> None:
         raise
 
 
+def _sync_documents_json_from_sqlite(conn: sqlite3.Connection, docs_file: Path) -> List[Dict[str, Any]]:
+    rows = conn.execute(
+        "SELECT id, file_path, file_name, category, location, chunk_index, content FROM chunks ORDER BY id ASC"
+    ).fetchall()
+    all_docs: List[Dict[str, Any]] = [
+        {
+            "chunk_id": int(r["id"]),
+            "category": r["category"],
+            "file_name": r["file_name"],
+            "source": r["file_path"],
+            "location": r["location"],
+            "chunk_index": int(r["chunk_index"]),
+            "content": r["content"],
+        }
+        for r in rows
+    ]
+    if all_docs:
+        _atomic_write_json(docs_file, all_docs)
+    return all_docs
+
+
 def build_index(
     callback: Optional[Callable[[str, int, str, Optional[Dict[str, Any]]], None]] = None,
     enable_vector: Optional[bool] = None,
+    cancel_event: Optional[threading.Event] = None,
+    retry_files: Optional[List[str]] = None,
 ) -> Tuple[bool, str]:
-    """执行增量文档扫描、SQLite FTS5 建库与可选本地向量化建库。"""
+    """执行增量文档扫描、SQLite FTS5 建库与可选本地向量化建库。
+
+    支持：
+    - 自定义排除规则（[EXCLUDE_RULES] exclude_dirs / exclude_keywords）；
+    - os.walk(..., followlinks=False) 防止符号链接死循环；
+    - cancel_event 取消信号：在目录扫描、逐文件解析与向量批次前安全中止，不损坏已有 SQLite 索引；
+    - retry_files：仅重试指定失败文件，不误删其他已有索引；
+    - 结构化 scan_report（过大跳过 / 扫描版 PDF / 敏感词过滤 / 排除目录 / 权限或损坏失败 / 可重试列表）。
+    """
     t_start = time.perf_counter()
+    scan_report = _make_empty_scan_report()
+
+    def is_cancelled() -> bool:
+        return cancel_event is not None and cancel_event.is_set()
 
     def emit(status: str, percent: int, msg: str, data: Optional[Dict[str, Any]] = None) -> None:
         if callback:
@@ -793,7 +962,12 @@ def build_index(
     emit("start", 5, "正在读取配置与知识目录...")
     cfg_file = ensure_config_exists()
     cfg = config_io.load_config(cfg_file)
+    exclude_rules = config_io.get_exclude_rules(cfg_file)
+    custom_exclude_dirs = exclude_rules["exclude_dirs"]
+    custom_exclude_keywords = [k.lower() for k in exclude_rules["exclude_keywords"]]
+    builtin_sensitive_lower = [k.lower() for k in SENSITIVE_NAME_KEYWORDS]
 
+    is_retry_mode = bool(retry_files)
     sources: List[str] = []
     if cfg.has_section("KNOWLEDGE_SOURCES"):
         for _, v in cfg.items("KNOWLEDGE_SOURCES"):
@@ -801,9 +975,9 @@ def build_index(
             if v and os.path.exists(v):
                 sources.append(v)
 
-    if not sources:
-        err = "还没有可用的知识目录。请先在左侧选择本地文件夹或拖拽上传文件，再点击【扫描入库】。"
-        emit("error", 0, err)
+    if not sources and not is_retry_mode:
+        err = "还没有可用的知识目录。请先在左侧选择本地文件夹、使用常用区向导或拖拽上传文件，再点击【扫描入库】。"
+        emit("error", 0, err, {"scan_report": scan_report})
         return False, err
 
     chunk_size = cfg.getint("SYSTEM", "chunk_size", fallback=600)
@@ -819,50 +993,164 @@ def build_index(
     docs_file = get_docs_file()
     vectors_file = get_vectors_file()
 
-    emit("scanning", 12, f"发现 {len(sources)} 个有效知识目录，正在扫描文档变化...")
+    if is_cancelled():
+        scan_report["cancelled"] = True
+        msg = "扫描已安全取消（尚未修改已有本地索引）。"
+        emit("cancelled", 5, msg, {"cancelled": True, "processed": 0, "total": 0, "scan_report": scan_report})
+        return False, msg
+
+    if is_retry_mode:
+        emit("scanning", 12, f"正在准备重试 {len(retry_files or [])} 份失败文档...")
+    else:
+        emit("scanning", 12, f"发现 {len(sources)} 个有效知识目录，正在安全扫描文档变化（不跟随符号链接）...")
+
     candidate_files: List[Dict[str, Any]] = []
     seen_keys = set()
 
-    for s_path in sources:
-        for root, dirs, files in os.walk(s_path):
-            dirs[:] = [d for d in dirs if d not in IGNORE_DIRS and not d.startswith(".")]
-            for f in files:
-                ext = os.path.splitext(f)[1].lower()
-                if ext not in ALLOWED_EXTENSIONS:
-                    continue
-                fp = os.path.abspath(os.path.join(root, f))
-                try:
-                    st = os.stat(fp)
-                    if st.st_size > max_file_size or st.st_size < 1:
-                        continue
-                    if any(k in f.lower() for k in SENSITIVE_NAME_KEYWORDS):
-                        continue
-                    key = os.path.normcase(fp)
-                    if key in seen_keys:
-                        continue
-                    seen_keys.add(key)
-                    candidate_files.append(
-                        {
-                            "path": fp,
-                            "name": f,
-                            "ext": ext.lstrip("."),
-                            "folder": os.path.basename(root) or "知识库",
-                            "mtime": float(st.st_mtime),
-                            "size": int(st.st_size),
-                        }
-                    )
-                except OSError:
-                    continue
+    def _inspect_and_add_file(fp: str, file_name: str, folder_name: str) -> None:
+        ext = os.path.splitext(file_name)[1].lower()
+        if ext not in ALLOWED_EXTENSIONS:
+            return
+        try:
+            if os.path.islink(fp):
+                _record_skip(scan_report, "symlink_skipped", file_name, fp, "跳过符号链接文件（防循环与越界读取）")
+                return
+            st = os.stat(fp)
+        except PermissionError as e:
+            _record_failure(scan_report, file_name, fp, f"权限不足，无法访问文件：{e}")
+            return
+        except OSError as e:
+            _record_failure(scan_report, file_name, fp, f"文件无法读取或已损坏：{e}")
+            return
 
+        if st.st_size < 1:
+            _record_skip(scan_report, "empty", file_name, fp, "空文件（0 字节），已跳过")
+            return
+        if st.st_size > max_file_size:
+            mb = round(st.st_size / (1024 * 1024), 1)
+            lim_mb = round(max_file_size / (1024 * 1024), 1)
+            _record_skip(
+                scan_report,
+                "too_large",
+                file_name,
+                fp,
+                f"文件过大（{mb} MB > 上限 {lim_mb} MB），已自动跳过",
+            )
+            return
+
+        fn_low = file_name.lower()
+        hit_builtin = next((k for k in builtin_sensitive_lower if k in fn_low), None)
+        if hit_builtin is not None:
+            _record_skip(
+                scan_report,
+                "privacy_filtered",
+                file_name,
+                fp,
+                f"命中内置隐私文件名黑名单（{hit_builtin}），已自动跳过",
+            )
+            return
+        hit_custom = next((k for k in custom_exclude_keywords if k in fn_low), None)
+        if hit_custom is not None:
+            _record_skip(
+                scan_report,
+                "privacy_filtered",
+                file_name,
+                fp,
+                f"命中自定义排除关键词（{hit_custom}），已跳过",
+            )
+            return
+
+        key = os.path.normcase(fp)
+        if key in seen_keys:
+            return
+        seen_keys.add(key)
+        candidate_files.append(
+            {
+                "path": fp,
+                "name": file_name,
+                "ext": ext.lstrip("."),
+                "folder": folder_name or "知识库",
+                "mtime": float(st.st_mtime),
+                "size": int(st.st_size),
+            }
+        )
+
+    if is_retry_mode:
+        for raw_fp in retry_files or []:
+            if is_cancelled():
+                scan_report["cancelled"] = True
+                msg = "失败文件重试已安全取消（已有索引未受损）。"
+                emit("cancelled", 15, msg, {"cancelled": True, "processed": 0, "total": 0, "scan_report": scan_report})
+                return False, msg
+            fp = os.path.abspath(str(raw_fp))
+            _inspect_and_add_file(fp, os.path.basename(fp), os.path.basename(os.path.dirname(fp)) or "知识库")
+    else:
+        walk_errors: List[Tuple[str, str]] = []
+
+        def _on_walk_error(err: OSError) -> None:
+            bad_p = getattr(err, "filename", "") or ""
+            walk_errors.append((bad_p, str(err)))
+
+        for s_path in sources:
+            if is_cancelled():
+                scan_report["cancelled"] = True
+                msg = "目录遍历阶段已安全取消（已有本地索引保持完整未受损）。"
+                emit("cancelled", 15, msg, {"cancelled": True, "processed": 0, "total": 0, "scan_report": scan_report})
+                return False, msg
+
+            abs_source = os.path.abspath(s_path)
+            for root, dirs, files in os.walk(abs_source, followlinks=False, onerror=_on_walk_error):
+                if is_cancelled():
+                    scan_report["cancelled"] = True
+                    msg = "目录遍历阶段已安全取消（已有本地索引保持完整未受损）。"
+                    emit("cancelled", 18, msg, {"cancelled": True, "processed": 0, "total": 0, "scan_report": scan_report})
+                    return False, msg
+
+                kept_dirs: List[str] = []
+                for d in dirs:
+                    full_d = os.path.join(root, d)
+                    skip_dir, reason = _should_exclude_dir(d, full_d, abs_source, custom_exclude_dirs)
+                    if skip_dir:
+                        if reason == "symlink":
+                            _record_skip(scan_report, "symlink_skipped", d, full_d, "跳过符号链接目录（防死循环）")
+                        elif reason.startswith("custom:"):
+                            rule_txt = reason.split(":", 1)[1]
+                            _record_skip(
+                                scan_report,
+                                "excluded_dirs",
+                                d,
+                                full_d,
+                                f"命中自定义排除目录规则（{rule_txt}），已跳过",
+                            )
+                        else:
+                            scan_report["counts"]["excluded_dirs"] += 1
+                    else:
+                        kept_dirs.append(d)
+                dirs[:] = kept_dirs
+
+                folder_name = os.path.basename(root) or "知识库"
+                for f_idx, f in enumerate(files):
+                    if f_idx % 50 == 0 and is_cancelled():
+                        scan_report["cancelled"] = True
+                        msg = "目录遍历阶段已安全取消（已有本地索引保持完整未受损）。"
+                        emit("cancelled", 18, msg, {"cancelled": True, "processed": 0, "total": 0, "scan_report": scan_report})
+                        return False, msg
+                    fp = os.path.abspath(os.path.join(root, f))
+                    _inspect_and_add_file(fp, f, folder_name)
+
+        for bad_p, err_s in walk_errors:
+            _record_failure(scan_report, os.path.basename(bad_p) or bad_p or "目录", bad_p, f"目录权限不足或无法访问：{err_s}")
+
+    scan_report["discovered_files"] = len(candidate_files)
     emit(
         "scanning",
         22,
         f"扫描完成，发现 {len(candidate_files)} 份受支持文档，正在比对增量指纹...",
-        {"files_count": len(candidate_files)},
+        {"files_count": len(candidate_files), "scan_report": scan_report},
     )
     if not candidate_files:
-        err = "未在已关联目录中发现可解析文档（支持 PDF / DOCX / XLSX / XLS / MD / TXT / CSV / JSONL / YAML）。"
-        emit("error", 22, err)
+        err = "未在已关联目录中发现可解析文档（支持 PDF / DOCX / PPTX / XLSX / XLS / XMind / HTML / JSON / MD / TXT / CSV / JSONL / YAML）。"
+        emit("error", 22, err, {"scan_report": scan_report})
         return False, err
 
     conn = init_sqlite_db(db_file)
@@ -870,6 +1158,8 @@ def build_index(
     reused_files = 0
     parsed_files = 0
     removed_files = 0
+    processed_count = 0
+    cancelled_mid_run = False
 
     try:
         existing_rows = {
@@ -879,35 +1169,45 @@ def build_index(
             ).fetchall()
         }
 
-        current_paths = {item["path"] for item in candidate_files}
-        stale_paths = [p for p in existing_rows.keys() if p not in current_paths]
+        if not is_retry_mode and not is_cancelled():
+            current_paths = {item["path"] for item in candidate_files}
+            stale_paths = [p for p in existing_rows.keys() if p not in current_paths]
 
-        with conn:
-            for sp in stale_paths:
-                chunk_ids = [
-                    r["id"]
-                    for r in conn.execute("SELECT id FROM chunks WHERE file_path = ?", (sp,)).fetchall()
-                ]
-                for cid in chunk_ids:
-                    conn.execute("DELETE FROM chunks_fts WHERE rowid = ?", (cid,))
-                conn.execute("DELETE FROM chunks WHERE file_path = ?", (sp,))
-                conn.execute("DELETE FROM files WHERE file_path = ?", (sp,))
-                removed_files += 1
+            with conn:
+                for sp in stale_paths:
+                    chunk_ids = [
+                        r["id"]
+                        for r in conn.execute("SELECT id FROM chunks WHERE file_path = ?", (sp,)).fetchall()
+                    ]
+                    for cid in chunk_ids:
+                        conn.execute("DELETE FROM chunks_fts WHERE rowid = ?", (cid,))
+                    conn.execute("DELETE FROM chunks WHERE file_path = ?", (sp,))
+                    conn.execute("DELETE FROM files WHERE file_path = ?", (sp,))
+                    removed_files += 1
 
         total_files = len(candidate_files)
         for idx, item in enumerate(candidate_files, 1):
+            if is_cancelled():
+                cancelled_mid_run = True
+                break
+
             fp = item["path"]
             prev = existing_rows.get(fp)
             unchanged = False
             file_hash = ""
 
-            if prev is not None:
+            if prev is not None and not is_retry_mode and prev.get("status") != "error":
                 # 快速命中：mtime + size 完全未变则跳过哈希和解析
                 if abs(float(prev["mtime"]) - item["mtime"]) < 1e-6 and int(prev["size"]) == item["size"]:
                     unchanged = True
                     file_hash = prev["sha256"]
                 else:
-                    file_hash = compute_sha256(fp)
+                    try:
+                        file_hash = compute_sha256(fp)
+                    except OSError as e:
+                        _record_failure(scan_report, item["name"], fp, f"读取校验失败（可能权限不足）：{e}")
+                        processed_count = idx
+                        continue
                     if file_hash == prev["sha256"]:
                         unchanged = True
                         with conn:
@@ -918,11 +1218,20 @@ def build_index(
 
             if unchanged:
                 reused_files += 1
-                if prev and prev.get("warning"):
+                if prev and prev.get("status") == "scanned_pdf":
+                    w_txt = prev.get("warning") or "疑似扫描版无文本 PDF"
+                    warnings.append({"file_name": item["name"], "source": fp, "warning": w_txt})
+                    _record_skip(scan_report, "scanned_pdf", item["name"], fp, w_txt)
+                elif prev and prev.get("warning"):
                     warnings.append({"file_name": item["name"], "source": fp, "warning": prev["warning"]})
             else:
                 if not file_hash:
-                    file_hash = compute_sha256(fp)
+                    try:
+                        file_hash = compute_sha256(fp)
+                    except OSError as e:
+                        _record_failure(scan_report, item["name"], fp, f"读取失败（权限不足或文件不可读）：{e}")
+                        processed_count = idx
+                        continue
                 extracted = extract_document(fp)
                 parsed_files += 1
                 chunk_pairs = chunk_segments(
@@ -931,8 +1240,25 @@ def build_index(
                     overlap=chunk_overlap,
                     max_chunks_per_file=max_chunks_per_file,
                 )
-                status = "scanned_pdf" if extracted.is_scanned_pdf else ("indexed" if chunk_pairs else "empty")
-                warn_msg = extracted.warning or ""
+                if extracted.error:
+                    status = "error"
+                    _record_failure(scan_report, item["name"], fp, extracted.error)
+                elif extracted.is_scanned_pdf:
+                    status = "scanned_pdf"
+                    _record_skip(
+                        scan_report,
+                        "scanned_pdf",
+                        item["name"],
+                        fp,
+                        extracted.warning or "疑似扫描版无文本 PDF，需 OCR 后再入库",
+                    )
+                elif chunk_pairs:
+                    status = "indexed"
+                else:
+                    status = "empty"
+                    _record_skip(scan_report, "empty", item["name"], fp, "未提取到有效文本内容")
+
+                warn_msg = extracted.warning or extracted.error or ""
                 if warn_msg:
                     warnings.append({"file_name": item["name"], "source": fp, "warning": warn_msg})
 
@@ -983,6 +1309,7 @@ def build_index(
                         ),
                     )
 
+            processed_count = idx
             if idx % 10 == 0 or idx == total_files:
                 pct = 25 + int((idx / total_files) * 40)
                 emit(
@@ -998,24 +1325,45 @@ def build_index(
                     },
                 )
 
-        # 读取全量切片（按 id 排序），原子写入 documents.json
-        rows = conn.execute(
-            "SELECT id, file_path, file_name, category, location, chunk_index, content FROM chunks ORDER BY id ASC"
-        ).fetchall()
-        all_docs: List[Dict[str, Any]] = [
-            {
-                "chunk_id": int(r["id"]),
-                "category": r["category"],
-                "file_name": r["file_name"],
-                "source": r["file_path"],
-                "location": r["location"],
-                "chunk_index": int(r["chunk_index"]),
-                "content": r["content"],
-            }
-            for r in rows
-        ]
+        # 读取当前已提交的全量切片（无论完成还是取消，均保证 SQLite 与 documents.json 一致无损坏）
+        all_docs = _sync_documents_json_from_sqlite(conn, docs_file)
+        indexed_files_total = int(conn.execute("SELECT COUNT(*) FROM files WHERE chunk_count > 0").fetchone()[0])
     finally:
         conn.close()
+
+    scan_report["processed_files"] = processed_count
+    scan_report["indexed_files"] = indexed_files_total
+    scan_report["parsed_files"] = parsed_files
+    scan_report["reused_files"] = reused_files
+    scan_report["removed_files"] = removed_files
+
+    if cancelled_mid_run:
+        scan_report["cancelled"] = True
+        elapsed_ms = round((time.perf_counter() - t_start) * 1000, 1)
+        pct = 25 + int((processed_count / max(1, len(candidate_files))) * 40)
+        msg = (
+            f"扫描已安全取消（已处理 {processed_count}/{len(candidate_files)} 份，"
+            f"当前保留 {len(all_docs)} 条有效检索切片，已有索引保持完整未受损）。"
+        )
+        emit(
+            "cancelled",
+            pct,
+            msg,
+            {
+                "cancelled": True,
+                "processed": processed_count,
+                "total": len(candidate_files),
+                "files": indexed_files_total,
+                "chunks": len(all_docs),
+                "parsed_files": parsed_files,
+                "reused_files": reused_files,
+                "removed_files": removed_files,
+                "warnings": warnings,
+                "scan_report": scan_report,
+                "elapsed_ms": elapsed_ms,
+            },
+        )
+        return False, msg
 
     if not all_docs:
         if warnings:
@@ -1023,13 +1371,12 @@ def build_index(
             err = f"未提取到可检索文本切片。提示：{first_w}"
         else:
             err = "未提取到有效文本内容，请检查文档是否为空或纯图片扫描件。"
-        emit("error", 65, err, {"warnings": warnings})
+        emit("error", 65, err, {"warnings": warnings, "scan_report": scan_report})
         return False, err
 
     emit("saving", 70, f"SQLite FTS5 全文索引已就绪（共 {len(all_docs)} 条切片），正在写入元数据...")
-    _atomic_write_json(docs_file, all_docs)
 
-    # 可选向量建库（若本地向量模型可用或允许下载，则增量复用旧向量，失败也不阻断本地直搜）
+    # 可选向量建库（若本地向量模型可用或允许下载，则增量计算；支持取消信号，失败也不阻断本地直搜）
     vector_ready = False
     matrix_shape = [0, 0]
     if want_vector:
@@ -1038,22 +1385,48 @@ def build_index(
 
             can_load = is_local_embed_model_cached() or (not strict_offline)
             if can_load:
-                emit("embedding", 75, "正在检查本地向量引擎 (BAAI/bge-small-zh-v1.5)...")
-                # 若旧文档与旧向量存在，构建文本内容指纹复用表
-                old_vec_map: Dict[str, np.ndarray] = {}
-                if docs_file.exists() and vectors_file.exists():
-                    try:
-                        # 只有在需要增量计算时尝试复用
-                        pass
-                    except Exception:
-                        pass
+                if is_cancelled():
+                    scan_report["cancelled"] = True
+                    msg = f"扫描已在向量化前安全取消（已保留 {len(all_docs)} 条 SQLite 全文索引切片）。"
+                    emit(
+                        "cancelled",
+                        72,
+                        msg,
+                        {
+                            "cancelled": True,
+                            "processed": processed_count,
+                            "total": len(candidate_files),
+                            "files": indexed_files_total,
+                            "chunks": len(all_docs),
+                            "scan_report": scan_report,
+                        },
+                    )
+                    return False, msg
 
+                emit("embedding", 75, "正在检查本地向量引擎 (BAAI/bge-small-zh-v1.5)...")
                 embed_model = load_embed_model(allow_download=not strict_offline)
                 texts = [d["content"] for d in all_docs]
                 vectors_list: List[Any] = []
                 batch_size = 128
                 total_batches = max(1, (len(texts) + batch_size - 1) // batch_size)
                 for b_idx, start_i in enumerate(range(0, len(texts), batch_size), 1):
+                    if is_cancelled():
+                        scan_report["cancelled"] = True
+                        msg = f"扫描已在向量化阶段安全取消（已保留 {len(all_docs)} 条 SQLite 全文索引切片，索引完整可用）。"
+                        emit(
+                            "cancelled",
+                            75 + int(((b_idx - 1) / total_batches) * 20),
+                            msg,
+                            {
+                                "cancelled": True,
+                                "processed": processed_count,
+                                "total": len(candidate_files),
+                                "files": indexed_files_total,
+                                "chunks": len(all_docs),
+                                "scan_report": scan_report,
+                            },
+                        )
+                        return False, msg
                     batch = texts[start_i : start_i + batch_size]
                     vectors_list.extend(list(embed_model.embed(batch)))
                     pct = 75 + int((b_idx / total_batches) * 20)
@@ -1081,7 +1454,16 @@ def build_index(
 
     elapsed_ms = round((time.perf_counter() - t_start) * 1000, 1)
     mode_desc = "FTS5 关键词 + 本地向量混合索引" if vector_ready else "纯本地 SQLite FTS5 极速索引"
-    warn_suffix = f"（发现 {len(warnings)} 份文档提示，如扫描版 PDF）" if warnings else ""
+    issue_parts = []
+    if scan_report["counts"]["scanned_pdf"]:
+        issue_parts.append(f"扫描版 PDF {scan_report['counts']['scanned_pdf']} 份")
+    if scan_report["counts"]["too_large"]:
+        issue_parts.append(f"过大跳过 {scan_report['counts']['too_large']} 份")
+    if scan_report["counts"]["privacy_filtered"]:
+        issue_parts.append(f"敏感词过滤 {scan_report['counts']['privacy_filtered']} 份")
+    if scan_report["counts"]["error"]:
+        issue_parts.append(f"读取失败 {scan_report['counts']['error']} 份")
+    warn_suffix = f"（{'，'.join(issue_parts)}）" if issue_parts else ""
     msg = (
         f"建库完成（{mode_desc}，耗时 {elapsed_ms} ms）：共 {len(candidate_files)} 份文档、"
         f"{len(all_docs)} 条切片（新解析 {parsed_files}、复用 {reused_files}、清理 {removed_files}）{warn_suffix}。"
@@ -1099,6 +1481,7 @@ def build_index(
             "vector_ready": vector_ready,
             "matrix": matrix_shape,
             "warnings": warnings,
+            "scan_report": scan_report,
             "elapsed_ms": elapsed_ms,
         },
     )

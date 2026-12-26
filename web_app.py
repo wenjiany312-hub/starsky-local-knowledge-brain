@@ -56,12 +56,14 @@ FAVICON_SVG = (
 # 扫描状态管理
 _is_indexing = False
 _scan_lock = threading.Lock()
+_scan_cancel_event = threading.Event()
 _scan_progress: Dict[str, Any] = {
     "status": "idle",
     "percent": 0,
     "message": "就绪",
     "data": {},
 }
+_last_scan_report: Dict[str, Any] = {}
 _scan_logs: List[str] = []
 
 
@@ -81,12 +83,15 @@ def _atomic_write_json(path: Path, data: Any) -> None:
 
 
 def _on_scan_progress(status: str, percent: int, msg: str, data: Dict[str, Any] | None = None) -> None:
-    global _scan_progress, _scan_logs
+    global _scan_progress, _scan_logs, _last_scan_report
+    payload = data or {}
+    if isinstance(payload.get("scan_report"), dict):
+        _last_scan_report = payload["scan_report"]
     _scan_progress = {
         "status": status,
         "percent": percent,
         "message": msg,
-        "data": data or {},
+        "data": payload,
     }
     t_str = time.strftime("%H:%M:%S")
     _scan_logs.append(f"[{t_str}] {msg}")
@@ -94,18 +99,25 @@ def _on_scan_progress(status: str, percent: int, msg: str, data: Dict[str, Any] 
         _scan_logs = _scan_logs[-120:]
 
 
-def _bg_scan_worker() -> None:
+def _bg_scan_worker(retry_files: List[str] | None = None) -> None:
     global _is_indexing
     try:
         _on_scan_progress("start", 5, "正在启动增量文档扫描与建库线程...")
-        success, msg = indexer.build_index(_on_scan_progress)
-        if success:
+        success, msg = indexer.build_index(
+            _on_scan_progress,
+            cancel_event=_scan_cancel_event,
+            retry_files=retry_files,
+        )
+        if success or _scan_progress.get("status") == "cancelled" or _scan_cancel_event.is_set():
             try:
                 engine.load()
             except Exception:
                 pass
+            if not success and _scan_progress.get("status") != "cancelled":
+                _on_scan_progress("cancelled", int(_scan_progress.get("percent") or 0), msg, _scan_progress.get("data"))
         else:
-            _on_scan_progress("error", 0, msg)
+            if _scan_progress.get("status") != "error":
+                _on_scan_progress("error", 0, msg, _scan_progress.get("data"))
     except Exception as e:
         _on_scan_progress("error", 0, f"扫描建库异常：{e}")
     finally:
@@ -165,6 +177,23 @@ def get_system_info():
     upload_dir = get_upload_dir()
     upload_dir.mkdir(parents=True, exist_ok=True)
 
+    # 优先从已建库 SQLite 统计每个知识源的已索引文档数，避免每次刷新对大盘符全盘递归遍历
+    indexed_file_paths: List[str] = []
+    db_file = get_db_file()
+    if db_file.exists():
+        try:
+            conn = sqlite3.connect(str(db_file))
+            try:
+                indexed_file_paths = [
+                    os.path.normcase(os.path.abspath(r[0]))
+                    for r in conn.execute("SELECT file_path FROM files").fetchall()
+                    if r and r[0]
+                ]
+            finally:
+                conn.close()
+        except Exception:
+            indexed_file_paths = []
+
     sources = []
     if cfg.has_section("KNOWLEDGE_SOURCES"):
         for k, v in cfg.items("KNOWLEDGE_SOURCES"):
@@ -174,14 +203,29 @@ def get_system_info():
             exists = os.path.exists(v)
             doc_cnt = 0
             if exists:
-                try:
-                    for root, dirs, files in os.walk(v):
-                        dirs[:] = [d for d in dirs if d not in indexer.IGNORE_DIRS and not d.startswith(".")]
-                        for fl in files:
-                            if os.path.splitext(fl)[1].lower() in security_utils.ALLOWED_EXTENSIONS:
-                                doc_cnt += 1
-                except OSError:
-                    pass
+                norm_root = os.path.normcase(os.path.abspath(v))
+                prefix = norm_root if norm_root.endswith(os.sep) else norm_root + os.sep
+                doc_cnt = sum(1 for p in indexed_file_paths if p == norm_root or p.startswith(prefix))
+                if doc_cnt == 0 and not indexed_file_paths:
+                    # 首次尚未建库时仅做轻量有限探测（不跟随符号链接，上限 200 目录防止卡死）
+                    try:
+                        walked_dirs = 0
+                        for root, dirs, files in os.walk(v, followlinks=False):
+                            walked_dirs += 1
+                            if walked_dirs > 200:
+                                break
+                            dirs[:] = [
+                                d
+                                for d in dirs
+                                if d.lower() not in indexer.IGNORE_DIRS_LOWER
+                                and not d.startswith(".")
+                                and not os.path.islink(os.path.join(root, d))
+                            ]
+                            for fl in files:
+                                if os.path.splitext(fl)[1].lower() in security_utils.ALLOWED_EXTENSIONS:
+                                    doc_cnt += 1
+                    except OSError:
+                        pass
             sources.append(
                 {
                     "id": k,
@@ -193,6 +237,7 @@ def get_system_info():
             )
 
     port = cfg.getint("SYSTEM", "port", fallback=8000)
+    exclude_rules = config_io.get_exclude_rules(cfg_file)
     return {
         "ai_model": model_cfg,
         "boundary": model_cfg["boundary"],
@@ -204,6 +249,8 @@ def get_system_info():
             "type": "本地 SQLite FTS5 全文检索 + 可选 ONNX 语义向量混合引擎",
         },
         "knowledge_sources": sources,
+        "exclude_rules": exclude_rules,
+        "last_scan_report": _last_scan_report,
         "upload_dir": str(upload_dir),
         "data_dir": str(get_data_dir()),
         "port": port,
@@ -549,29 +596,157 @@ async def upload_files_api(files: List[UploadFile] = File(...)):
 
 
 @app.post("/api/scan")
-def trigger_scan_api():
+async def trigger_scan_api(req: Request):
     global _is_indexing
+    retry_files: List[str] | None = None
+    try:
+        raw_body = await req.body()
+        if raw_body:
+            body = json.loads(raw_body.decode("utf-8"))
+            if isinstance(body, dict):
+                if isinstance(body.get("retry_files"), list) and body["retry_files"]:
+                    retry_files = [str(p) for p in body["retry_files"] if str(p).strip()]
+                elif body.get("retry_failed"):
+                    rf = _last_scan_report.get("retryable_files") if isinstance(_last_scan_report, dict) else []
+                    if rf:
+                        retry_files = list(rf)
+    except Exception:
+        retry_files = None
+
     with _scan_lock:
         if _is_indexing:
             return {"status": "already_running", "message": "增量扫描任务正在运行中，请稍候"}
+        _scan_cancel_event.clear()
+        _scan_logs.clear()
         _is_indexing = True
-        threading.Thread(target=_bg_scan_worker, daemon=True).start()
-        return {"status": "started", "message": "已启动本地文档增量扫描与建库"}
+        threading.Thread(target=_bg_scan_worker, args=(retry_files,), daemon=True).start()
+        msg = (
+            f"已启动 {len(retry_files)} 份失败文档重试扫描"
+            if retry_files
+            else "已启动本地文档增量扫描与建库"
+        )
+        return {"status": "started", "retry_mode": bool(retry_files), "message": msg}
+
+
+@app.post("/api/scan/cancel")
+def cancel_scan_api():
+    with _scan_lock:
+        if not _is_indexing:
+            return {"status": "idle", "cancelled": False, "message": "当前没有正在运行的扫描任务"}
+        _scan_cancel_event.set()
+        _on_scan_progress(
+            "cancelling",
+            int(_scan_progress.get("percent") or 0),
+            "已收到取消指令，正在安全收尾当前文件（绝不损坏已有索引）...",
+            _scan_progress.get("data"),
+        )
+        return {
+            "status": "cancelling",
+            "cancelled": True,
+            "message": "已发送取消信号，正在安全中止扫描...",
+        }
 
 
 @app.get("/api/scan/progress")
 def get_scan_progress_api():
     return {
         "is_indexing": _is_indexing,
+        "cancel_requested": _scan_cancel_event.is_set(),
         "progress": _scan_progress,
+        "scan_report": _last_scan_report,
         "logs": _scan_logs[-40:],
     }
+
+
+@app.get("/api/sources/candidates")
+def get_source_candidates_api(custom_candidates: str | None = None):
+    """安全返回常见用户资料区与非系统数据盘候选（绝不递归遍历未勾选目录）。"""
+    parsed_custom = None
+    if custom_candidates is not None and custom_candidates.strip():
+        try:
+            loaded = json.loads(custom_candidates)
+            if isinstance(loaded, list):
+                parsed_custom = loaded
+            else:
+                raise HTTPException(status_code=400, detail="custom_candidates 必须是 JSON 数组")
+        except HTTPException:
+            raise
+        except Exception:
+            parsed_custom = [p.strip() for p in custom_candidates.split(",") if p.strip()]
+
+    res = security_utils.discover_roots(custom_candidates=parsed_custom)
+    res["default_ignored_dirs"] = sorted(indexer.IGNORE_DIRS)
+    res["default_sensitive_keywords"] = list(indexer.SENSITIVE_NAME_KEYWORDS)
+    return res
+
+
+@app.get("/api/config/excludes")
+def get_exclude_rules_api():
+    cfg_file = ensure_config_exists()
+    rules = config_io.get_exclude_rules(cfg_file)
+    return {
+        "exclude_dirs": rules["exclude_dirs"],
+        "exclude_keywords": rules["exclude_keywords"],
+        "builtin_ignore_dirs": sorted(indexer.IGNORE_DIRS),
+        "builtin_sensitive_keywords": list(indexer.SENSITIVE_NAME_KEYWORDS),
+    }
+
+
+@app.post("/api/config/excludes")
+async def save_exclude_rules_api(req: Request):
+    try:
+        body = await req.json()
+        exclude_dirs = body.get("exclude_dirs", [])
+        exclude_keywords = body.get("exclude_keywords", [])
+        saved = config_io.save_exclude_rules(get_config_file(), exclude_dirs, exclude_keywords)
+        return {
+            "status": "ok",
+            "message": f"排除规则已保存（排除目录 {len(saved['exclude_dirs'])} 条，排除关键词 {len(saved['exclude_keywords'])} 条）",
+            "exclude_dirs": saved["exclude_dirs"],
+            "exclude_keywords": saved["exclude_keywords"],
+        }
+    except Exception as e:
+        return JSONResponse({"status": "error", "message": str(e)}, status_code=500)
 
 
 @app.post("/api/config/sources")
 async def update_sources_api(req: Request):
     try:
         body = await req.json()
+        raw_paths = body.get("paths")
+        if isinstance(raw_paths, list):
+            added: List[str] = []
+            existed: List[str] = []
+            rejected: List[Dict[str, str]] = []
+            for p_item in raw_paths:
+                p_str = str(p_item or "").strip()
+                if not p_str:
+                    continue
+                expanded = os.path.abspath(os.path.expanduser(p_str))
+                if not os.path.exists(expanded) or not os.path.isdir(expanded):
+                    rejected.append({"path": p_str, "reason": "目录不存在或不是文件夹"})
+                    continue
+                result = config_io.upsert_source(get_config_file(), expanded)
+                if result == "added":
+                    added.append(expanded)
+                else:
+                    existed.append(expanded)
+            if not added and not existed and rejected:
+                return JSONResponse(
+                    {"status": "error", "message": "所选路径均不存在或不是有效文件夹", "rejected": rejected},
+                    status_code=400,
+                )
+            msg = f"批量关联完成：新增 {len(added)} 个目录，已存在 {len(existed)} 个"
+            if rejected:
+                msg += f"，跳过无效路径 {len(rejected)} 个"
+            return {
+                "status": "ok",
+                "added": added,
+                "existed": existed,
+                "rejected": rejected,
+                "message": msg,
+            }
+
         new_path = str(body.get("path") or "").strip()
         if not new_path:
             return JSONResponse({"status": "error", "message": "路径不能为空"}, status_code=400)

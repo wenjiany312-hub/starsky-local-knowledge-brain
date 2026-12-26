@@ -4,9 +4,11 @@ from __future__ import annotations
 import os
 import platform
 import re
+import string
 import subprocess
+import sys
 from pathlib import Path
-from typing import Iterable, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 import config_io
 from app_paths import get_upload_dir
@@ -209,3 +211,227 @@ def pick_folder_native() -> Tuple[bool, str, str]:
         return False, "", "选择文件夹超时，请重试"
     except Exception as e:
         return False, "", f"选择文件夹失败：{e}"
+
+
+MACOS_EXCLUDED_VOLUME_NAMES = {
+    "macintosh hd",
+    "macintosh hd - data",
+    "preboot",
+    "vm",
+    "recovery",
+    "update",
+    "xarts",
+    "iscpreboot",
+    "hardware",
+    "timemachine",
+    "time machine",
+    "backups",
+}
+
+DEFAULT_CANDIDATE_SAFETY_TIP = (
+    "仅检测目录是否存在，绝不预扫描未勾选内容；正式扫描时自动跳过系统目录、隐藏缓存目录、符号链接与隐私敏感词文件。"
+)
+
+
+def _is_macos_system_or_tm_volume(vol_name: str, vol_path: Path) -> bool:
+    low = (vol_name or "").strip().lower()
+    if not low or low.startswith("."):
+        return True
+    if low in MACOS_EXCLUDED_VOLUME_NAMES:
+        return True
+    if "time machine" in low or "timemachine" in low or low.startswith("com.apple."):
+        return True
+    try:
+        if os.path.islink(vol_path) and os.path.realpath(vol_path) == "/":
+            return True
+    except OSError:
+        return True
+    return False
+
+
+def discover_roots(
+    platform_name: Optional[str] = None,
+    home_dir: Optional[Path | str] = None,
+    volumes_dir: Optional[Path | str] = None,
+    custom_candidates: Optional[List[Any]] = None,
+    windows_drives: Optional[Iterable[str]] = None,
+    configured_sources: Optional[Iterable[str]] = None,
+) -> Dict[str, Any]:
+    """安全发现常见用户资料区与非系统数据盘/外置卷候选路径。
+
+    绝对安全红线：
+    - 仅执行 os.path.exists / os.path.isdir（以及 /Volumes 顶层单层目录名列举）；
+    - 严禁对任何候选目录执行 os.walk、rglob 或文件数量统计。
+    """
+    plat = (platform_name if platform_name is not None else sys.platform).lower()
+    home = Path(home_dir) if home_dir is not None else Path.home()
+
+    existing_sources = configured_sources if configured_sources is not None else config_io.list_sources()
+    norm_configured = {
+        os.path.normcase(os.path.abspath(os.path.expanduser(s)))
+        for s in existing_sources
+        if (s or "").strip()
+    }
+
+    candidates: List[Dict[str, Any]] = []
+    seen_paths = set()
+
+    def _append_candidate(
+        cid: str,
+        name: str,
+        path_str: str,
+        category: str,
+        recommended: bool = True,
+        safety_tip: str = DEFAULT_CANDIDATE_SAFETY_TIP,
+        exists_override: Optional[bool] = None,
+    ) -> None:
+        raw_p = (path_str or "").strip()
+        if not raw_p:
+            return
+        norm_key = os.path.normcase(raw_p)
+        if norm_key in seen_paths:
+            return
+        seen_paths.add(norm_key)
+        exists = bool(exists_override) if exists_override is not None else (os.path.exists(raw_p) and os.path.isdir(raw_p))
+        already_cfg = False
+        try:
+            already_cfg = os.path.normcase(os.path.abspath(raw_p)) in norm_configured
+        except Exception:
+            already_cfg = norm_key in norm_configured
+        candidates.append(
+            {
+                "id": cid,
+                "name": name,
+                "path": raw_p,
+                "category": category,
+                "exists": exists,
+                "recommended": recommended,
+                "already_configured": already_cfg,
+                "safety_tip": safety_tip,
+            }
+        )
+
+    if custom_candidates is not None:
+        for idx, item in enumerate(custom_candidates, 1):
+            if isinstance(item, str):
+                p_str = item.strip()
+                label = os.path.basename(p_str.rstrip("/\\")) or p_str
+                _append_candidate(
+                    cid=f"custom_{idx}",
+                    name=label,
+                    path_str=p_str,
+                    category="custom",
+                    recommended=True,
+                )
+            elif isinstance(item, dict):
+                p_str = str(item.get("path") or "").strip()
+                if not p_str:
+                    continue
+                label = str(item.get("name") or os.path.basename(p_str.rstrip("/\\")) or p_str)
+                _append_candidate(
+                    cid=str(item.get("id") or f"custom_{idx}"),
+                    name=label,
+                    path_str=p_str,
+                    category=str(item.get("category") or "custom"),
+                    recommended=bool(item.get("recommended", True)),
+                    safety_tip=str(item.get("safety_tip") or DEFAULT_CANDIDATE_SAFETY_TIP),
+                    exists_override=item.get("exists") if "exists" in item else None,
+                )
+        sys_warning = (
+            "不建议直接扫描系统根目录（如 C:\\ 或 /）；请仅勾选包含个人工作文档的目录或数据盘。"
+        )
+    elif plat == "darwin":
+        common_items = [
+            ("desktop", "桌面 (Desktop)", home / "Desktop"),
+            ("documents", "文稿 (Documents)", home / "Documents"),
+            ("downloads", "下载 (Downloads)", home / "Downloads"),
+        ]
+        for cid, label, p in common_items:
+            _append_candidate(cid, label, str(p), "user_common", recommended=True)
+
+        vol_root = Path(volumes_dir) if volumes_dir is not None else Path("/Volumes")
+        if vol_root.exists() and vol_root.is_dir():
+            try:
+                entries = sorted(os.listdir(vol_root))
+            except OSError:
+                entries = []
+            for vname in entries:
+                vpath = vol_root / vname
+                if _is_macos_system_or_tm_volume(vname, vpath):
+                    continue
+                if os.path.exists(vpath) and os.path.isdir(vpath):
+                    _append_candidate(
+                        cid=f"volume_{vname}",
+                        name=f"外置卷 · {vname}",
+                        path_str=str(vpath),
+                        category="external_volume",
+                        recommended=False,
+                        safety_tip=(
+                            "外置数据盘仅列出卷根路径（绝不预遍历）；勾选扫描时将自动跳过系统目录、隐藏缓存目录与敏感词文件。"
+                        ),
+                        exists_override=True,
+                    )
+        sys_warning = "已自动屏蔽系统主盘与 Time Machine 备份卷；不建议直接扫描 / 根目录或 ~/Library 系统目录。"
+    elif plat.startswith("win"):
+        common_items = [
+            ("desktop", "桌面 (Desktop)", os.path.join(str(home), "Desktop")),
+            ("documents", "文档 (Documents)", os.path.join(str(home), "Documents")),
+            ("downloads", "下载 (Downloads)", os.path.join(str(home), "Downloads")),
+        ]
+        for cid, label, p_str in common_items:
+            _append_candidate(cid, label, p_str, "user_common", recommended=True)
+
+        if windows_drives is not None:
+            for d in windows_drives:
+                d_str = str(d).strip()
+                if not d_str:
+                    continue
+                if len(d_str) == 1 and d_str.isalpha():
+                    d_str = f"{d_str.upper()}:\\"
+                if d_str.upper().startswith("C:"):
+                    continue
+                _append_candidate(
+                    cid=f"drive_{d_str[0].lower()}",
+                    name=f"数据盘 ({d_str})",
+                    path_str=d_str,
+                    category="data_drive",
+                    recommended=False,
+                    safety_tip=(
+                        "非系统数据盘；扫描时将自动跳过 $RECYCLE.BIN、System Volume Information、Windows、Program Files、缓存目录及隐私敏感词文件。"
+                    ),
+                    exists_override=True,
+                )
+        else:
+            for letter in string.ascii_uppercase[3:]:  # D - Z
+                drive_root = f"{letter}:\\"
+                if os.path.exists(drive_root) and os.path.isdir(drive_root):
+                    _append_candidate(
+                        cid=f"drive_{letter.lower()}",
+                        name=f"数据盘 ({drive_root})",
+                        path_str=drive_root,
+                        category="data_drive",
+                        recommended=False,
+                        safety_tip=(
+                            "非系统数据盘；扫描时将自动跳过 $RECYCLE.BIN、System Volume Information、Windows、Program Files、缓存目录及隐私敏感词文件。"
+                        ),
+                        exists_override=True,
+                    )
+        sys_warning = "不建议直接扫描 C:\\ 系统根目录（系统文件庞大且受权限保护），请优先勾选桌面/文档/下载或 D:\\–Z:\\ 数据盘。"
+    else:
+        for cid, label, p in [
+            ("desktop", "桌面 (Desktop)", home / "Desktop"),
+            ("documents", "文档 (Documents)", home / "Documents"),
+            ("downloads", "下载 (Downloads)", home / "Downloads"),
+        ]:
+            _append_candidate(cid, label, str(p), "user_common", recommended=True)
+        sys_warning = "不建议直接扫描 / 系统根目录，请优先勾选个人工作文档目录。"
+
+    return {
+        "platform": plat,
+        "safety_notice": (
+            "本向导仅检测候选目录是否存在（绝不对未勾选目录执行递归遍历或文件统计）；"
+            "扫描时默认自动跳过系统目录、隐藏与缓存目录、符号链接及敏感词文件。"
+        ),
+        "system_root_warning": sys_warning,
+        "candidates": candidates,
+    }

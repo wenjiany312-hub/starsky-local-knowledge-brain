@@ -1536,6 +1536,154 @@
     .export-option strong { display: block; font-size: 13px; margin-bottom: 2px; }
     .export-option span { font-size: 11.5px; color: var(--ink-secondary); }
 
+    /* 常用区 / 盘符安全向导 & 扫描明细 */
+    .source-actions .btn-wizard {
+      grid-column: 1 / -1;
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .source-actions .btn-wizard:hover {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .progress-actions-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .scan-report-box {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .scan-report-box.visible { display: flex; }
+    .scan-report-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .scan-pill {
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      border: 1px solid var(--border);
+    }
+    .scan-pill.warn { background: var(--amber-bg); color: var(--amber-ink); border-color: var(--amber-border); }
+    .scan-pill.err { background: var(--red-bg); color: var(--red-ink); border-color: var(--red-border); }
+    .scan-report-list {
+      max-height: 110px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .scan-report-item {
+      font-size: 11px;
+      line-height: 1.4;
+      padding: 4px 6px;
+      border-radius: 6px;
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      word-break: break-all;
+    }
+    .scan-report-item strong { color: var(--ink); }
+    .wizard-safety-banner {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--green-border);
+      background: var(--green-bg);
+      color: var(--green-ink);
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+    .wizard-warn-banner {
+      padding: 8px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--amber-border);
+      background: var(--amber-bg);
+      color: var(--amber-ink);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .wizard-group-title {
+      font-size: 12.5px;
+      font-weight: 650;
+      color: var(--ink);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .wizard-candidate-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .wizard-candidate-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      cursor: pointer;
+      transition: border-color 0.14s, background 0.14s;
+    }
+    .wizard-candidate-item:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .wizard-candidate-item.disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .wizard-candidate-item input[type="checkbox"] {
+      margin-top: 3px;
+      accent-color: var(--accent);
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+    .wizard-cand-info { flex: 1; min-width: 0; }
+    .wizard-cand-top {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .wizard-cand-path {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      font-family: var(--font-mono);
+      word-break: break-all;
+      margin-top: 2px;
+    }
+    .wizard-cand-tip {
+      font-size: 11px;
+      color: var(--ink-secondary);
+      margin-top: 3px;
+    }
+    .wizard-excludes-box {
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
     /* Toast 通知 */
     .toast-stack {
       position: fixed;
@@ -1682,6 +1830,7 @@
         <div class="source-actions">
           <button type="button" class="btn btn-sm" id="btnPickFolder">📂 选择文件夹</button>
           <button type="button" class="btn btn-sm" id="btnManualFolder">＋ 粘贴路径</button>
+          <button type="button" class="btn btn-sm btn-wizard" id="btnScanWizard">🧭 常用区 / 盘符向导</button>
         </div>
         <div class="scan-btn-wrap">
           <button type="button" class="btn btn-primary btn-sm" id="btnStartScan">🔄 增量扫描入库</button>
@@ -1701,7 +1850,19 @@
           <div class="progress-bar-bg">
             <div class="progress-bar-fill" id="scanProgressBar"></div>
           </div>
+          <div class="progress-actions-row">
+            <span id="scanProgressMeta" style="font-size:11px;color:var(--ink-muted)">增量指纹校验中</span>
+            <button type="button" class="btn btn-xs btn-danger" id="btnCancelScan" style="display:none">⏹ 取消扫描</button>
+          </div>
           <div class="scan-log-tail" id="scanLogTail"></div>
+          <div class="scan-report-box" id="scanReportBox">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+              <strong style="font-size:11.5px">跳过 / 失败明细摘要</strong>
+              <button type="button" class="btn btn-xs" id="btnRetryFailedScan" style="display:none">🔁 重试失败</button>
+            </div>
+            <div class="scan-report-pills" id="scanReportPills"></div>
+            <div class="scan-report-list" id="scanReportList"></div>
+          </div>
         </div>
 
         <div class="source-list" id="configuredSourcesList"></div>
@@ -2037,6 +2198,7 @@
             <div class="form-label">
               <span>已关联知识库目录</span>
               <div style="display:flex;gap:6px">
+                <button type="button" class="btn btn-xs" id="btnSettingsOpenWizard">🧭 常用区向导</button>
                 <button type="button" class="btn btn-xs" id="btnSettingsPickFolder">📂 选择文件夹</button>
                 <button type="button" class="btn btn-primary btn-xs" id="btnSettingsScanNow">🔄 立即扫描</button>
               </div>
@@ -2049,6 +2211,67 @@
         <button type="button" class="btn" id="btnTestModel">测试连接</button>
         <button type="button" class="btn" data-close-modal="settingsModal">关闭</button>
         <button type="button" class="btn btn-primary" id="btnSaveModelCfg">保存档位并应用</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 常用区 / 数据盘安全勾选向导 Modal -->
+  <div class="modal-backdrop" id="scanWizardModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>🧭 常用区 / 数据盘安全勾选向导</h2>
+        <button type="button" class="icon-btn" data-close-modal="scanWizardModal">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:14px">
+        <div class="wizard-safety-banner" id="wizardSafetyNotice">
+          🛡️ 本向导仅检测候选目录是否存在，绝不对未勾选目录做递归扫描；正式扫描时自动跳过系统目录、隐藏缓存目录、符号链接与隐私敏感词文件。
+        </div>
+        <div class="wizard-warn-banner" id="wizardSystemWarning" style="display:none"></div>
+
+        <div>
+          <div class="wizard-group-title">
+            <span>📁 常见用户资料区</span>
+            <span style="font-size:11px;font-weight:400;color:var(--ink-muted)">仅扫描你勾选的目录</span>
+          </div>
+          <div class="wizard-candidate-list" id="wizardCommonList">
+            <div class="empty-hint" style="padding:14px">正在检测候选项...</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="wizard-group-title">
+            <span>💽 非系统数据盘 / 外置卷</span>
+            <span style="font-size:11px;font-weight:400;color:var(--ink-muted)">自动屏蔽系统主盘与备份卷</span>
+          </div>
+          <div class="wizard-candidate-list" id="wizardDrivesList"></div>
+        </div>
+
+        <div class="wizard-excludes-box">
+          <div class="wizard-group-title" style="margin-bottom:0">
+            <span>🚫 自定义排除规则（持久化至 config.ini）</span>
+            <button type="button" class="btn btn-xs" id="btnWizardSaveExcludes">仅保存排除规则</button>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="wizardExcludeDirs">排除文件夹名或路径片段（逗号分隔）</label>
+            <input type="text" class="field-input" id="wizardExcludeDirs" placeholder="如 Cache, 临时素材, archive/old, 个人照片">
+            <span class="form-hint" id="wizardBuiltinDirsHint">系统内置已自动跳过：Windows / Program Files / AppData / Library / System / Applications / .git / node_modules 等。</span>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="wizardExcludeKeywords">额外排除的文件名敏感词（逗号分隔）</label>
+            <input type="text" class="field-input" id="wizardExcludeKeywords" placeholder="如 机密, 工资条, 银行卡, 身份证">
+            <span class="form-hint" id="wizardBuiltinKwHint">内置默认已过滤：借款、流水、对账单、发票、社保、密码、合同公章。</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink-secondary);cursor:pointer">
+          <input type="checkbox" id="wizardAutoScan" checked style="accent-color:var(--accent)">
+          <span>关联后立即启动增量扫描</span>
+        </label>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="btn" data-close-modal="scanWizardModal">取消</button>
+          <button type="button" class="btn btn-primary" id="btnWizardConfirm">确认关联并保存规则</button>
+        </div>
       </div>
     </div>
   </div>
@@ -2786,21 +3009,104 @@
         }
       });
 
-      // --- 扫描与上传 ---
-      async function triggerScan() {
+      // --- 扫描、取消与明细摘要 ---
+      let lastScanReport = null;
+
+      function renderScanReportSummary(report) {
+        const box = $("scanReportBox");
+        const pills = $("scanReportPills");
+        const list = $("scanReportList");
+        const retryBtn = $("btnRetryFailedScan");
+        if (!report || !report.counts) {
+          box.classList.remove("visible");
+          return;
+        }
+        lastScanReport = report;
+        const c = report.counts || {};
+        const skipped = report.skipped || [];
+        const failed = report.failed || [];
+        const retryable = report.retryable_files || [];
+        const totalIssues =
+          (c.too_large || 0) +
+          (c.scanned_pdf || 0) +
+          (c.privacy_filtered || 0) +
+          (c.error || 0) +
+          (c.symlink_skipped || 0);
+
+        if (!totalIssues && !report.cancelled && !skipped.length && !failed.length) {
+          box.classList.remove("visible");
+          return;
+        }
+
+        box.classList.add("visible");
+        pills.textContent = "";
+        list.textContent = "";
+
+        const addPill = (text, cls) => {
+          const sp = document.createElement("span");
+          sp.className = "scan-pill" + (cls ? " " + cls : "");
+          sp.textContent = text;
+          pills.appendChild(sp);
+        };
+
+        if (report.cancelled) addPill("已安全取消", "warn");
+        if (c.scanned_pdf) addPill("扫描版 PDF " + c.scanned_pdf, "warn");
+        if (c.too_large) addPill("过大跳过 " + c.too_large, "warn");
+        if (c.privacy_filtered) addPill("敏感词过滤 " + c.privacy_filtered, "");
+        if (c.symlink_skipped) addPill("软链跳过 " + c.symlink_skipped, "");
+        if (c.error) addPill("读取失败 " + c.error, "err");
+
+        retryBtn.style.display = retryable.length > 0 ? "inline-flex" : "none";
+
+        const allItems = failed.concat(skipped).slice(0, 30);
+        allItems.forEach((it) => {
+          const row = document.createElement("div");
+          row.className = "scan-report-item";
+          const strong = document.createElement("strong");
+          strong.textContent = (it.reason_code === "error" ? "❌ " : "⚠️ ") + (it.file_name || "未知文件");
+          const sep = document.createTextNode(" · " + (it.reason || it.reason_code || ""));
+          row.appendChild(strong);
+          row.appendChild(sep);
+          row.title = it.source || "";
+          list.appendChild(row);
+        });
+      }
+
+      async function triggerScan(retryFiles) {
         try {
-          const res = await apiJson("/api/scan", { method: "POST" });
+          const opts = { method: "POST" };
+          if (Array.isArray(retryFiles) && retryFiles.length) {
+            opts.headers = { "Content-Type": "application/json" };
+            opts.body = JSON.stringify({ retry_files: retryFiles });
+          }
+          const res = await apiJson("/api/scan", opts);
           showToast(res.message || "开始增量扫描");
+          $("scanReportBox").classList.remove("visible");
           startScanPolling();
         } catch (err) {
           showToast(err.message, "error");
         }
       }
 
+      async function cancelScan() {
+        const btn = $("btnCancelScan");
+        btn.disabled = true;
+        try {
+          const res = await apiJson("/api/scan/cancel", { method: "POST" });
+          showToast(res.message || "已发送取消信号", "");
+        } catch (err) {
+          showToast("取消扫描失败：" + err.message, "error");
+          btn.disabled = false;
+        }
+      }
+
       function startScanPolling() {
         const box = $("scanProgressBox");
+        const cancelBtn = $("btnCancelScan");
         box.classList.add("visible");
         $("btnStartScan").disabled = true;
+        cancelBtn.style.display = "inline-flex";
+        cancelBtn.disabled = false;
         if (state.scanPollTimer) clearInterval(state.scanPollTimer);
         const pollOnce = async () => {
           try {
@@ -2812,14 +3118,31 @@
             $("scanStatusText").textContent = p.message || "处理中...";
             $("scanLogTail").textContent = (st.logs || []).slice(-6).join("\n");
 
-            if (!st.is_indexing) {
+            const d = p.data || {};
+            if (d.total) {
+              $("scanProgressMeta").textContent =
+                "已处理 " + (d.processed || 0) + "/" + d.total + " 份";
+            } else {
+              $("scanProgressMeta").textContent = st.cancel_requested ? "正在安全中止..." : "增量指纹校验中";
+            }
+
+            if (st.is_indexing) {
+              cancelBtn.style.display = "inline-flex";
+              cancelBtn.disabled = Boolean(st.cancel_requested);
+            } else {
               clearInterval(state.scanPollTimer);
               state.scanPollTimer = null;
               $("btnStartScan").disabled = false;
+              cancelBtn.style.display = "none";
+              cancelBtn.disabled = false;
+              const rep = (d && d.scan_report) || st.scan_report || null;
+              renderScanReportSummary(rep);
               await refreshSystemInfo();
               await refreshCatalog();
               if (p.status === "done") {
                 showToast(p.message || "增量扫描完成", "success");
+              } else if (p.status === "cancelled") {
+                showToast(p.message || "扫描已安全取消", "");
               } else if (p.status === "error") {
                 showToast(p.message || "扫描失败", "error");
               }
@@ -2828,10 +3151,164 @@
             clearInterval(state.scanPollTimer);
             state.scanPollTimer = null;
             $("btnStartScan").disabled = false;
+            cancelBtn.style.display = "none";
           }
         };
         pollOnce();
         state.scanPollTimer = setInterval(pollOnce, 650);
+      }
+
+      // --- 常用区 / 数据盘安全勾选向导 ---
+      let wizardCandidatesData = null;
+
+      function renderWizardCandidateList(container, items, emptyText) {
+        container.textContent = "";
+        if (!items.length) {
+          const hint = document.createElement("div");
+          hint.className = "form-hint";
+          hint.style.padding = "6px 2px";
+          hint.textContent = emptyText;
+          container.appendChild(hint);
+          return;
+        }
+        items.forEach((cand) => {
+          const row = document.createElement("label");
+          row.className = "wizard-candidate-item" + (!cand.exists ? " disabled" : "");
+
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.dataset.candPath = cand.path;
+          cb.disabled = !cand.exists;
+          cb.checked = Boolean(cand.already_configured);
+
+          const info = document.createElement("div");
+          info.className = "wizard-cand-info";
+
+          const top = document.createElement("div");
+          top.className = "wizard-cand-top";
+          const titleSpan = document.createElement("span");
+          titleSpan.textContent = cand.name;
+          top.appendChild(titleSpan);
+
+          if (cand.already_configured) {
+            const b = document.createElement("span");
+            b.className = "meta-tag score";
+            b.textContent = "已关联";
+            top.appendChild(b);
+          } else if (!cand.exists) {
+            const b = document.createElement("span");
+            b.className = "meta-tag";
+            b.textContent = "目录不存在";
+            top.appendChild(b);
+          } else if (cand.recommended) {
+            const b = document.createElement("span");
+            b.className = "meta-tag loc";
+            b.textContent = "推荐";
+            top.appendChild(b);
+          }
+
+          const pathEl = document.createElement("div");
+          pathEl.className = "wizard-cand-path";
+          pathEl.textContent = cand.path;
+
+          const tipEl = document.createElement("div");
+          tipEl.className = "wizard-cand-tip";
+          tipEl.textContent = cand.safety_tip || "";
+
+          info.appendChild(top);
+          info.appendChild(pathEl);
+          if (cand.safety_tip) info.appendChild(tipEl);
+
+          row.appendChild(cb);
+          row.appendChild(info);
+          container.appendChild(row);
+        });
+      }
+
+      async function openScanWizardModal() {
+        openModal("scanWizardModal");
+        $("wizardCommonList").textContent = "正在检测候选目录...";
+        $("wizardDrivesList").textContent = "";
+        try {
+          const [candRes, excRes] = await Promise.all([
+            apiJson("/api/sources/candidates"),
+            apiJson("/api/config/excludes")
+          ]);
+          wizardCandidatesData = candRes;
+          $("wizardSafetyNotice").textContent = "🛡️ " + (candRes.safety_notice || "");
+          const warnBox = $("wizardSystemWarning");
+          if (candRes.system_root_warning) {
+            warnBox.textContent = "⚠️ " + candRes.system_root_warning;
+            warnBox.style.display = "block";
+          } else {
+            warnBox.style.display = "none";
+          }
+
+          const allCands = candRes.candidates || [];
+          const commonCands = allCands.filter((c) => c.category === "user_common" || c.category === "custom");
+          const driveCands = allCands.filter((c) => c.category === "external_volume" || c.category === "data_drive");
+
+          renderWizardCandidateList(
+            $("wizardCommonList"),
+            commonCands,
+            "未检测到常见用户资料目录，请点击左侧「选择文件夹」或「粘贴路径」手动添加。"
+          );
+          renderWizardCandidateList(
+            $("wizardDrivesList"),
+            driveCands,
+            "当前未检测到其他非系统数据盘或外置卷（系统主盘与备份卷已自动屏蔽）。"
+          );
+
+          $("wizardExcludeDirs").value = (excRes.exclude_dirs || []).join(", ");
+          $("wizardExcludeKeywords").value = (excRes.exclude_keywords || []).join(", ");
+          if (excRes.builtin_sensitive_keywords && excRes.builtin_sensitive_keywords.length) {
+            $("wizardBuiltinKwHint").textContent =
+              "内置默认已过滤：" + excRes.builtin_sensitive_keywords.join("、") + "。";
+          }
+        } catch (err) {
+          $("wizardCommonList").textContent = "加载向导失败：" + err.message;
+        }
+      }
+
+      async function saveWizardExcludes(silent) {
+        const res = await apiJson("/api/config/excludes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            exclude_dirs: $("wizardExcludeDirs").value,
+            exclude_keywords: $("wizardExcludeKeywords").value
+          })
+        });
+        if (!silent) showToast(res.message || "排除规则已保存", "success");
+        return res;
+      }
+
+      async function confirmScanWizard() {
+        const selectedPaths = [];
+        document.querySelectorAll('#scanWizardModal input[type="checkbox"][data-cand-path]:checked').forEach((cb) => {
+          const p = cb.dataset.candPath;
+          if (p) selectedPaths.push(p);
+        });
+        try {
+          await saveWizardExcludes(true);
+          if (selectedPaths.length) {
+            const addRes = await apiJson("/api/config/sources", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ paths: selectedPaths })
+            });
+            showToast(addRes.message || "已批量关联所选目录", "success");
+          } else {
+            showToast("排除规则已保存（未新增勾选目录）", "success");
+          }
+          closeModal("scanWizardModal");
+          await refreshSystemInfo();
+          if ($("wizardAutoScan").checked && selectedPaths.length) {
+            triggerScan();
+          }
+        } catch (err) {
+          showToast(err.message, "error");
+        }
       }
 
       async function handleUploadFiles(fileList) {
@@ -4532,7 +5009,22 @@
           }
         });
 
-        $("btnStartScan").addEventListener("click", triggerScan);
+        $("btnStartScan").addEventListener("click", () => triggerScan());
+        $("btnCancelScan").addEventListener("click", cancelScan);
+        $("btnRetryFailedScan").addEventListener("click", () => {
+          const rf = (lastScanReport && lastScanReport.retryable_files) || [];
+          if (!rf.length) return showToast("没有需要重试的失败文件");
+          triggerScan(rf);
+        });
+        $("btnScanWizard").addEventListener("click", openScanWizardModal);
+        $("btnWizardSaveExcludes").addEventListener("click", async () => {
+          try {
+            await saveWizardExcludes(false);
+          } catch (err) {
+            showToast(err.message, "error");
+          }
+        });
+        $("btnWizardConfirm").addEventListener("click", confirmScanWizard);
 
         const dz = $("uploadDropzone");
         const fi = $("fileInput");
@@ -4796,6 +5288,7 @@
             showToast("复制失败，请手动选中上方 JSON 复制", "error");
           }
         });
+        $("btnSettingsOpenWizard").addEventListener("click", () => { closeModal("settingsModal"); openScanWizardModal(); });
         $("btnSettingsPickFolder").addEventListener("click", () => $("btnPickFolder").click());
         $("btnSettingsScanNow").addEventListener("click", () => { closeModal("settingsModal"); triggerScan(); });
 

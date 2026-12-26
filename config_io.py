@@ -6,7 +6,7 @@ import os
 import re
 import tempfile
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Iterable, List, Optional, Tuple
 
 from app_paths import ensure_config_exists, get_config_file
 
@@ -208,3 +208,71 @@ def update_section(path: Optional[str | Path], section_name: str, updates: Dict[
             lines.insert(insert_pos + offset, ml)
 
     _atomic_write_lines(cfg_path, lines, newline)
+
+
+def parse_rule_list(raw: Optional[str | Iterable[str]]) -> List[str]:
+    """将逗号/分号/换行分隔的字符串或列表规范化为去重后的规则列表。"""
+    if raw is None:
+        return []
+    tokens: List[str] = []
+    if isinstance(raw, str):
+        parts = re.split(r"[,，;；\r\n]+", raw)
+        tokens.extend(parts)
+    else:
+        for item in raw:
+            if item is None:
+                continue
+            parts = re.split(r"[,，;；\r\n]+", str(item))
+            tokens.extend(parts)
+
+    out: List[str] = []
+    seen = set()
+    for t in tokens:
+        clean = t.strip()
+        if not clean:
+            continue
+        key = clean.lower()
+        if key not in seen:
+            seen.add(key)
+            out.append(clean)
+    return out
+
+
+def get_exclude_rules(path: Optional[str | Path] = None) -> Dict[str, List[str]]:
+    """读取 [EXCLUDE_RULES]（兼容回退 [SYSTEM]）中的自定义排除目录与敏感关键词。"""
+    cfg = load_config(path)
+    raw_dirs = ""
+    raw_keywords = ""
+    if cfg.has_section("EXCLUDE_RULES"):
+        raw_dirs = cfg.get("EXCLUDE_RULES", "exclude_dirs", fallback="")
+        raw_keywords = cfg.get("EXCLUDE_RULES", "exclude_keywords", fallback="")
+    if not raw_dirs and cfg.has_section("SYSTEM"):
+        raw_dirs = cfg.get("SYSTEM", "exclude_dirs", fallback="")
+    if not raw_keywords and cfg.has_section("SYSTEM"):
+        raw_keywords = cfg.get("SYSTEM", "exclude_keywords", fallback="")
+    return {
+        "exclude_dirs": parse_rule_list(raw_dirs),
+        "exclude_keywords": parse_rule_list(raw_keywords),
+    }
+
+
+def save_exclude_rules(
+    path: Optional[str | Path],
+    exclude_dirs: Optional[str | Iterable[str]] = None,
+    exclude_keywords: Optional[str | Iterable[str]] = None,
+) -> Dict[str, List[str]]:
+    """原子保存自定义排除目录与敏感关键词至 [EXCLUDE_RULES]。"""
+    dirs_list = parse_rule_list(exclude_dirs)
+    kw_list = parse_rule_list(exclude_keywords)
+    update_section(
+        path,
+        "EXCLUDE_RULES",
+        {
+            "exclude_dirs": ", ".join(dirs_list),
+            "exclude_keywords": ", ".join(kw_list),
+        },
+    )
+    return {
+        "exclude_dirs": dirs_list,
+        "exclude_keywords": kw_list,
+    }
