@@ -161,7 +161,15 @@ def test_full_format_indexing_and_local_search_locations(isolated_p2_env):
     r_html_noise = client.post("/api/search", json={"query": "should_not_be_indexed"}).json()
     assert len(r_html_noise["results"]) == 0
 
-    # 5. JSON 结构文档可搜
+    # 5. 默认关闭开发者格式时不扫入 .json；主动开启开发者格式并重新建库后，JSON 结构文档可搜
+    r_json_default = client.post("/api/search", json={"query": "WH-LAX-01"}).json()
+    assert not any(x["file_name"] == "config_catalog.json" for x in r_json_default["results"])
+
+    r_ext = client.post("/api/config/extensions", json={"include_dev": True})
+    assert r_ext.status_code == 200 and r_ext.json()["dev_formats_enabled"] is True
+    ok2, msg2 = indexer.build_index(enable_vector=False)
+    assert ok2 is True, msg2
+
     r_json = client.post("/api/search", json={"query": "WH-LAX-01"}).json()
     assert any(x["file_name"] == "config_catalog.json" for x in r_json["results"])
 

@@ -255,6 +255,7 @@ def get_system_info():
                 doc_cnt = int(cached_counts.get(v, 0))
             elif not has_db_files:
                 # 首次尚未建库时仅做轻量有限探测（不跟随符号链接，上限 200 目录防止卡死）
+                enabled_exts_set = set(config_io.get_enabled_extensions(cfg_file))
                 try:
                     walked_dirs = 0
                     for root, dirs, files in os.walk(v, followlinks=False):
@@ -269,7 +270,7 @@ def get_system_info():
                             and not os.path.islink(os.path.join(root, d))
                         ]
                         for fl in files:
-                            if os.path.splitext(fl)[1].lower() in security_utils.ALLOWED_EXTENSIONS:
+                            if os.path.splitext(fl)[1].lower() in enabled_exts_set:
                                 doc_cnt += 1
                 except OSError:
                     pass
@@ -285,6 +286,8 @@ def get_system_info():
 
     port = cfg.getint("SYSTEM", "port", fallback=8000)
     exclude_rules = config_io.get_exclude_rules(cfg_file)
+    enabled_extensions = config_io.get_enabled_extensions(cfg_file)
+    dev_formats_enabled = config_io.is_dev_formats_enabled(cfg_file)
     try:
         active_prof = notes_store.get_active_model_profile(
             include_secret=False, strict_offline=model_cfg["strict_offline"]
@@ -314,6 +317,10 @@ def get_system_info():
         },
         "knowledge_sources": sources,
         "exclude_rules": exclude_rules,
+        "enabled_extensions": enabled_extensions,
+        "default_extensions": sorted(security_utils.DEFAULT_KNOWLEDGE_EXTENSIONS),
+        "optional_dev_extensions": sorted(security_utils.OPTIONAL_DEV_EXTENSIONS),
+        "dev_formats_enabled": dev_formats_enabled,
         "last_scan_report": _last_scan_report,
         "upload_dir": str(upload_dir),
         "data_dir": str(get_data_dir()),
@@ -716,10 +723,21 @@ async def search_local_api(req: Request):
     top_k = int(body.get("top_k") or 12)
     scope_paths = body.get("scope_paths") or []
     use_vector = str(body.get("use_vector") or "auto")
+    dedupe_by_file = bool(body.get("dedupe_by_file", True))
+    include_dev_formats = body.get("include_dev_formats", None)
+    if include_dev_formats is not None:
+        include_dev_formats = bool(include_dev_formats)
     record_history = bool(body.get("record_history", True))
     if not isinstance(scope_paths, list):
         scope_paths = []
-    out = engine.search_local(query=query, top_k=top_k, scope_paths=scope_paths, use_vector=use_vector)
+    out = engine.search_local(
+        query=query,
+        top_k=top_k,
+        scope_paths=scope_paths,
+        use_vector=use_vector,
+        dedupe_by_file=dedupe_by_file,
+        include_dev_formats=include_dev_formats,
+    )
     if record_history and query:
         scope_summary = f"限定 {len(scope_paths)} 项" if scope_paths else "全部文档"
         try:
@@ -928,6 +946,10 @@ def get_exclude_rules_api():
         "exclude_keywords": rules["exclude_keywords"],
         "builtin_ignore_dirs": sorted(indexer.IGNORE_DIRS),
         "builtin_sensitive_keywords": list(indexer.SENSITIVE_NAME_KEYWORDS),
+        "enabled_extensions": config_io.get_enabled_extensions(cfg_file),
+        "default_extensions": sorted(security_utils.DEFAULT_KNOWLEDGE_EXTENSIONS),
+        "optional_dev_extensions": sorted(security_utils.OPTIONAL_DEV_EXTENSIONS),
+        "dev_formats_enabled": config_io.is_dev_formats_enabled(cfg_file),
     }
 
 
@@ -946,6 +968,72 @@ async def save_exclude_rules_api(req: Request):
         }
     except Exception as e:
         return JSONResponse({"status": "error", "message": str(e)}, status_code=500)
+
+
+@app.get("/api/config/extensions")
+def get_extensions_config_api():
+    cfg_file = ensure_config_exists()
+    enabled = config_io.get_enabled_extensions(cfg_file)
+    return {
+        "enabled_extensions": enabled,
+        "default_extensions": sorted(security_utils.DEFAULT_KNOWLEDGE_EXTENSIONS),
+        "optional_dev_extensions": sorted(security_utils.OPTIONAL_DEV_EXTENSIONS),
+        "dev_formats_enabled": config_io.is_dev_formats_enabled(cfg_file),
+    }
+
+
+@app.post("/api/config/extensions")
+async def save_extensions_config_api(req: Request):
+    try:
+        body = await req.json()
+        extensions = body.get("extensions", None)
+        include_dev = body.get("include_dev", None)
+        if include_dev is not None:
+            include_dev = bool(include_dev)
+        saved = config_io.save_enabled_extensions(
+            get_config_file(),
+            extensions=extensions,
+            include_dev=include_dev,
+        )
+        _CATALOG_CACHE["key"] = None
+        _CATALOG_CACHE["data"] = None
+        _SYS_SOURCE_CACHE["key"] = None
+        _SYS_SOURCE_CACHE["counts"] = {}
+        dev_on = config_io.is_dev_formats_enabled(get_config_file())
+        msg = (
+            f"扫描格式已更新（共 {len(saved)} 种，开发者格式 JSON/YAML 已{'开启' if dev_on else '关闭'}）"
+        )
+        return {
+            "status": "ok",
+            "message": msg,
+            "enabled_extensions": saved,
+            "default_extensions": sorted(security_utils.DEFAULT_KNOWLEDGE_EXTENSIONS),
+            "optional_dev_extensions": sorted(security_utils.OPTIONAL_DEV_EXTENSIONS),
+            "dev_formats_enabled": dev_on,
+        }
+    except Exception as e:
+        return JSONResponse({"status": "error", "message": str(e)}, status_code=500)
+
+
+@app.post("/api/index/prune_disabled_formats")
+def prune_disabled_formats_api():
+    with _scan_lock:
+        if _is_indexing:
+            return JSONResponse(
+                {"status": "error", "message": "当前正在扫描建库，请等待扫描结束后再执行格式清理。"},
+                status_code=409,
+            )
+    try:
+        res = indexer.prune_disabled_formats()
+        _CATALOG_CACHE["key"] = None
+        _CATALOG_CACHE["data"] = None
+        _SYS_SOURCE_CACHE["key"] = None
+        _SYS_SOURCE_CACHE["counts"] = {}
+        engine._stats_cache = None
+        engine.load()
+        return res
+    except Exception as e:
+        return JSONResponse({"status": "error", "message": f"清理非知识格式失败：{e}"}, status_code=500)
 
 
 @app.post("/api/config/sources")
@@ -1054,16 +1142,292 @@ async def open_file_api(req: Request):
     return {"status": "ok", "path": str(resolved), "message": msg}
 
 
+TOPIC_RULES: List[Dict[str, Any]] = [
+    {
+        "id": "selection",
+        "icon": "🧭",
+        "label": "选品与市场",
+        "name": "🧭 选品与市场",
+        "keywords": (
+            "选品", "市场", "蓝海", "类目", "竞品", "趋势", "调研", "货盘", "品类", "产品开发",
+            "关键词", "词库", "需求", "爆款", "selection", "market", "niche", "competitor", "keyword",
+        ),
+    },
+    {
+        "id": "ads",
+        "icon": "📣",
+        "label": "广告与投放",
+        "name": "📣 广告与投放",
+        "keywords": (
+            "广告", "投放", "ppc", "acos", "tacos", "roas", "cpc", "竞价", "否定词", "站外",
+            "推广", "流量", "引流", "预算", "campaign", "ads", "advertising", "marketing", "sp广告", "sd广告",
+        ),
+    },
+    {
+        "id": "ops",
+        "icon": "🏪",
+        "label": "店铺与运营",
+        "name": "🏪 店铺与运营",
+        "keywords": (
+            "店铺", "运营", "listing", "文案", "评价", "review", "客服", "退货", "转化", "复购",
+            "品牌", "主图", "视频", "账号", "绩效", "申诉", "新品", "亚马逊", "amazon", "跨境", "电商", "store",
+        ),
+    },
+    {
+        "id": "supply",
+        "icon": "📦",
+        "label": "供应链与物流",
+        "name": "📦 供应链与物流",
+        "keywords": (
+            "供应链", "物流", "采购", "工厂", "1688", "头程", "海运", "空运", "fba", "海外仓",
+            "库存", "备货", "补货", "报关", "质检", "aql", "验货", "包装", "sku", "跌落测试",
+            "logistics", "supply", "shipping", "warehouse", "inventory",
+        ),
+    },
+    {
+        "id": "finance",
+        "icon": "💰",
+        "label": "财务与数据",
+        "name": "💰 财务与数据",
+        "keywords": (
+            "财务", "利润", "成本", "毛利", "定价", "报表", "营收", "回款", "税务", "结算",
+            "现金流", "指标", "财务模型", "finance", "profit", "pricing", "revenue", "report", "kpi",
+        ),
+    },
+    {
+        "id": "skills",
+        "icon": "🧩",
+        "label": "技能与 SOP (Skills)",
+        "name": "🧩 技能与 SOP (Skills)",
+        "keywords": (
+            "skill", "sop", "流程", "规范", "手册", "指南", "教程", "模板", "清单", "checklist",
+            "playbook", "prompt", "agent", "workflow", "工作流", "案例", "方法论", "复盘", "codex",
+        ),
+    },
+]
+TOPIC_GENERAL = {"id": "general", "icon": "📄", "label": "通用文档资料", "name": "📄 通用文档资料"}
+
+
+def _split_rel_parts_under_root(file_dir: str, root_path: str) -> Optional[List[str]]:
+    """判断 file_dir 是否位于 root_path 之下，若是则返回相对目录段列表。"""
+    if not file_dir or not root_path:
+        return None
+    f_norm = file_dir.replace("\\", "/").rstrip("/")
+    r_norm = root_path.replace("\\", "/").rstrip("/")
+    if not r_norm:
+        return None
+    case_insensitive = os.name == "nt" or (len(r_norm) >= 2 and r_norm[1] == ":")
+    f_cmp = f_norm.lower() if case_insensitive else f_norm
+    r_cmp = r_norm.lower() if case_insensitive else r_norm
+    if f_cmp == r_cmp:
+        return []
+    if f_cmp.startswith(r_cmp + "/"):
+        rel_str = f_norm[len(r_norm) + 1 :]
+        return [seg for seg in rel_str.split("/") if seg and seg != "."]
+    return None
+
+
+def _join_preserving_sep(base: str, seg: str) -> str:
+    sep = "\\" if ("\\" in base and "/" not in base) else "/"
+    return base.rstrip("/\\") + sep + seg
+
+
+def _build_multi_level_tree(
+    files_map: Dict[str, Dict[str, Any]],
+    configured_roots: List[str],
+) -> List[Dict[str, Any]]:
+    """基于已配置 KNOWLEDGE_SOURCES 根目录构建真正的多级文件夹目录树。"""
+    norm_roots: List[str] = []
+    seen_r = set()
+    for raw_r in configured_roots:
+        r = (raw_r or "").strip()
+        if not r:
+            continue
+        # 保留原始绝对路径风格（支持跨平台测试路径）
+        key = r.replace("\\", "/").rstrip("/").lower()
+        if key not in seen_r:
+            seen_r.add(key)
+            norm_roots.append(r.rstrip("/\\") or r)
+    # 最长根优先，确保嵌套目录归入最精确的知识源根
+    norm_roots.sort(key=lambda s: len(s.replace("\\", "/")), reverse=True)
+
+    root_nodes: Dict[str, Dict[str, Any]] = {}
+
+    def _get_or_create_root(r_path: str, r_label: str) -> Dict[str, Any]:
+        rk = r_path.replace("\\", "/").rstrip("/").lower()
+        if rk not in root_nodes:
+            root_nodes[rk] = {
+                "name": r_label,
+                "path": r_path,
+                "depth": 0,
+                "files_count": 0,
+                "chunks_count": 0,
+                "_children_map": {},
+                "files": [],
+            }
+        return root_nodes[rk]
+
+    for item in files_map.values():
+        src = item["source"]
+        f_dir = item["folder_path"] or ""
+        matched_root = None
+        rel_parts: Optional[List[str]] = None
+        for rp in norm_roots:
+            parts = _split_rel_parts_under_root(f_dir, rp)
+            if parts is not None:
+                matched_root = rp
+                rel_parts = parts
+                break
+
+        if matched_root is not None and rel_parts is not None:
+            r_label = os.path.basename(matched_root.rstrip("/\\")) or matched_root
+            cur_node = _get_or_create_root(matched_root, r_label)
+            cur_path = matched_root
+            cur_node["files_count"] += 1
+            cur_node["chunks_count"] += item["chunks"]
+
+            for depth_idx, seg in enumerate(rel_parts, 1):
+                cur_path = _join_preserving_sep(cur_path, seg)
+                cmap = cur_node["_children_map"]
+                if seg not in cmap:
+                    cmap[seg] = {
+                        "name": seg,
+                        "path": cur_path,
+                        "depth": depth_idx,
+                        "files_count": 0,
+                        "chunks_count": 0,
+                        "_children_map": {},
+                        "files": [],
+                    }
+                cur_node = cmap[seg]
+                cur_node["files_count"] += 1
+                cur_node["chunks_count"] += item["chunks"]
+        else:
+            fallback_path = f_dir or item["folder"] or "知识库"
+            fallback_label = item["folder"] or os.path.basename(fallback_path.rstrip("/\\")) or "知识库"
+            cur_node = _get_or_create_root(fallback_path, fallback_label)
+            cur_node["files_count"] += 1
+            cur_node["chunks_count"] += item["chunks"]
+
+        cur_node["files"].append(
+            {
+                "name": item["name"],
+                "ext": item["ext"],
+                "chunks": item["chunks"],
+                "source": item["source"],
+                "status": item["status"],
+                "warning": item["warning"],
+            }
+        )
+
+    def _finalize(node: Dict[str, Any]) -> Dict[str, Any]:
+        children = [_finalize(ch) for ch in node["_children_map"].values()]
+        children.sort(key=lambda c: (-c["files_count"], c["name"].lower()))
+        files_sorted = sorted(node["files"], key=lambda f: f["name"].lower())
+        return {
+            "name": node["name"],
+            "path": node["path"],
+            "depth": node["depth"],
+            "files_count": node["files_count"],
+            "chunks_count": node["chunks_count"],
+            "children": children,
+            "files": files_sorted,
+        }
+
+    tree = [_finalize(rn) for rn in root_nodes.values()]
+    tree.sort(key=lambda n: (-n["files_count"], n["name"].lower()))
+    return tree
+
+
+def _classify_topic_for_file(file_path: str, file_name: str, category: str) -> str:
+    hay = f"{file_path} {file_name} {category}".lower()
+    best_id = "general"
+    best_hits = 0
+    for rule in TOPIC_RULES:
+        hits = 0
+        for kw in rule["keywords"]:
+            if kw in hay:
+                hits += 2 if kw in (file_name or "").lower() else 1
+        if hits > best_hits:
+            best_hits = hits
+            best_id = rule["id"]
+    return best_id
+
+
+def _build_business_topics(files_map: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """按路径与文件名智能归类为业务主题目录视图。"""
+    buckets: Dict[str, Dict[str, Any]] = {}
+    meta_by_id = {r["id"]: r for r in TOPIC_RULES}
+    meta_by_id["general"] = TOPIC_GENERAL
+
+    for item in files_map.values():
+        tid = _classify_topic_for_file(item["source"], item["name"], item.get("category", ""))
+        if tid not in buckets:
+            m = meta_by_id[tid]
+            buckets[tid] = {
+                "id": tid,
+                "name": m["name"],
+                "icon": m["icon"],
+                "label": m["label"],
+                "files_count": 0,
+                "chunks_count": 0,
+                "scope_paths": [],
+                "files": [],
+            }
+        b = buckets[tid]
+        b["files_count"] += 1
+        b["chunks_count"] += item["chunks"]
+        if len(b["scope_paths"]) < 500:
+            b["scope_paths"].append(item["source"])
+        if len(b["files"]) < 250:
+            b["files"].append(
+                {
+                    "name": item["name"],
+                    "ext": item["ext"],
+                    "chunks": item["chunks"],
+                    "source": item["source"],
+                    "folder": item["folder"],
+                    "status": item["status"],
+                    "warning": item["warning"],
+                }
+            )
+
+    order = [r["id"] for r in TOPIC_RULES] + ["general"]
+    topics: List[Dict[str, Any]] = []
+    for tid in order:
+        if tid in buckets:
+            b = buckets[tid]
+            b["files"].sort(key=lambda f: f["name"].lower())
+            topics.append(b)
+    return topics
+
+
 @app.get("/api/catalog")
-def get_catalog_api(max_files: int = 1500):
+def get_catalog_api(max_files: int = 1500, ext: str = ""):
     db_file = get_db_file()
     docs_file = get_docs_file()
     max_files = max(100, min(int(max_files or 1500), 10000))
+    ext_filter = (ext or "").strip().lower().lstrip(".")
+    cfg_file = ensure_config_exists()
+    configured_roots = config_io.list_sources(cfg_file)
+    upload_root = str(get_upload_dir())
+    if upload_root not in configured_roots:
+        configured_roots.append(upload_root)
+    enabled_extensions = config_io.get_enabled_extensions(cfg_file)
+    enabled_bare = {e.lstrip(".").lower() for e in enabled_extensions}
 
     if db_file.exists():
         try:
             st_db = db_file.stat()
-            cache_key = (str(db_file), st_db.st_mtime_ns, st_db.st_size, max_files)
+            cache_key = (
+                str(db_file),
+                st_db.st_mtime_ns,
+                st_db.st_size,
+                max_files,
+                ext_filter,
+                tuple(configured_roots),
+                tuple(enabled_extensions),
+            )
             if _CATALOG_CACHE.get("key") == cache_key and _CATALOG_CACHE.get("data") is not None:
                 return _CATALOG_CACHE["data"]
         except OSError:
@@ -1078,7 +1442,7 @@ def get_catalog_api(max_files: int = 1500):
             conn.row_factory = sqlite3.Row
             try:
                 agg_rows = conn.execute(
-                    "SELECT lower(COALESCE(NULLIF(ext,''), 'txt')) AS ext_name, COUNT(*) AS cnt, COALESCE(SUM(chunk_count), 0) AS chunks FROM files GROUP BY ext_name"
+                    "SELECT ltrim(lower(COALESCE(NULLIF(ext,''), 'txt')), '.') AS ext_name, COUNT(*) AS cnt, COALESCE(SUM(chunk_count), 0) AS chunks FROM files GROUP BY ext_name"
                 ).fetchall()
                 for ar in agg_rows:
                     cnt = int(ar["cnt"])
@@ -1086,13 +1450,21 @@ def get_catalog_api(max_files: int = 1500):
                     total_files += cnt
                     total_chunks += int(ar["chunks"])
 
-                rows = conn.execute(
-                    "SELECT file_path, file_name, category, ext, chunk_count, status, warning "
-                    "FROM files ORDER BY chunk_count DESC, file_name ASC LIMIT ?",
-                    (max_files,),
-                ).fetchall()
+                if ext_filter:
+                    rows = conn.execute(
+                        "SELECT file_path, file_name, category, ext, chunk_count, status, warning "
+                        "FROM files WHERE ltrim(lower(COALESCE(NULLIF(ext,''), 'txt')), '.') = ? "
+                        "ORDER BY chunk_count DESC, file_name ASC LIMIT ?",
+                        (ext_filter, max_files),
+                    ).fetchall()
+                else:
+                    rows = conn.execute(
+                        "SELECT file_path, file_name, category, ext, chunk_count, status, warning "
+                        "FROM files ORDER BY chunk_count DESC, file_name ASC LIMIT ?",
+                        (max_files,),
+                    ).fetchall()
                 for r in rows:
-                    ext = (r["ext"] or "txt").lower()
+                    ext_val = (r["ext"] or "txt").lower().lstrip(".")
                     src = r["file_path"]
                     folder = os.path.basename(os.path.dirname(src)) or r["category"]
                     files_map[src] = {
@@ -1100,7 +1472,7 @@ def get_catalog_api(max_files: int = 1500):
                         "category": r["category"],
                         "folder": folder,
                         "folder_path": os.path.dirname(src),
-                        "ext": ext,
+                        "ext": ext_val,
                         "source": src,
                         "chunks": int(r["chunk_count"]),
                         "status": r["status"],
@@ -1110,6 +1482,10 @@ def get_catalog_api(max_files: int = 1500):
                 conn.close()
         except Exception:
             files_map = {}
+
+        disabled_dev_files_count = sum(
+            cnt for k_ext, cnt in ext_stats.items() if k_ext not in enabled_bare
+        )
 
         if total_files > 0 or files_map:
             folders_dict: Dict[str, Dict[str, Any]] = {}
@@ -1138,13 +1514,21 @@ def get_catalog_api(max_files: int = 1500):
             folder_list = sorted(folders_dict.values(), key=lambda x: (-x["chunks_count"], x["folder_name"]))
             for fl in folder_list:
                 fl["files"].sort(key=lambda x: x["name"])
+
+            tree = _build_multi_level_tree(files_map, configured_roots)
+            topics = _build_business_topics(files_map)
             result = {
                 "total_files": total_files,
                 "total_chunks": total_chunks,
                 "displayed_files": len(files_map),
                 "truncated": total_files > len(files_map),
                 "ext_stats": ext_stats,
+                "active_ext_filter": ext_filter,
+                "enabled_extensions": enabled_extensions,
+                "disabled_dev_files_count": disabled_dev_files_count,
                 "folders": folder_list,
+                "tree": tree,
+                "topics": topics,
             }
             if cache_key is not None:
                 _CATALOG_CACHE["key"] = cache_key
@@ -1157,7 +1541,17 @@ def get_catalog_api(max_files: int = 1500):
     if docs_file.exists():
         try:
             if docs_file.stat().st_size > 30 * 1024 * 1024:
-                return {"total_files": 0, "total_chunks": 0, "ext_stats": {}, "folders": [], "truncated": True}
+                return {
+                    "total_files": 0,
+                    "total_chunks": 0,
+                    "ext_stats": {},
+                    "folders": [],
+                    "tree": [],
+                    "topics": [],
+                    "disabled_dev_files_count": 0,
+                    "enabled_extensions": enabled_extensions,
+                    "truncated": True,
+                }
             docs = json.loads(docs_file.read_text(encoding="utf-8"))
             total_chunks = len(docs)
             for d in docs:
@@ -1166,24 +1560,41 @@ def get_catalog_api(max_files: int = 1500):
                 cat = d.get("category", "知识库")
                 if not fn:
                     continue
-                ext = os.path.splitext(fn)[1].lower().lstrip(".") or "txt"
+                ext_val = os.path.splitext(fn)[1].lower().lstrip(".") or "txt"
                 key = src or f"{cat}_{fn}"
                 if key not in files_map:
-                    ext_stats[ext] = ext_stats.get(ext, 0) + 1
+                    ext_stats[ext_val] = ext_stats.get(ext_val, 0) + 1
+                    if ext_filter and ext_val != ext_filter:
+                        continue
                     files_map[key] = {
                         "name": fn,
                         "category": cat,
                         "folder": os.path.basename(os.path.dirname(src)) or cat,
                         "folder_path": os.path.dirname(src),
-                        "ext": ext,
+                        "ext": ext_val,
                         "source": src,
                         "chunks": 0,
                         "status": "indexed",
                         "warning": "",
                     }
-                files_map[key]["chunks"] += 1
+                if key in files_map:
+                    files_map[key]["chunks"] += 1
         except Exception as e:
-            return {"error": str(e), "total_files": 0, "total_chunks": 0, "categories": [], "ext_stats": {}}
+            return {
+                "error": str(e),
+                "total_files": 0,
+                "total_chunks": 0,
+                "categories": [],
+                "ext_stats": {},
+                "folders": [],
+                "tree": [],
+                "topics": [],
+                "disabled_dev_files_count": 0,
+            }
+
+    disabled_dev_files_count = sum(
+        cnt for k_ext, cnt in ext_stats.items() if k_ext not in enabled_bare
+    )
 
     folders_dict = {}
     for item in files_map.values():
@@ -1213,11 +1624,21 @@ def get_catalog_api(max_files: int = 1500):
     for fl in folder_list:
         fl["files"].sort(key=lambda x: x["name"])
 
+    tree = _build_multi_level_tree(files_map, configured_roots)
+    topics = _build_business_topics(files_map)
+
     return {
-        "total_files": len(files_map),
+        "total_files": sum(ext_stats.values()) if ext_stats else len(files_map),
         "total_chunks": total_chunks,
+        "displayed_files": len(files_map),
+        "truncated": False,
         "ext_stats": ext_stats,
+        "active_ext_filter": ext_filter,
+        "enabled_extensions": enabled_extensions,
+        "disabled_dev_files_count": disabled_dev_files_count,
         "folders": folder_list,
+        "tree": tree,
+        "topics": topics,
     }
 
 

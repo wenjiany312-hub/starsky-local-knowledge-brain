@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 import numpy as np
 
@@ -38,7 +38,7 @@ from app_paths import (
     get_docs_file,
     get_vectors_file,
 )
-from security_utils import ALLOWED_EXTENSIONS
+from security_utils import ALLOWED_EXTENSIONS, DEFAULT_KNOWLEDGE_EXTENSIONS, OPTIONAL_DEV_EXTENSIONS
 
 MAX_FILE_SIZE_DEFAULT = 50 * 1024 * 1024  # 50MB
 IGNORE_DIRS = {
@@ -85,6 +85,18 @@ IGNORE_DIRS = {
     ".Trashes",
     ".fseventsd",
     ".TemporaryItems",
+    # 程序回执、开发工具运行态与构建/日志碎片目录
+    "receipts",
+    ".orca",
+    ".cursor",
+    ".codex",
+    ".gemini",
+    "logs",
+    "log",
+    "coverage",
+    "dist",
+    "build",
+    "__snapshots__",
 }
 IGNORE_DIRS_LOWER = {d.lower() for d in IGNORE_DIRS}
 SENSITIVE_NAME_KEYWORDS = ("借款", "流水", "对账单", "发票", "社保", "密码", "合同公章")
@@ -92,6 +104,34 @@ SCAN_REPORT_ITEM_LIMIT = 200
 
 CJK_RUN_RE = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf]+")
 ALNUM_RUN_RE = re.compile(r"[A-Za-z0-9_.\-]+")
+HASH_UUID_TOKEN_RE = re.compile(
+    r"\b(?:sha(?:256|512|1):[0-9a-f]{16,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{24,})\b",
+    re.IGNORECASE,
+)
+NON_HEX_WORD_RE = re.compile(r"\b(?=[a-z]*[g-z])[a-z]{4,}\b", re.IGNORECASE)
+
+
+def is_hash_or_uuid_noise(text: str) -> bool:
+    """识别几乎全由长哈希（sha256/md5）或 UUID 构成的程序运行回执/日志碎片。"""
+    s = (text or "").strip()
+    if len(s) < 32:
+        return False
+    cjk_chars = sum(len(m.group(0)) for m in CJK_RUN_RE.finditer(s))
+    if cjk_chars >= 10:
+        return False
+    hash_matches = list(HASH_UUID_TOKEN_RE.finditer(s))
+    if not hash_matches:
+        return False
+    hash_chars = sum(len(m.group(0)) for m in hash_matches)
+    if len(hash_matches) < 2 and hash_chars < 48:
+        return False
+    alnum_chars = sum(1 for ch in s if ch.isalnum())
+    if alnum_chars == 0:
+        return False
+    prose_words = len(NON_HEX_WORD_RE.findall(s))
+    if prose_words >= 10:
+        return False
+    return (hash_chars / max(1, alnum_chars)) >= 0.58
 
 
 @dataclass
@@ -830,6 +870,8 @@ def chunk_segments(
             break
         pieces = chunk_text(seg.text, chunk_size=chunk_size, overlap=overlap, max_chunks=remaining)
         for p in pieces:
+            if is_hash_or_uuid_noise(p):
+                continue
             out.append((seg.location, p))
             remaining -= 1
             if remaining <= 0:
@@ -983,6 +1025,7 @@ def build_index(
     custom_exclude_dirs = exclude_rules["exclude_dirs"]
     custom_exclude_keywords = [k.lower() for k in exclude_rules["exclude_keywords"]]
     builtin_sensitive_lower = [k.lower() for k in SENSITIVE_NAME_KEYWORDS]
+    enabled_extensions = set(config_io.get_enabled_extensions(cfg_file))
 
     is_retry_mode = bool(retry_files)
     sources: List[str] = []
@@ -1026,7 +1069,7 @@ def build_index(
 
     def _inspect_and_add_file(fp: str, file_name: str, folder_name: str) -> None:
         ext = os.path.splitext(file_name)[1].lower()
-        if ext not in ALLOWED_EXTENSIONS:
+        if ext not in enabled_extensions:
             return
         try:
             if os.path.islink(fp):
@@ -1192,7 +1235,8 @@ def build_index(
         {"files_count": len(candidate_files), "scan_report": scan_report},
     )
     if not candidate_files:
-        err = "未在已关联目录中发现可解析文档（支持 PDF / DOCX / PPTX / XLSX / XLS / XMind / HTML / JSON / MD / TXT / CSV / JSONL / YAML）。"
+        ext_display = " / ".join(e.lstrip(".").upper() for e in sorted(enabled_extensions))
+        err = f"未在已关联目录中发现可解析知识文档（当前已启用格式：{ext_display}）。"
         emit("error", 22, err, {"scan_report": scan_report})
         return False, err
 
@@ -1530,6 +1574,157 @@ def build_index(
         },
     )
     return True, msg
+
+
+def prune_disabled_formats(
+    db_path: Optional[Path] = None,
+    cfg_path: Optional[Path] = None,
+    keep_extensions: Optional[Iterable[str]] = None,
+) -> Dict[str, Any]:
+    """一键从 SQLite brain.db 安全清理当前未启用的非知识格式（如历史扫入的 .json/.yaml/.jsonl）。
+
+    完整保留所有已启用的知识文档（PDF / DOCX / PPTX / XLSX / XLS / CSV / XMind / MD / HTML / TXT）索引，
+    无需重扫目录即可立竿见影净化搜索与目录树。
+    """
+    cfg_file = Path(cfg_path) if cfg_path is not None else ensure_config_exists()
+    db_file = Path(db_path) if db_path is not None else get_db_file()
+    docs_file = get_docs_file()
+    vectors_file = get_vectors_file()
+
+    if keep_extensions is not None:
+        keep_with_dot = config_io.normalize_extension_list(keep_extensions)
+        if not keep_with_dot:
+            keep_with_dot = sorted(DEFAULT_KNOWLEDGE_EXTENSIONS)
+    else:
+        keep_with_dot = config_io.get_enabled_extensions(cfg_file)
+
+    keep_bare = sorted({e.lstrip(".").lower() for e in keep_with_dot if e})
+    if not db_file.exists():
+        return {
+            "status": "ok",
+            "removed_files": 0,
+            "removed_chunks": 0,
+            "removed_by_ext": {},
+            "remaining_files": 0,
+            "remaining_chunks": 0,
+            "kept_extensions": keep_with_dot,
+            "message": "当前尚未建立本地索引库，无需清理。",
+        }
+
+    placeholders = ",".join("?" for _ in keep_bare)
+    removed_by_ext: Dict[str, int] = {}
+    removed_files = 0
+    removed_chunks = 0
+    remaining_files = 0
+    remaining_chunks = 0
+
+    conn = sqlite3.connect(str(db_file), timeout=10.0)
+    conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("PRAGMA journal_mode=WAL;")
+        stat_rows = conn.execute(
+            f"""
+            SELECT ltrim(lower(COALESCE(NULLIF(ext, ''), 'txt')), '.') AS ext_norm,
+                   COUNT(*) AS file_cnt,
+                   COALESCE(SUM(chunk_count), 0) AS chunk_cnt
+            FROM files
+            WHERE ltrim(lower(COALESCE(NULLIF(ext, ''), 'txt')), '.') NOT IN ({placeholders})
+            GROUP BY ext_norm
+            """,
+            keep_bare,
+        ).fetchall()
+        for r in stat_rows:
+            fc = int(r["file_cnt"])
+            removed_by_ext[str(r["ext_norm"])] = fc
+            removed_files += fc
+            removed_chunks += int(r["chunk_cnt"])
+
+        if removed_files > 0:
+            with conn:
+                conn.execute(
+                    f"""
+                    DELETE FROM chunks_fts
+                    WHERE rowid IN (
+                        SELECT c.id FROM chunks c
+                        JOIN files f ON c.file_path = f.file_path
+                        WHERE ltrim(lower(COALESCE(NULLIF(f.ext, ''), 'txt')), '.') NOT IN ({placeholders})
+                    )
+                    """,
+                    keep_bare,
+                )
+                cur_c = conn.execute(
+                    f"""
+                    DELETE FROM chunks
+                    WHERE file_path IN (
+                        SELECT file_path FROM files
+                        WHERE ltrim(lower(COALESCE(NULLIF(ext, ''), 'txt')), '.') NOT IN ({placeholders})
+                    )
+                    """,
+                    keep_bare,
+                )
+                if cur_c.rowcount is not None and cur_c.rowcount >= 0:
+                    removed_chunks = max(removed_chunks, int(cur_c.rowcount))
+                conn.execute(
+                    f"""
+                    DELETE FROM files
+                    WHERE ltrim(lower(COALESCE(NULLIF(ext, ''), 'txt')), '.') NOT IN ({placeholders})
+                    """,
+                    keep_bare,
+                )
+
+            # 同步清理 documents.json 与可能失配的 vectors.npy
+            rem_row = conn.execute(
+                "SELECT COUNT(*) AS cnt, COALESCE(SUM(chunk_count), 0) AS chunks FROM files"
+            ).fetchone()
+            remaining_files = int(rem_row["cnt"]) if rem_row else 0
+            remaining_chunks = int(rem_row["chunks"]) if rem_row else 0
+
+            if docs_file.exists():
+                if remaining_chunks == 0:
+                    try:
+                        docs_file.unlink()
+                    except OSError:
+                        pass
+                elif remaining_chunks <= 50000:
+                    _sync_documents_json_from_sqlite(conn, docs_file)
+                else:
+                    try:
+                        docs_file.unlink()
+                    except OSError:
+                        pass
+            if vectors_file.exists():
+                try:
+                    vectors_file.unlink()
+                except OSError:
+                    pass
+        else:
+            rem_row = conn.execute(
+                "SELECT COUNT(*) AS cnt, COALESCE(SUM(chunk_count), 0) AS chunks FROM files"
+            ).fetchone()
+            remaining_files = int(rem_row["cnt"]) if rem_row else 0
+            remaining_chunks = int(rem_row["chunks"]) if rem_row else 0
+    finally:
+        conn.close()
+
+    if removed_files > 0:
+        ext_detail = "、".join(f".{k}({v}份)" for k, v in sorted(removed_by_ext.items()))
+        msg = (
+            f"已安全清理 {removed_files} 份非知识格式文件（{ext_detail}，共 {removed_chunks} 条切片），"
+            f"完整保留 {remaining_files} 份知识文档与全部便签数据。"
+        )
+    else:
+        msg = f"索引库非常干净，未发现需清理的非知识格式文件（当前共 {remaining_files} 份知识文档）。"
+
+    return {
+        "status": "ok",
+        "removed_files": removed_files,
+        "removed_chunks": removed_chunks,
+        "removed_by_ext": removed_by_ext,
+        "remaining_files": remaining_files,
+        "remaining_chunks": remaining_chunks,
+        "kept_extensions": keep_with_dot,
+        "message": msg,
+    }
 
 
 def main() -> None:

@@ -22,8 +22,51 @@ from app_paths import (
     get_vectors_file,
 )
 from indexer import extract_query_terms, tokenize_for_fts
+from security_utils import DEFAULT_KNOWLEDGE_EXTENSIONS, OPTIONAL_DEV_EXTENSIONS
 
 MODEL_NAME = "BAAI/bge-small-zh-v1.5"
+
+PRIMARY_KNOWLEDGE_EXTS = {".pdf", ".docx", ".pptx", ".md", ".xmind"}
+SECONDARY_KNOWLEDGE_EXTS = {".xlsx", ".xls", ".html", ".htm", ".txt", ".csv"}
+HEX_NOISE_RE = re.compile(
+    r"\b(?:sha(?:256|512|1):[0-9a-f]{16,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{16,})\b",
+    re.IGNORECASE,
+)
+
+
+def _get_file_ext(file_name: str, source: str = "") -> str:
+    ext = os.path.splitext(file_name or "")[1].lower()
+    if not ext and source:
+        ext = os.path.splitext(source)[1].lower()
+    return ext
+
+
+def _is_dev_extension(file_name: str, source: str = "") -> bool:
+    return _get_file_ext(file_name, source) in OPTIONAL_DEV_EXTENSIONS
+
+
+def _compute_quality_multiplier(file_name: str, content: str, source: str = "") -> float:
+    """按文档类型与内容信噪比计算质量加权系数：人类知识文档优先，JSON/YAML 与高密度哈希碎片显著降权。"""
+    ext = _get_file_ext(file_name, source)
+    if ext in PRIMARY_KNOWLEDGE_EXTS:
+        mult = 1.16
+    elif ext in SECONDARY_KNOWLEDGE_EXTS:
+        mult = 1.08
+    elif ext in OPTIONAL_DEV_EXTENSIONS:
+        mult = 0.55
+    else:
+        mult = 0.95
+
+    text = (content or "").strip()
+    if len(text) >= 24:
+        hex_chars = sum(len(m.group(0)) for m in HEX_NOISE_RE.finditer(text))
+        if hex_chars > 0:
+            ratio = hex_chars / max(1, len(text))
+            if ratio >= 0.35:
+                mult *= 0.32
+            elif ratio >= 0.18:
+                mult *= 0.60
+    return mult
 
 
 def load_config():
@@ -267,30 +310,45 @@ class KnowledgeEngine:
         terms: List[str],
         norm_scopes: List[str],
         limit: int = 40,
+        include_dev_formats: bool = True,
     ) -> List[Dict[str, Any]]:
         db_file = get_db_file()
         if not db_file.exists():
-            return self._keyword_search_memory(query, terms, norm_scopes, limit=limit)
+            return self._keyword_search_memory(
+                query, terms, norm_scopes, limit=limit, include_dev_formats=include_dev_formats
+            )
 
         match_expr = _build_fts_match_expr(query)
         conn = sqlite3.connect(str(db_file))
         conn.row_factory = sqlite3.Row
         candidates: List[Dict[str, Any]] = []
         seen_ids = set()
+        dev_filter_c = (
+            ""
+            if include_dev_formats
+            else " AND lower(c.file_name) NOT LIKE '%.json' AND lower(c.file_name) NOT LIKE '%.yaml' AND lower(c.file_name) NOT LIKE '%.jsonl'"
+        )
+        dev_filter_plain = (
+            ""
+            if include_dev_formats
+            else " AND lower(file_name) NOT LIKE '%.json' AND lower(file_name) NOT LIKE '%.yaml' AND lower(file_name) NOT LIKE '%.jsonl'"
+        )
         try:
             if match_expr:
-                sql = """
+                sql = f"""
                     SELECT c.id, c.file_path, c.file_name, c.category, c.location, c.chunk_index, c.content,
                            bm25(chunks_fts) AS rank_score
                     FROM chunks_fts
                     JOIN chunks c ON c.id = chunks_fts.rowid
-                    WHERE chunks_fts MATCH ?
+                    WHERE chunks_fts MATCH ?{dev_filter_c}
                     ORDER BY rank_score ASC
                     LIMIT ?
                 """
-                rows = conn.execute(sql, (match_expr, max(limit * 4, 80))).fetchall()
+                rows = conn.execute(sql, (match_expr, max(limit * 4, 160))).fetchall()
                 for r in rows:
                     if not _matches_scope(r["file_path"], norm_scopes):
+                        continue
+                    if not include_dev_formats and _is_dev_extension(r["file_name"], r["file_path"]):
                         continue
                     seen_ids.add(int(r["id"]))
                     candidates.append(
@@ -310,17 +368,19 @@ class KnowledgeEngine:
             if len(candidates) < limit and terms:
                 like_term = f"%{terms[0]}%"
                 rows = conn.execute(
-                    """
+                    f"""
                     SELECT id, file_path, file_name, category, location, chunk_index, content
                     FROM chunks
-                    WHERE content LIKE ? OR file_name LIKE ? OR location LIKE ?
+                    WHERE (content LIKE ? OR file_name LIKE ? OR location LIKE ?){dev_filter_plain}
                     LIMIT ?
                     """,
-                    (like_term, like_term, like_term, max(limit * 2, 40)),
+                    (like_term, like_term, like_term, max(limit * 2, 80)),
                 ).fetchall()
                 for r in rows:
                     cid = int(r["id"])
                     if cid in seen_ids or not _matches_scope(r["file_path"], norm_scopes):
+                        continue
+                    if not include_dev_formats and _is_dev_extension(r["file_name"], r["file_path"]):
                         continue
                     seen_ids.add(cid)
                     candidates.append(
@@ -346,20 +406,24 @@ class KnowledgeEngine:
         terms: List[str],
         norm_scopes: List[str],
         limit: int = 40,
+        include_dev_formats: bool = True,
     ) -> List[Dict[str, Any]]:
         candidates: List[Dict[str, Any]] = []
         q_lower = query.lower()
         for idx, d in enumerate(self.documents):
             src = d.get("source", "")
+            fn = d.get("file_name", "")
             if not _matches_scope(src, norm_scopes):
                 continue
-            hay = f"{d.get('file_name', '')} {d.get('location', '')} {d.get('content', '')}".lower()
+            if not include_dev_formats and _is_dev_extension(fn, src):
+                continue
+            hay = f"{fn} {d.get('location', '')} {d.get('content', '')}".lower()
             if q_lower in hay or any(t.lower() in hay for t in terms):
                 candidates.append(
                     {
                         "chunk_id": int(d.get("chunk_id", idx + 1)),
                         "source": src,
-                        "file_name": d.get("file_name", ""),
+                        "file_name": fn,
                         "category": d.get("category", ""),
                         "location": d.get("location", "正文"),
                         "chunk_index": int(d.get("chunk_index", 0)),
@@ -381,6 +445,7 @@ class KnowledgeEngine:
             content = item.get("content", "")
             fn = item.get("file_name", "")
             loc = item.get("location", "")
+            src = item.get("source", "")
             c_low = content.lower()
             f_low = fn.lower()
             l_low = loc.lower()
@@ -399,19 +464,22 @@ class KnowledgeEngine:
 
             # 过滤掉纯 CJK 单字噪声误命中（当存在长度>=2的关键词且完全未命中且无精确子串时）
             if not matched_terms and exact_hits == 0:
-                # 若 BM25 命中了 bigram 但整词未直接出现，仍允许保留低分结果
                 bm25_boost = max(0.0, -float(item.get("bm25", 0.0)))
                 if bm25_boost <= 0.01:
                     continue
-                score = min(0.55, 0.25 + bm25_boost * 0.03)
+                base_score = min(0.55, 0.25 + bm25_boost * 0.03)
             else:
                 coverage = len(matched_terms) / max(1, len(terms))
                 bm25_pos = max(0.0, -float(item.get("bm25", 0.0)))
                 raw = exact_hits * 3.0 + title_hit * 2.5 + coverage * 4.0 + term_hits * 0.35 + min(bm25_pos, 10.0) * 0.15
-                score = round(min(0.99, 0.35 + raw / (raw + 3.0) * 0.64), 4)
+                base_score = min(0.95, 0.35 + raw / (raw + 3.0) * 0.60)
+
+            q_mult = _compute_quality_multiplier(fn, content, src)
+            score = round(max(0.05, min(0.99, base_score * q_mult)), 4)
 
             enriched = dict(item)
-            enriched["score"] = round(float(score), 4)
+            enriched["score"] = score
+            enriched["quality_weight"] = round(q_mult, 3)
             enriched["matched_terms"] = matched_terms or ([query.strip()] if exact_hits > 0 else [])
             scored.append((score, enriched))
 
@@ -423,6 +491,7 @@ class KnowledgeEngine:
         query: str,
         norm_scopes: List[str],
         top_k: int = 30,
+        include_dev_formats: bool = True,
     ) -> List[Dict[str, Any]]:
         if self.vectors is None or len(self.documents) == 0 or self.embed_model is None:
             return []
@@ -438,17 +507,23 @@ class KnowledgeEngine:
         q_norm = np.linalg.norm(q_vec)
         sims = np.dot(sub_vectors, q_vec) / (v_norms * q_norm + 1e-9)
 
-        top_indices = np.argsort(sims)[::-1][: max(top_k * 3, 60)]
+        top_indices = np.argsort(sims)[::-1][: max(top_k * 4, 120)]
         results: List[Dict[str, Any]] = []
         for idx in top_indices:
             doc = self.documents[int(idx)]
-            if not _matches_scope(doc.get("source", ""), norm_scopes):
+            src = doc.get("source", "")
+            fn = doc.get("file_name", "")
+            if not _matches_scope(src, norm_scopes):
+                continue
+            if not include_dev_formats and _is_dev_extension(fn, src):
                 continue
             item = dict(doc)
-            item["score"] = round(float(sims[int(idx)]), 4)
+            q_mult = _compute_quality_multiplier(fn, doc.get("content", ""), src)
+            item["score"] = round(max(0.05, min(0.99, float(sims[int(idx)]) * q_mult)), 4)
             results.append(item)
             if len(results) >= top_k:
                 break
+        results.sort(key=lambda x: x["score"], reverse=True)
         return results
 
     def search_local(
@@ -457,14 +532,21 @@ class KnowledgeEngine:
         top_k: int = 12,
         scope_paths: Optional[List[str]] = None,
         use_vector: str = "auto",
+        dedupe_by_file: bool = True,
+        include_dev_formats: Optional[bool] = None,
     ) -> Dict[str, Any]:
-        """纯本地极速检索（完全不调用外部 LLM）：支持 FTS5 关键词 + 可选本地向量 RRF 融合。"""
+        """纯本地极速检索（完全不调用外部 LLM）：支持按文件去重聚合、质量加权与可选本地向量 RRF 融合。"""
         t0 = time.perf_counter()
         self._check_and_reload()
         q = (query or "").strip()
         top_k = max(1, min(int(top_k or 12), 50))
         norm_scopes = _normalize_scope_paths(scope_paths)
         terms = extract_query_terms(q)
+        effective_include_dev = (
+            config_io.is_dev_formats_enabled()
+            if include_dev_formats is None
+            else bool(include_dev_formats)
+        )
 
         stats = self.get_index_stats()
         if not q or not stats["has_index"]:
@@ -473,11 +555,17 @@ class KnowledgeEngine:
                 "results": [],
                 "search_ms": round((time.perf_counter() - t0) * 1000, 2),
                 "mode": "local_keyword",
+                "dedupe_by_file": bool(dedupe_by_file),
+                "include_dev_formats": effective_include_dev,
+                "raw_hit_count": 0,
                 "total_indexed_files": stats["total_files"],
                 "total_indexed_chunks": stats["total_chunks"],
             }
 
-        kw_results = self._keyword_search_sqlite(q, terms, norm_scopes, limit=max(top_k * 2, 24))
+        fetch_limit = max(top_k * 6, 80) if dedupe_by_file else max(top_k * 2, 24)
+        kw_results = self._keyword_search_sqlite(
+            q, terms, norm_scopes, limit=fetch_limit, include_dev_formats=effective_include_dev
+        )
 
         # 若向量模型已载入内存（或显式请求且本地已缓存），执行 RRF 混合检索；绝不因下载模型阻塞本地直搜
         vec_results: List[Dict[str, Any]] = []
@@ -489,7 +577,9 @@ class KnowledgeEngine:
                     self.embed_model = None
             if self.embed_model is not None:
                 try:
-                    vec_results = self._vector_search(q, norm_scopes, top_k=max(top_k * 2, 24))
+                    vec_results = self._vector_search(
+                        q, norm_scopes, top_k=fetch_limit, include_dev_formats=effective_include_dev
+                    )
                 except Exception:
                     vec_results = []
 
@@ -502,50 +592,114 @@ class KnowledgeEngine:
             for rank, item in enumerate(kw_results, 1):
                 key = (item.get("source", ""), int(item.get("chunk_index", 0)))
                 fused[key] = item
-                rrf_scores[key] = rrf_scores.get(key, 0.0) + 1.0 / (rrf_k + rank)
+                q_mult = _compute_quality_multiplier(item.get("file_name", ""), item.get("content", ""), item.get("source", ""))
+                rrf_scores[key] = rrf_scores.get(key, 0.0) + (1.0 / (rrf_k + rank)) * q_mult
 
             for rank, item in enumerate(vec_results, 1):
                 key = (item.get("source", ""), int(item.get("chunk_index", 0)))
                 if key not in fused:
                     fused[key] = item
-                rrf_scores[key] = rrf_scores.get(key, 0.0) + 1.0 / (rrf_k + rank)
+                q_mult = _compute_quality_multiplier(item.get("file_name", ""), item.get("content", ""), item.get("source", ""))
+                rrf_scores[key] = rrf_scores.get(key, 0.0) + (1.0 / (rrf_k + rank)) * q_mult
 
-            ranked_keys = sorted(rrf_scores.keys(), key=lambda k: rrf_scores[k], reverse=True)[:top_k]
-            final_list = []
+            ranked_keys = sorted(rrf_scores.keys(), key=lambda k: rrf_scores[k], reverse=True)[:fetch_limit]
+            raw_final_list = []
             max_rrf = rrf_scores[ranked_keys[0]] if ranked_keys else 1.0
             for k in ranked_keys:
                 item = dict(fused[k])
                 item["score"] = round(min(0.99, 0.45 + (rrf_scores[k] / max(max_rrf, 1e-6)) * 0.54), 4)
                 item["match_mode"] = "hybrid_rrf"
-                final_list.append(item)
+                raw_final_list.append(item)
         else:
             mode = "local_keyword"
-            final_list = []
-            for item in kw_results[:top_k]:
+            raw_final_list = []
+            for item in kw_results[:fetch_limit]:
                 copied = dict(item)
                 copied["match_mode"] = "local_keyword"
-                final_list.append(copied)
+                raw_final_list.append(copied)
 
-        formatted: List[Dict[str, Any]] = []
-        for idx, item in enumerate(final_list, 1):
-            content = item.get("content", "")
-            matched = item.get("matched_terms") or [t for t in terms if t.lower() in content.lower()]
-            formatted.append(
-                {
-                    "rank": idx,
-                    "chunk_id": item.get("chunk_id", idx),
-                    "file_name": item.get("file_name", "未知文档"),
-                    "category": item.get("category", "知识库"),
-                    "source": item.get("source", ""),
-                    "location": item.get("location", "正文"),
-                    "chunk_index": int(item.get("chunk_index", 0)),
-                    "score": round(float(item.get("score", 0.0)), 4),
-                    "matched_terms": matched,
-                    "snippet": _make_snippet(content, matched or terms),
-                    "content": content,
-                    "match_mode": item.get("match_mode", mode),
-                }
-            )
+        raw_hit_count = len(raw_final_list)
+
+        if dedupe_by_file:
+            grouped_order: List[str] = []
+            grouped_items: Dict[str, List[Dict[str, Any]]] = {}
+            for item in raw_final_list:
+                src = item.get("source", "")
+                fkey = os.path.normcase(os.path.abspath(src)) if src else str(item.get("file_name", "")).lower()
+                if fkey not in grouped_items:
+                    grouped_order.append(fkey)
+                    grouped_items[fkey] = [item]
+                else:
+                    grouped_items[fkey].append(item)
+
+            formatted: List[Dict[str, Any]] = []
+            for idx, fkey in enumerate(grouped_order[:top_k], 1):
+                group = grouped_items[fkey]
+                primary = group[0]
+                content = primary.get("content", "")
+                matched = primary.get("matched_terms") or [t for t in terms if t.lower() in content.lower()]
+                extra_hits: List[Dict[str, Any]] = []
+                for sub in group[1:9]:
+                    sub_content = sub.get("content", "")
+                    sub_matched = sub.get("matched_terms") or [t for t in terms if t.lower() in sub_content.lower()]
+                    extra_hits.append(
+                        {
+                            "chunk_id": sub.get("chunk_id", 0),
+                            "location": sub.get("location", "正文"),
+                            "chunk_index": int(sub.get("chunk_index", 0)),
+                            "score": round(float(sub.get("score", 0.0)), 4),
+                            "matched_terms": sub_matched,
+                            "snippet": _make_snippet(sub_content, sub_matched or terms, max_len=200),
+                            "content": sub_content,
+                        }
+                    )
+                fn = primary.get("file_name", "未知文档")
+                src = primary.get("source", "")
+                formatted.append(
+                    {
+                        "rank": idx,
+                        "chunk_id": primary.get("chunk_id", idx),
+                        "file_name": fn,
+                        "ext": _get_file_ext(fn, src).lstrip(".") or "txt",
+                        "category": primary.get("category", "知识库"),
+                        "source": src,
+                        "location": primary.get("location", "正文"),
+                        "chunk_index": int(primary.get("chunk_index", 0)),
+                        "score": round(float(primary.get("score", 0.0)), 4),
+                        "matched_terms": matched,
+                        "snippet": _make_snippet(content, matched or terms),
+                        "content": content,
+                        "match_mode": primary.get("match_mode", mode),
+                        "hit_count": len(group),
+                        "extra_hits": extra_hits,
+                    }
+                )
+        else:
+            formatted = []
+            for idx, item in enumerate(raw_final_list[:top_k], 1):
+                content = item.get("content", "")
+                matched = item.get("matched_terms") or [t for t in terms if t.lower() in content.lower()]
+                fn = item.get("file_name", "未知文档")
+                src = item.get("source", "")
+                formatted.append(
+                    {
+                        "rank": idx,
+                        "chunk_id": item.get("chunk_id", idx),
+                        "file_name": fn,
+                        "ext": _get_file_ext(fn, src).lstrip(".") or "txt",
+                        "category": item.get("category", "知识库"),
+                        "source": src,
+                        "location": item.get("location", "正文"),
+                        "chunk_index": int(item.get("chunk_index", 0)),
+                        "score": round(float(item.get("score", 0.0)), 4),
+                        "matched_terms": matched,
+                        "snippet": _make_snippet(content, matched or terms),
+                        "content": content,
+                        "match_mode": item.get("match_mode", mode),
+                        "hit_count": 1,
+                        "extra_hits": [],
+                    }
+                )
 
         search_ms = round((time.perf_counter() - t0) * 1000, 2)
         return {
@@ -553,6 +707,9 @@ class KnowledgeEngine:
             "results": formatted,
             "search_ms": search_ms,
             "mode": mode,
+            "dedupe_by_file": bool(dedupe_by_file),
+            "include_dev_formats": effective_include_dev,
+            "raw_hit_count": raw_hit_count,
             "total_indexed_files": stats["total_files"],
             "total_indexed_chunks": stats["total_chunks"],
         }

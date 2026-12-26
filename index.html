@@ -909,11 +909,232 @@
     html[data-theme="dark"] .ext-tag.ext-pptx { background: #2e1e14; color: #fdba74; border-color: #5c3720; }
     html[data-theme="dark"] .ext-tag.ext-html, html[data-theme="dark"] .ext-tag.ext-htm { background: #132d35; color: #67e8f9; border-color: #1e4d5c; }
     html[data-theme="dark"] .ext-tag.ext-json { background: #2b2412; color: #fde047; border-color: #57481d; }
-    .catalog-ext-bar {
+    .catalog-toolbar-row {
       padding: 0 12px 6px;
       display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .catalog-view-switch {
+      display: inline-flex;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .view-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 7px;
+      border-radius: 6px;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      transition: all 0.14s;
+    }
+    .view-pill:hover { color: var(--ink); }
+    .view-pill.active {
+      background: var(--bg-surface);
+      color: var(--accent);
+      box-shadow: var(--shadow-sm);
+    }
+    .catalog-ext-select {
+      flex: 1;
+      min-width: 0;
+      height: 26px;
+      font-size: 11px;
+      padding: 0 6px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--ink-secondary);
+      outline: none;
+      cursor: pointer;
+    }
+    .catalog-ext-select:focus { border-color: var(--accent); }
+    .tree-prune-row {
+      padding: 0 12px 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-prune-clean {
+      width: 100%;
+      justify-content: center;
+      font-size: 11px;
+      height: 25px;
+      border-radius: 7px;
+      border: 1px dashed var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      transition: all 0.14s;
+    }
+    .btn-prune-clean:hover {
+      border-color: var(--orange-border);
+      background: var(--orange-bg);
+      color: var(--orange-ink);
+    }
+    .btn-prune-clean.has-noise {
+      border-style: solid;
+      border-color: var(--orange-border);
+      background: var(--orange-bg);
+      color: var(--orange-ink);
+      font-weight: 650;
+    }
+    .tree-children {
+      padding-left: 14px;
+      margin-top: 2px;
+      border-left: 1px solid var(--border);
+      margin-left: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .tree-children.collapsed { display: none; }
+    .tree-folder-row.is-root {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      margin-bottom: 2px;
+    }
+    .tree-folder-row.scoped {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .tree-topic-card {
+      margin-bottom: 5px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg-surface);
+      overflow: hidden;
+    }
+    .tree-topic-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+      user-select: none;
+      cursor: pointer;
+    }
+    .tree-topic-row:hover { background: var(--bg-hover); }
+    .tree-topic-row.scoped { background: var(--accent-soft); color: var(--accent); }
+    .tree-topic-files {
+      padding: 4px 6px 6px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .tree-topic-files.collapsed { display: none; }
+    .search-action-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
       flex-wrap: wrap;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-sm);
+    }
+    .search-action-banner.is-question-intent {
+      border-color: var(--accent);
+      background: linear-gradient(135deg, var(--accent-soft), var(--bg-surface) 70%);
+    }
+    .search-action-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 220px;
+      flex: 1;
+    }
+    .search-action-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .search-action-sub {
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+    }
+    .search-action-btns {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .dedupe-toggle-label {
+      display: inline-flex;
+      align-items: center;
       gap: 4px;
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+    .hit-count-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(37, 99, 235, 0.22);
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    .hit-count-pill:hover {
+      background: var(--accent);
+      color: #fff;
+    }
+    .extra-hits-box {
+      margin: 0 0 10px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .extra-hits-box.open { display: flex; }
+    .extra-hit-item {
+      padding-bottom: 6px;
+      border-bottom: 1px dashed var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .extra-hit-item:last-child { padding-bottom: 0; border-bottom: none; }
+    .extra-hit-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+    }
+    .extra-hit-text {
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+      line-height: 1.55;
+      word-break: break-word;
+    }
+    .settings-format-box {
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
     .warn-dot {
       font-size: 10px;
@@ -1578,7 +1799,8 @@
     }
 
     .form-group { display: flex; flex-direction: column; gap: 5px; }
-    .form-label { font-size: 12.5px; font-weight: 600; color: var(--ink); display: flex; justify-content: space-between; align-items: center; }
+    .form-label { font-size: 12.5px; font-weight: 600; color: var(--ink); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .form-label > span:first-child { white-space: nowrap; flex-shrink: 0; }
     .form-hint { font-size: 11.5px; color: var(--ink-muted); font-weight: 400; }
     .seg-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
     .seg-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -2424,7 +2646,18 @@
         </div>
       </div>
 
-      <div class="catalog-ext-bar" id="catalogExtFilterBar"></div>
+      <div class="catalog-toolbar-row" id="catalogToolbarRow">
+        <div class="catalog-view-switch" role="tablist" aria-label="目录视图切换">
+          <button type="button" class="view-pill active" id="btnCatalogViewTree" data-catalog-view="tree">📂 文件夹树</button>
+          <button type="button" class="view-pill" id="btnCatalogViewTopics" data-catalog-view="topics">🏷️ 主题归类</button>
+        </div>
+        <select class="catalog-ext-select" id="catalogExtSelect" aria-label="按格式筛选">
+          <option value="">全部格式</option>
+        </select>
+      </div>
+      <div class="tree-prune-row" id="sidebarPruneRow">
+        <button type="button" class="btn btn-xs btn-prune-clean" id="btnPruneDevFormatsSidebar" title="一键从本地索引安全删除历史 .json / .yaml / .jsonl 杂项，完整保留所有 PDF/Word/PPT/Excel/XMind/MD/HTML/TXT 与便签">🧹 清理非知识格式(JSON/YAML)</button>
+      </div>
 
       <div class="tree-scroll" id="catalogTree">
         <div class="empty-hint">暂未入库文档。<br>请先选择文件夹或上传文档，再点击「增量扫描入库」。</div>
@@ -2447,7 +2680,11 @@
               <div class="scope-pills" id="searchScopePills">
                 <span id="searchLatencyMeta">纯本地离线检索 · 绝不外发数据</span>
               </div>
-              <div style="display:flex;gap:6px;align-items:center">
+              <div style="display:flex;gap:8px;align-items:center">
+                <label class="dedupe-toggle-label" title="同一份文档命中多处切片时自动合并为 1 张卡片并支持展开其余片段">
+                  <input type="checkbox" id="chkDedupeByFile" checked>
+                  <span>按文件去重</span>
+                </label>
                 <button type="button" class="btn btn-xs" id="btnExportSearchAll" style="display:none">📤 导出检索结果</button>
               </div>
             </div>
@@ -2676,9 +2913,9 @@
                 <input type="text" class="field-input" id="cfgApiBase" placeholder="http://localhost:53872/v1">
               </div>
               <div class="form-group">
-                <label class="form-label" for="cfgApiKey">
-                  <span>API Key</span>
-                  <span class="form-hint" id="cfgKeyHint">本地可留空</span>
+                <label class="form-label" for="cfgApiKey" style="gap:8px">
+                  <span style="white-space:nowrap;flex-shrink:0">API Key</span>
+                  <span class="form-hint" id="cfgKeyHint" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right">本地可留空</span>
                 </label>
                 <div style="display:flex;gap:6px">
                   <input type="password" class="field-input" id="cfgApiKey" placeholder="留空表示保持原有密钥">
@@ -2821,6 +3058,22 @@
         <!-- Tab 3: 知识源与系统 -->
         <div class="settings-pane" id="settingsPaneSystem">
           <div class="discover-service-box" id="settingsSystemSummary">加载系统信息中...</div>
+          <div class="settings-format-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+              <div>
+                <div style="font-size:13px;font-weight:700;color:var(--ink)">扫描格式净化与索引清理</div>
+                <div class="form-hint" id="settingsFormatHint">默认仅扫描人类知识文档（PDF / DOCX / PPTX / XLSX / XLS / CSV / XMind / MD / HTML / TXT），自动剔除 JSON/YAML 与程序回执噪音。</div>
+              </div>
+              <button type="button" class="btn btn-xs btn-prune-clean" id="btnPruneDevFormatsSettings" style="width:auto;padding:0 10px">🧹 清理非知识格式(JSON/YAML)</button>
+            </div>
+            <div class="switch-row" style="margin:0;padding:8px 10px">
+              <div>
+                <div style="font-size:12.5px;font-weight:650">允许扫描开发者/结构化数据格式（.json / .yaml / .jsonl）</div>
+                <div class="form-hint">默认关闭；若需要检索配置文件或结构化 JSON，可手动开启并重新扫描。</div>
+              </div>
+              <input type="checkbox" class="switch-input" id="cfgIncludeDevFormats">
+            </div>
+          </div>
           <div class="form-group">
             <div class="form-label">
               <span>已关联知识库目录</span>
@@ -3142,8 +3395,12 @@
         modelProfiles: [],
         mcpConfigData: null,
         settingsTab: "models",
-        catalog: { folders: [], total_files: 0, total_chunks: 0 },
+        catalog: { folders: [], tree: [], topics: [], ext_stats: {}, disabled_dev_files_count: 0, total_files: 0, total_chunks: 0 },
+        catalogView: "tree",         // "tree" | "topics"
         catalogExtFilter: "",
+        expandedTreePaths: new Set(),
+        expandedTopicIds: new Set(),
+        dedupeByFile: true,
         scopePaths: new Set(),       // 勾选的目录/文件路径；空集合表示全部
         lastSearch: null,            // { query, results, search_ms, mode }
         selectedResultIds: new Set(),
@@ -3339,6 +3596,54 @@
         $("readerModal").classList.remove("visible");
       }
 
+      const GUARDED_FORM_MODAL_IDS = new Set([
+        "settingsModal",
+        "editNoteModal",
+        "scanWizardModal",
+        "folderModal"
+      ]);
+
+      function bindSafeBackdropClose(bd, onClose) {
+        if (!bd || typeof onClose !== "function") return;
+        let downOnBackdrop = false;
+        let downSelectionText = "";
+        let draggedOutOfForm = false;
+
+        bd.addEventListener("mousedown", (ev) => {
+          downOnBackdrop = (ev.target === bd);
+          draggedOutOfForm = false;
+          try {
+            downSelectionText = window.getSelection ? String(window.getSelection() || "") : "";
+          } catch (_) {
+            downSelectionText = "";
+          }
+        });
+
+        bd.addEventListener("mouseup", (ev) => {
+          if (!downOnBackdrop && ev.target === bd) {
+            draggedOutOfForm = true;
+          }
+        });
+
+        bd.addEventListener("click", (ev) => {
+          const validBackdropDown = downOnBackdrop && !draggedOutOfForm;
+          downOnBackdrop = false;
+          draggedOutOfForm = false;
+          if (ev.target !== bd || !validBackdropDown) return;
+
+          if (GUARDED_FORM_MODAL_IDS.has(bd.id)) {
+            let curSel = "";
+            try {
+              curSel = window.getSelection ? String(window.getSelection() || "") : "";
+            } catch (_) {
+              curSel = "";
+            }
+            if (curSel && curSel !== downSelectionText) return;
+          }
+          onClose();
+        });
+      }
+
       function setDrawerTab(tab, ensureOpen) {
         if (ensureOpen) {
           if (state.focusMode) toggleFocusMode(false);
@@ -3462,7 +3767,10 @@
       // --- 左侧文档目录树与范围勾选 ---
       async function refreshCatalog() {
         try {
-          const cat = await apiJson("/api/catalog");
+          const url = state.catalogExtFilter
+            ? "/api/catalog?ext=" + encodeURIComponent(state.catalogExtFilter)
+            : "/api/catalog";
+          const cat = await apiJson(url);
           state.catalog = cat;
           renderCatalogTree();
           updateScopeIndicators();
@@ -3477,6 +3785,8 @@
         html: "🌐",
         htm: "🌐",
         json: "🧩",
+        yaml: "⚙️",
+        jsonl: "🧩",
         pdf: "📕",
         docx: "📘",
         xlsx: "📗",
@@ -3486,46 +3796,158 @@
         csv: "📊"
       };
 
-      function renderCatalogExtFilterBar() {
-        const bar = $("catalogExtFilterBar");
-        bar.textContent = "";
-        const stats = (state.catalog && state.catalog.ext_stats) || {};
-        const exts = Object.keys(stats).sort();
-        if (!exts.length) return;
+      function renderCatalogToolbar() {
+        const btnTree = $("btnCatalogViewTree");
+        const btnTopics = $("btnCatalogViewTopics");
+        if (btnTree) btnTree.classList.toggle("active", state.catalogView === "tree");
+        if (btnTopics) btnTopics.classList.toggle("active", state.catalogView === "topics");
 
-        const allBtn = document.createElement("button");
-        allBtn.type = "button";
-        allBtn.className = "tag-pill" + (state.catalogExtFilter === "" ? " active" : "");
-        allBtn.textContent = "全部";
-        allBtn.addEventListener("click", () => { state.catalogExtFilter = ""; renderCatalogTree(); });
-        bar.appendChild(allBtn);
+        const sel = $("catalogExtSelect");
+        if (sel) {
+          const stats = (state.catalog && state.catalog.ext_stats) || {};
+          const exts = Object.keys(stats).sort((a, b) => (stats[b] || 0) - (stats[a] || 0) || a.localeCompare(b));
+          const totalCount = Object.values(stats).reduce((acc, v) => acc + Number(v || 0), 0);
+          sel.textContent = "";
 
-        exts.forEach((ext) => {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "tag-pill" + (state.catalogExtFilter === ext ? " active" : "");
-          const ic = EXT_ICON_MAP[ext] || "📄";
-          btn.textContent = ic + " " + ext.toUpperCase() + " (" + stats[ext] + ")";
-          btn.addEventListener("click", () => { state.catalogExtFilter = ext; renderCatalogTree(); });
-          bar.appendChild(btn);
-        });
+          const allOpt = document.createElement("option");
+          allOpt.value = "";
+          allOpt.textContent = totalCount > 0 ? "全部格式 (" + totalCount + ")" : "全部格式";
+          sel.appendChild(allOpt);
+
+          exts.forEach((ext) => {
+            const opt = document.createElement("option");
+            opt.value = ext;
+            const ic = EXT_ICON_MAP[ext] || "📄";
+            opt.textContent = ic + " " + ext.toUpperCase() + " (" + stats[ext] + ")";
+            sel.appendChild(opt);
+          });
+          sel.value = exts.includes(state.catalogExtFilter) ? state.catalogExtFilter : "";
+        }
+
+        const noiseCnt = Number((state.catalog && state.catalog.disabled_dev_files_count) || 0);
+        const pruneBtn = $("btnPruneDevFormatsSidebar");
+        if (pruneBtn) {
+          pruneBtn.classList.toggle("has-noise", noiseCnt > 0);
+          pruneBtn.textContent = noiseCnt > 0
+            ? "🧹 清理非知识格式 (" + noiseCnt + " 份 JSON/YAML)"
+            : "🧹 清理非知识格式(JSON/YAML)";
+        }
+        const pruneSettingsBtn = $("btnPruneDevFormatsSettings");
+        if (pruneSettingsBtn) {
+          pruneSettingsBtn.classList.toggle("has-noise", noiseCnt > 0);
+          pruneSettingsBtn.textContent = noiseCnt > 0
+            ? "🧹 清理非知识格式 (" + noiseCnt + " 份 JSON/YAML)"
+            : "🧹 清理非知识格式(JSON/YAML)";
+        }
       }
 
-      function renderCatalogTree() {
-        renderCatalogExtFilterBar();
-        const container = $("catalogTree");
-        container.textContent = "";
-        const rawFolders = (state.catalog && state.catalog.folders) || [];
-        const folders = rawFolders
-          .map((fl) => ({
-            ...fl,
-            files: state.catalogExtFilter
-              ? fl.files.filter((f) => (f.ext || "").toLowerCase() === state.catalogExtFilter)
-              : fl.files
-          }))
-          .filter((fl) => fl.files.length > 0);
+      async function pruneDisabledFormatsAction(triggerBtn) {
+        if (triggerBtn) triggerBtn.disabled = true;
+        try {
+          const res = await apiJson("/api/index/prune_disabled_formats", { method: "POST" });
+          showToast(res.message || "清理完成", "success");
+          await Promise.all([refreshSystemInfo(), refreshCatalog()]);
+          if (state.lastSearch && state.lastSearch.query) {
+            runLocalSearch();
+          }
+        } catch (err) {
+          showToast("清理失败：" + err.message, "error");
+        } finally {
+          if (triggerBtn) triggerBtn.disabled = false;
+        }
+      }
 
-        if (!folders.length) {
+      function createTreeFileRow(file) {
+        const fRow = document.createElement("div");
+        fRow.className = "tree-file-row";
+
+        const fCb = document.createElement("input");
+        fCb.type = "checkbox";
+        fCb.checked = state.scopePaths.has(file.source);
+        fCb.addEventListener("change", () => {
+          if (fCb.checked) state.scopePaths.add(file.source);
+          else state.scopePaths.delete(file.source);
+          updateScopeIndicators();
+        });
+
+        const extVal = (file.ext || "txt").toLowerCase();
+        const ext = document.createElement("span");
+        ext.className = "ext-tag ext-" + extVal;
+        ext.textContent = (EXT_ICON_MAP[extVal] ? EXT_ICON_MAP[extVal] + " " : "") + extVal;
+
+        const fName = document.createElement("span");
+        fName.className = "tree-file-name";
+        fName.textContent = file.name;
+        fName.title = file.source + " · " + file.chunks + " 条切片" + (file.warning ? "\n提示：" + file.warning : "");
+        fName.addEventListener("click", () => {
+          fCb.checked = !fCb.checked;
+          fCb.dispatchEvent(new Event("change"));
+        });
+
+        fRow.appendChild(fCb);
+        fRow.appendChild(ext);
+        fRow.appendChild(fName);
+
+        if (file.warning) {
+          const w = document.createElement("span");
+          w.className = "warn-dot";
+          w.textContent = "扫描版";
+          w.title = file.warning;
+          fRow.appendChild(w);
+        }
+
+        const moreBtn = document.createElement("button");
+        moreBtn.type = "button";
+        moreBtn.className = "file-more-btn";
+        moreBtn.title = "更多操作（右键亦可）";
+        moreBtn.textContent = "⋯";
+        moreBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          const rect = moreBtn.getBoundingClientRect();
+          showFileContextMenu(rect.left, rect.bottom + 4, file);
+        });
+        fRow.appendChild(moreBtn);
+
+        fRow.addEventListener("contextmenu", (ev) => {
+          ev.preventDefault();
+          showFileContextMenu(ev.clientX, ev.clientY, file);
+        });
+
+        return fRow;
+      }
+
+      function countTreeNodes(nodes) {
+        let total = 0;
+        (nodes || []).forEach((n) => {
+          total += 1 + countTreeNodes(n.children || []);
+        });
+        return total;
+      }
+
+      function filterTreeByExt(nodes, extFilter) {
+        if (!extFilter) return nodes || [];
+        const out = [];
+        (nodes || []).forEach((n) => {
+          const matchedFiles = (n.files || []).filter((f) => (f.ext || "").toLowerCase() === extFilter);
+          const matchedChildren = filterTreeByExt(n.children || [], extFilter);
+          const subFileCnt = matchedFiles.length + matchedChildren.reduce((a, c) => a + c.files_count, 0);
+          if (subFileCnt > 0) {
+            out.push({
+              ...n,
+              files: matchedFiles,
+              children: matchedChildren,
+              files_count: subFileCnt
+            });
+          }
+        });
+        return out;
+      }
+
+      function renderMultiLevelFolderTree(container) {
+        const rawTree = (state.catalog && state.catalog.tree) || [];
+        const treeNodes = filterTreeByExt(rawTree, state.catalogExtFilter);
+
+        if (!treeNodes.length) {
           const empty = document.createElement("div");
           empty.className = "empty-hint";
           empty.textContent = state.catalogExtFilter
@@ -3535,26 +3957,33 @@
           return;
         }
 
-        folders.forEach((folder) => {
+        const totalNodes = countTreeNodes(treeNodes);
+        const defaultExpandMaxDepth = totalNodes > 28 ? 0 : 1;
+
+        function buildNodeEl(node, depth) {
           const wrap = document.createElement("div");
           wrap.className = "tree-folder";
 
+          const nodeKey = node.path || (node.name + "_" + depth);
+          const isExpanded = state.expandedTreePaths.has(nodeKey)
+            ? true
+            : (state.expandedTreePaths.has("!" + nodeKey) ? false : depth <= defaultExpandMaxDepth);
+          const isScoped = state.scopePaths.has(node.path);
+
           const row = document.createElement("div");
-          row.className = "tree-folder-row";
+          row.className = "tree-folder-row" + (depth === 0 ? " is-root" : "") + (isScoped ? " scoped" : "");
 
           const toggle = document.createElement("span");
           toggle.className = "tree-toggle";
-          toggle.textContent = "▾";
+          toggle.textContent = isExpanded ? "▾" : "▸";
 
           const cb = document.createElement("input");
           cb.type = "checkbox";
-          const allFilePaths = folder.files.map((f) => f.source);
-          cb.checked = allFilePaths.length > 0 && allFilePaths.every((p) => state.scopePaths.has(p));
+          cb.checked = isScoped;
+          cb.title = "勾选以限定仅在此目录及其子目录内检索";
           cb.addEventListener("change", () => {
-            allFilePaths.forEach((p) => {
-              if (cb.checked) state.scopePaths.add(p);
-              else state.scopePaths.delete(p);
-            });
+            if (cb.checked) state.scopePaths.add(node.path);
+            else state.scopePaths.delete(node.path);
             renderCatalogTree();
             updateScopeIndicators();
           });
@@ -3564,96 +3993,184 @@
           title.style.overflow = "hidden";
           title.style.textOverflow = "ellipsis";
           title.style.whiteSpace = "nowrap";
-          title.textContent = folder.folder_name;
-          title.title = folder.folder_path || folder.folder_name;
+          title.style.cursor = "pointer";
+          title.textContent = (depth === 0 ? "🗂️ " : "📁 ") + node.name;
+          title.title = node.path || node.name;
 
           const cnt = document.createElement("span");
           cnt.style.fontSize = "11px";
           cnt.style.color = "var(--ink-muted)";
-          cnt.textContent = folder.files_count + " 篇";
+          cnt.style.flexShrink = "0";
+          cnt.textContent = node.files_count + " 篇";
 
           row.appendChild(toggle);
           row.appendChild(cb);
           row.appendChild(title);
           row.appendChild(cnt);
 
-          const filesBox = document.createElement("div");
-          filesBox.className = "tree-files";
+          const bodyBox = document.createElement("div");
+          bodyBox.className = (depth === 0 ? "tree-files" : "tree-children") + (isExpanded ? "" : " collapsed");
 
-          toggle.addEventListener("click", () => {
-            const collapsed = filesBox.classList.toggle("collapsed");
-            toggle.textContent = collapsed ? "▸" : "▾";
-          });
-
-          folder.files.forEach((file) => {
-            const fRow = document.createElement("div");
-            fRow.className = "tree-file-row";
-
-            const fCb = document.createElement("input");
-            fCb.type = "checkbox";
-            fCb.checked = state.scopePaths.has(file.source);
-            fCb.addEventListener("change", () => {
-              if (fCb.checked) state.scopePaths.add(file.source);
-              else state.scopePaths.delete(file.source);
-              updateScopeIndicators();
+          function renderChildrenIfNeeded() {
+            if (bodyBox.dataset.rendered === "1") return;
+            bodyBox.dataset.rendered = "1";
+            (node.children || []).forEach((ch) => {
+              bodyBox.appendChild(buildNodeEl(ch, depth + 1));
             });
-
-            const extVal = (file.ext || "txt").toLowerCase();
-            const ext = document.createElement("span");
-            ext.className = "ext-tag ext-" + extVal;
-            ext.textContent = (EXT_ICON_MAP[extVal] ? EXT_ICON_MAP[extVal] + " " : "") + extVal;
-
-            const fName = document.createElement("span");
-            fName.className = "tree-file-name";
-            fName.textContent = file.name;
-            fName.title = file.source + " · " + file.chunks + " 条切片" + (file.warning ? "\n提示：" + file.warning : "");
-            fName.addEventListener("click", () => {
-              fCb.checked = !fCb.checked;
-              fCb.dispatchEvent(new Event("change"));
+            (node.files || []).forEach((file) => {
+              bodyBox.appendChild(createTreeFileRow(file));
             });
+          }
 
-            fRow.appendChild(fCb);
-            fRow.appendChild(ext);
-            fRow.appendChild(fName);
+          if (isExpanded) {
+            renderChildrenIfNeeded();
+          }
 
-            if (file.warning) {
-              const w = document.createElement("span");
-              w.className = "warn-dot";
-              w.textContent = "扫描版";
-              w.title = file.warning;
-              fRow.appendChild(w);
+          function handleToggle() {
+            const nowCollapsed = bodyBox.classList.toggle("collapsed");
+            if (!nowCollapsed) {
+              renderChildrenIfNeeded();
+              state.expandedTreePaths.add(nodeKey);
+              state.expandedTreePaths.delete("!" + nodeKey);
+              toggle.textContent = "▾";
+            } else {
+              state.expandedTreePaths.delete(nodeKey);
+              state.expandedTreePaths.add("!" + nodeKey);
+              toggle.textContent = "▸";
             }
+          }
 
-            const moreBtn = document.createElement("button");
-            moreBtn.type = "button";
-            moreBtn.className = "file-more-btn";
-            moreBtn.title = "更多操作（右键亦可）";
-            moreBtn.textContent = "⋯";
-            moreBtn.addEventListener("click", (ev) => {
-              ev.stopPropagation();
-              const rect = moreBtn.getBoundingClientRect();
-              showFileContextMenu(rect.left, rect.bottom + 4, file);
-            });
-            fRow.appendChild(moreBtn);
-
-            fRow.addEventListener("contextmenu", (ev) => {
-              ev.preventDefault();
-              showFileContextMenu(ev.clientX, ev.clientY, file);
-            });
-
-            filesBox.appendChild(fRow);
-          });
+          toggle.addEventListener("click", handleToggle);
+          title.addEventListener("click", handleToggle);
 
           wrap.appendChild(row);
-          wrap.appendChild(filesBox);
-          container.appendChild(wrap);
+          wrap.appendChild(bodyBox);
+          return wrap;
+        }
+
+        treeNodes.forEach((rootNode) => {
+          container.appendChild(buildNodeEl(rootNode, 0));
         });
+      }
+
+      function renderBusinessTopicsView(container) {
+        const rawTopics = (state.catalog && state.catalog.topics) || [];
+        const topics = rawTopics
+          .map((tp) => {
+            const fls = state.catalogExtFilter
+              ? (tp.files || []).filter((f) => (f.ext || "").toLowerCase() === state.catalogExtFilter)
+              : (tp.files || []);
+            return {
+              ...tp,
+              files: fls,
+              files_count: state.catalogExtFilter ? fls.length : tp.files_count,
+              scope_paths: state.catalogExtFilter ? fls.map((f) => f.source) : (tp.scope_paths || fls.map((f) => f.source))
+            };
+          })
+          .filter((tp) => tp.files_count > 0);
+
+        if (!topics.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty-hint";
+          empty.textContent = state.catalogExtFilter
+            ? "当前格式筛选下暂无主题归类文档。"
+            : "暂未入库文档，扫描入库后将自动按业务主题分门别类归档。";
+          container.appendChild(empty);
+          return;
+        }
+
+        topics.forEach((tp, idx) => {
+          const card = document.createElement("div");
+          card.className = "tree-topic-card";
+          const scopeList = tp.scope_paths || [];
+          const allScoped = scopeList.length > 0 && scopeList.every((p) => state.scopePaths.has(p));
+          const isOpen = state.expandedTopicIds.has(tp.id) || (state.expandedTopicIds.size === 0 && idx === 0 && topics.length <= 4);
+
+          const row = document.createElement("div");
+          row.className = "tree-topic-row" + (allScoped ? " scoped" : "");
+
+          const toggle = document.createElement("span");
+          toggle.className = "tree-toggle";
+          toggle.textContent = isOpen ? "▾" : "▸";
+
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = allScoped;
+          cb.title = "勾选以限定仅在此业务主题内检索";
+          cb.addEventListener("click", (ev) => ev.stopPropagation());
+          cb.addEventListener("change", () => {
+            scopeList.forEach((p) => {
+              if (cb.checked) state.scopePaths.add(p);
+              else state.scopePaths.delete(p);
+            });
+            renderCatalogTree();
+            updateScopeIndicators();
+          });
+
+          const label = document.createElement("span");
+          label.style.flex = "1";
+          label.style.overflow = "hidden";
+          label.style.textOverflow = "ellipsis";
+          label.style.whiteSpace = "nowrap";
+          label.textContent = tp.name;
+
+          const cnt = document.createElement("span");
+          cnt.style.fontSize = "11px";
+          cnt.style.color = "var(--ink-muted)";
+          cnt.style.flexShrink = "0";
+          cnt.textContent = tp.files_count + " 篇";
+
+          row.appendChild(toggle);
+          row.appendChild(cb);
+          row.appendChild(label);
+          row.appendChild(cnt);
+
+          const filesBox = document.createElement("div");
+          filesBox.className = "tree-topic-files" + (isOpen ? "" : " collapsed");
+
+          function ensureFilesRendered() {
+            if (filesBox.dataset.rendered === "1") return;
+            filesBox.dataset.rendered = "1";
+            (tp.files || []).forEach((file) => {
+              filesBox.appendChild(createTreeFileRow(file));
+            });
+          }
+
+          if (isOpen) ensureFilesRendered();
+
+          row.addEventListener("click", () => {
+            const nowCollapsed = filesBox.classList.toggle("collapsed");
+            if (!nowCollapsed) {
+              ensureFilesRendered();
+              state.expandedTopicIds.add(tp.id);
+              toggle.textContent = "▾";
+            } else {
+              state.expandedTopicIds.delete(tp.id);
+              toggle.textContent = "▸";
+            }
+          });
+
+          card.appendChild(row);
+          card.appendChild(filesBox);
+          container.appendChild(card);
+        });
+      }
+
+      function renderCatalogTree() {
+        renderCatalogToolbar();
+        const container = $("catalogTree");
+        container.textContent = "";
+        if (state.catalogView === "topics") {
+          renderBusinessTopicsView(container);
+        } else {
+          renderMultiLevelFolderTree(container);
+        }
       }
 
       function updateScopeIndicators() {
         const count = state.scopePaths.size;
-        $("scopeCountHint").textContent = count > 0 ? "（已限定 " + count + " 篇）" : "";
-        $("aiScopeSummary").textContent = count > 0 ? "范围：已限定 " + count + " 篇文档" : "范围：全部已入库文档";
+        $("scopeCountHint").textContent = count > 0 ? "（已限定 " + count + " 项）" : "";
+        $("aiScopeSummary").textContent = count > 0 ? "范围：已限定 " + count + " 项目录/文档" : "范围：全部已入库文档";
 
         const pillsWrap = $("searchScopePills");
         const existingScopeTags = pillsWrap.querySelectorAll(".scope-pill");
@@ -3662,7 +4179,7 @@
         if (count > 0) {
           const pill = document.createElement("span");
           pill.className = "scope-pill";
-          pill.textContent = "限定范围：" + count + " 篇文档";
+          pill.textContent = "限定范围：" + count + " 项";
           const clr = document.createElement("button");
           clr.type = "button";
           clr.textContent = "✕";
@@ -4074,6 +4591,47 @@
         }
       }
 
+      const QUESTION_INTENT_RE = /(怎么|如何|方案|步骤|为什么|为何|怎样|技巧|攻略|建议|策略|流程|对比|区别|总结|？|\?)/;
+
+      function launchActionPlanFromResults(items, queryText) {
+        if (!items || !items.length) {
+          showToast("请先勾选至少 1 篇文档，或直接点击「基于前 5 篇命中文档生成实战方案」", "info");
+          return;
+        }
+        const chunks = [];
+        items.forEach((item) => {
+          chunks.push({
+            file_name: item.file_name,
+            category: item.category,
+            source: item.source,
+            location: item.location,
+            score: item.score,
+            snippet: item.snippet,
+            content: item.content
+          });
+          if (item.extra_hits && item.extra_hits.length && chunks.length < 12) {
+            const topExtra = item.extra_hits[0];
+            chunks.push({
+              file_name: item.file_name,
+              category: item.category,
+              source: item.source,
+              location: topExtra.location,
+              score: topExtra.score,
+              snippet: topExtra.snippet,
+              content: topExtra.content
+            });
+          }
+        });
+        state.aiSelectedChunks = chunks.slice(0, 12);
+        renderAiSelectedContext();
+        setMode("ai");
+        const qClean = (queryText || "").trim();
+        $("aiPromptInput").value = qClean
+          ? "基于已选的 " + items.length + " 篇本地文档资料，针对「" + qClean + "」输出一份结构化可落地的实战方案：\n1. 核心结论与判断\n2. 分步骤实操清单\n3. 关键注意点与避坑要点\n请在每条关键依据后标注可点击出处 [1][2]。"
+          : "请结合已选的 " + items.length + " 篇本地文档资料，提炼核心结论、实操步骤与关键数据，并标注文档出处 [1][2]。";
+        sendAiQuery();
+      }
+
       // --- 纯本地直搜 ---
       async function runLocalSearch() {
         const q = $("localSearchInput").value.trim();
@@ -4092,7 +4650,8 @@
           const payload = {
             query: q,
             top_k: 18,
-            scope_paths: Array.from(state.scopePaths)
+            scope_paths: Array.from(state.scopePaths),
+            dedupe_by_file: state.dedupeByFile
           };
           const res = await apiJson("/api/search", {
             method: "POST",
@@ -4116,8 +4675,11 @@
         list.textContent = "";
 
         const modeText = res.mode === "hybrid_rrf" ? "本地混合检索 (FTS5 + 向量 RRF)" : "纯本地 SQLite FTS5 全文直搜";
+        const dedupeNote = res.dedupe_by_file && res.raw_hit_count > res.results.length
+          ? "（从 " + res.raw_hit_count + " 处切片按文件去重）"
+          : "";
         $("searchLatencyMeta").textContent =
-          "找到 " + res.results.length + " 条命中 · 实测耗时 " + res.search_ms + " ms · " + modeText;
+          "找到 " + res.results.length + " 篇命中文档" + dedupeNote + " · 实测耗时 " + res.search_ms + " ms · " + modeText;
         $("btnExportSearchAll").style.display = res.results.length ? "inline-flex" : "none";
 
         if (!res.results.length) {
@@ -4127,6 +4689,58 @@
           list.appendChild(empty);
           return;
         }
+
+        // 顶部行动条：一键基于命中文档生成实战方案
+        const isQuestion = QUESTION_INTENT_RE.test(res.query || "");
+        const topN = Math.min(5, res.results.length);
+        const banner = document.createElement("div");
+        banner.className = "search-action-banner" + (isQuestion ? " is-question-intent" : "");
+        banner.id = "searchActionBanner";
+
+        const copyWrap = document.createElement("div");
+        copyWrap.className = "search-action-copy";
+        const bannerTitle = document.createElement("div");
+        bannerTitle.className = "search-action-title";
+        bannerTitle.textContent = isQuestion
+          ? "💡 检测到实操问题：已锁定 " + res.results.length + " 篇核心本地资料"
+          : "📚 已按文件去重聚合 " + res.results.length + " 篇命中文档";
+        const bannerSub = document.createElement("div");
+        bannerSub.className = "search-action-sub";
+        bannerSub.textContent = isQuestion
+          ? "不再逐条翻零碎原文，一键切换 AI 整理并基于这批文档直接输出分步骤实战答案与可点击出处。"
+          : "可将前 " + topN + " 篇高相关文档一键整合为结构化实操方案，或先勾选任意几篇后再生成。";
+        copyWrap.appendChild(bannerTitle);
+        copyWrap.appendChild(bannerSub);
+
+        const btnsWrap = document.createElement("div");
+        btnsWrap.className = "search-action-btns";
+
+        const btnTopPlan = document.createElement("button");
+        btnTopPlan.type = "button";
+        btnTopPlan.className = "btn btn-primary btn-sm";
+        btnTopPlan.id = "btnGenerateActionPlan";
+        btnTopPlan.textContent = isQuestion
+          ? "✨ 基于这些资料直接生成答案"
+          : "✨ 基于前 " + topN + " 篇命中文档生成实战方案";
+        btnTopPlan.addEventListener("click", () => {
+          launchActionPlanFromResults(res.results.slice(0, topN), res.query);
+        });
+
+        const btnSelPlan = document.createElement("button");
+        btnSelPlan.type = "button";
+        btnSelPlan.className = "btn btn-sm";
+        btnSelPlan.id = "btnGenerateSelectedPlan";
+        btnSelPlan.textContent = "🎯 仅针对勾选文档生成方案";
+        btnSelPlan.addEventListener("click", () => {
+          const picked = getSelectedSearchResults();
+          launchActionPlanFromResults(picked, res.query);
+        });
+
+        btnsWrap.appendChild(btnTopPlan);
+        btnsWrap.appendChild(btnSelPlan);
+        banner.appendChild(copyWrap);
+        banner.appendChild(btnsWrap);
+        list.appendChild(banner);
 
         res.results.forEach((item) => {
           const card = document.createElement("article");
@@ -4138,13 +4752,24 @@
 
           const cb = document.createElement("input");
           cb.type = "checkbox";
-          cb.title = "勾选此片段用于批量 AI 整理或导出";
+          cb.title = "勾选此文档用于批量 AI 整理或导出";
           cb.addEventListener("change", () => {
             if (cb.checked) state.selectedResultIds.add(uid);
             else state.selectedResultIds.delete(uid);
             card.classList.toggle("selected", cb.checked);
             updateBatchBar();
           });
+
+          const extVal = (item.ext || "").toLowerCase();
+          if (extVal) {
+            const extBadge = document.createElement("span");
+            extBadge.className = "ext-tag ext-" + extVal;
+            extBadge.textContent = (EXT_ICON_MAP[extVal] ? EXT_ICON_MAP[extVal] + " " : "") + extVal;
+            top.appendChild(cb);
+            top.appendChild(extBadge);
+          } else {
+            top.appendChild(cb);
+          }
 
           const title = document.createElement("span");
           title.className = "result-title";
@@ -4158,19 +4783,73 @@
           locTag.className = "meta-tag loc";
           locTag.textContent = item.location || "正文";
 
-          const scoreTag = document.createElement("span");
-          scoreTag.className = "meta-tag score";
-          scoreTag.textContent = "相关度 " + Math.round((item.score || 0) * 100) + "%";
+          const hitCount = Number(item.hit_count || 1);
+          const extraHits = Array.isArray(item.extra_hits) ? item.extra_hits : [];
+          let extraBox = null;
 
-          top.appendChild(cb);
           top.appendChild(title);
           top.appendChild(catTag);
           top.appendChild(locTag);
+
+          if (hitCount > 1 && extraHits.length > 0) {
+            const hitBtn = document.createElement("button");
+            hitBtn.type = "button";
+            hitBtn.className = "hit-count-pill";
+            hitBtn.textContent = "命中 " + hitCount + " 处 ▾";
+            hitBtn.title = "点击展开同文档其余 " + extraHits.length + " 处命中片段";
+            hitBtn.addEventListener("click", () => {
+              if (!extraBox) return;
+              const open = extraBox.classList.toggle("open");
+              hitBtn.textContent = "命中 " + hitCount + " 处 " + (open ? "▴" : "▾");
+            });
+            top.appendChild(hitBtn);
+          }
+
+          const scoreTag = document.createElement("span");
+          scoreTag.className = "meta-tag score";
+          scoreTag.textContent = "相关度 " + Math.round((item.score || 0) * 100) + "%";
           top.appendChild(scoreTag);
 
           const snippet = document.createElement("div");
           snippet.className = "result-snippet";
           snippet.appendChild(S.renderHighlightedFragment(item.snippet || item.content, item.matched_terms || [res.query]));
+
+          if (hitCount > 1 && extraHits.length > 0) {
+            extraBox = document.createElement("div");
+            extraBox.className = "extra-hits-box";
+            extraHits.forEach((eh) => {
+              const eItem = document.createElement("div");
+              eItem.className = "extra-hit-item";
+
+              const eHead = document.createElement("div");
+              eHead.className = "extra-hit-head";
+              const eLoc = document.createElement("span");
+              eLoc.className = "meta-tag loc";
+              eLoc.textContent = eh.location || "正文";
+              const eBtn = document.createElement("button");
+              eBtn.type = "button";
+              eBtn.className = "link-btn";
+              eBtn.textContent = "🔎 查看此片段";
+              eBtn.addEventListener("click", () => showSourceInspector({
+                ...item,
+                chunk_id: eh.chunk_id,
+                location: eh.location,
+                score: eh.score,
+                snippet: eh.snippet,
+                content: eh.content
+              }));
+              eHead.appendChild(eLoc);
+              eHead.appendChild(eBtn);
+
+              const eText = document.createElement("div");
+              eText.className = "extra-hit-text";
+              eText.appendChild(S.renderHighlightedFragment(eh.snippet || eh.content, eh.matched_terms || [res.query]));
+
+              eItem.appendChild(eHead);
+              eItem.appendChild(eText);
+              extraBox.appendChild(eItem);
+            });
+          }
 
           const footer = document.createElement("div");
           footer.className = "result-footer";
@@ -4235,6 +4914,7 @@
 
           card.appendChild(top);
           card.appendChild(snippet);
+          if (extraBox) card.appendChild(extraBox);
           card.appendChild(footer);
           list.appendChild(card);
         });
@@ -4247,8 +4927,14 @@
 
       function updateBatchBar() {
         const n = state.selectedResultIds.size;
-        $("batchSelectedCount").textContent = "已选 " + n + " 条片段";
+        $("batchSelectedCount").textContent = "已选 " + n + " 篇文档";
         $("floatingBatchBar").classList.toggle("visible", n > 0);
+        const selPlanBtn = $("btnGenerateSelectedPlan");
+        if (selPlanBtn) {
+          selPlanBtn.textContent = n > 0
+            ? "🎯 针对已勾选 " + n + " 篇生成方案"
+            : "🎯 仅针对勾选文档生成方案";
+        }
       }
 
       // --- 原文溯源面板 ---
@@ -6132,10 +6818,12 @@
         const info = state.systemInfo || {};
         const box = $("settingsSystemSummary");
         box.textContent = "";
+        const enabledExts = Array.isArray(info.enabled_extensions) ? info.enabled_extensions : [];
         const rows = [
           "用户数据目录：" + (info.data_dir || "-"),
           "服务端口：127.0.0.1:" + (info.port || 8000),
           "索引状态：已收录 " + (info.total_files || 0) + " 份文档 / " + (info.total_chunks || 0) + " 条切片",
+          "扫描格式：已启用 " + (enabledExts.length || 11) + " 种" + (info.dev_formats_enabled ? "（含 JSON/YAML 开发者格式）" : "（纯知识文档模式，已屏蔽 JSON/YAML）"),
           "向量引擎：" + ((info.vector_engine && info.vector_engine.type) || "本地 SQLite FTS5")
         ];
         rows.forEach((txt) => {
@@ -6143,6 +6831,12 @@
           div.textContent = txt;
           box.appendChild(div);
         });
+
+        const devChk = $("cfgIncludeDevFormats");
+        if (devChk) {
+          devChk.checked = Boolean(info.dev_formats_enabled);
+        }
+        renderCatalogToolbar();
 
         const srcBox = $("settingsSourcesList");
         srcBox.textContent = "";
@@ -6190,7 +6884,8 @@
         const p = presets.find((x) => x.id === $("cfgProvider").value);
         $("cfgProviderNote").textContent = p ? p.note : "";
         const isLocal = p && p.mode === "local";
-        $("cfgKeyHint").textContent = isLocal ? "本地模式可留空" : "云端模式必填（仅保存于本机，绝不通过 MCP 暴露）";
+        $("cfgKeyHint").textContent = isLocal ? "本地可留空" : "云端必填 · 仅存本机";
+        $("cfgKeyHint").title = isLocal ? "本地模式可留空" : "云端模式必填（仅保存于本机，绝不通过 MCP 暴露）";
       }
 
       function applyPresetSafely(preset) {
@@ -6518,11 +7213,9 @@
         $("tabDrawerSource").addEventListener("click", () => setDrawerTab("source", false));
         $("tabDrawerHistory").addEventListener("click", () => setDrawerTab("history", false));
 
-        // 全屏阅读弹窗事件
+        // 全屏阅读弹窗事件（统一安全遮罩关闭，防拖选误关）
         $("btnCloseReader").addEventListener("click", closeReaderModal);
-        $("readerModal").addEventListener("click", (ev) => {
-          if (ev.target === $("readerModal")) closeReaderModal();
-        });
+        bindSafeBackdropClose($("readerModal"), closeReaderModal);
         $("readerFontSeg").addEventListener("click", (ev) => {
           const b = ev.target.closest("button[data-font-size]");
           if (!b) return;
@@ -6669,9 +7362,14 @@
         });
 
         $("btnScopeAll").addEventListener("click", () => {
-          ((state.catalog && state.catalog.folders) || []).forEach((fl) => {
-            fl.files.forEach((f) => state.scopePaths.add(f.source));
-          });
+          const roots = (state.catalog && state.catalog.tree) || [];
+          if (roots.length) {
+            roots.forEach((r) => { if (r.path) state.scopePaths.add(r.path); });
+          } else {
+            ((state.catalog && state.catalog.folders) || []).forEach((fl) => {
+              fl.files.forEach((f) => state.scopePaths.add(f.source));
+            });
+          }
           renderCatalogTree();
           updateScopeIndicators();
         });
@@ -6679,6 +7377,49 @@
           state.scopePaths.clear();
           renderCatalogTree();
           updateScopeIndicators();
+        });
+
+        // 目录树视图切换（文件夹树 / 主题归类）+ 单行格式下拉 + 清理非知识格式
+        document.querySelectorAll("[data-catalog-view]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const v = btn.getAttribute("data-catalog-view") === "topics" ? "topics" : "tree";
+            if (state.catalogView !== v) {
+              state.catalogView = v;
+              renderCatalogTree();
+            }
+          });
+        });
+        $("catalogExtSelect").addEventListener("change", () => {
+          state.catalogExtFilter = $("catalogExtSelect").value || "";
+          refreshCatalog();
+        });
+        $("btnPruneDevFormatsSidebar").addEventListener("click", () => {
+          pruneDisabledFormatsAction($("btnPruneDevFormatsSidebar"));
+        });
+        $("btnPruneDevFormatsSettings").addEventListener("click", () => {
+          pruneDisabledFormatsAction($("btnPruneDevFormatsSettings"));
+        });
+        $("cfgIncludeDevFormats").addEventListener("change", async () => {
+          const includeDev = Boolean($("cfgIncludeDevFormats").checked);
+          try {
+            const res = await apiJson("/api/config/extensions", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ include_dev: includeDev })
+            });
+            showToast(res.message || "扫描格式已更新", "success");
+            await Promise.all([refreshSystemInfo(), refreshCatalog()]);
+            renderSettingsSystemTab();
+          } catch (err) {
+            $("cfgIncludeDevFormats").checked = !includeDev;
+            showToast("更新格式配置失败：" + err.message, "error");
+          }
+        });
+        $("chkDedupeByFile").addEventListener("change", () => {
+          state.dedupeByFile = Boolean($("chkDedupeByFile").checked);
+          if ($("localSearchInput").value.trim()) {
+            runLocalSearch();
+          }
         });
 
         // 本地直搜
@@ -6707,11 +7448,7 @@
         $("btnBatchSendToAi").addEventListener("click", () => {
           const picked = getSelectedSearchResults();
           if (!picked.length) return;
-          state.aiSelectedChunks = picked;
-          renderAiSelectedContext();
-          setMode("ai");
-          $("aiPromptInput").value = "请结合我勾选的这 " + picked.length + " 条本地文档片段，总结核心结论、关键数字和差异点。";
-          $("aiPromptInput").focus();
+          launchActionPlanFromResults(picked, (state.lastSearch && state.lastSearch.query) || "");
         });
 
         $("btnBatchExport").addEventListener("click", () => {
@@ -7099,7 +7836,7 @@
           btn.addEventListener("click", () => closeModal(btn.getAttribute("data-close-modal")));
         });
         document.querySelectorAll(".modal-backdrop").forEach((bd) => {
-          bd.addEventListener("click", (ev) => { if (ev.target === bd) bd.classList.remove("visible"); });
+          bindSafeBackdropClose(bd, () => bd.classList.remove("visible"));
         });
         $("btnConfirmOk").addEventListener("click", () => {
           closeModal("confirmModal");

@@ -276,3 +276,75 @@ def save_exclude_rules(
         "exclude_dirs": dirs_list,
         "exclude_keywords": kw_list,
     }
+
+
+def normalize_extension_list(raw: Optional[str | Iterable[str]]) -> List[str]:
+    """将扩展名配置规范化为去重排序的小写带点列表，仅保留受支持白名单后缀。"""
+    from security_utils import ALLOWED_EXTENSIONS
+
+    tokens = parse_rule_list(raw)
+    out: List[str] = []
+    seen = set()
+    for t in tokens:
+        clean = t.strip().lower()
+        if not clean:
+            continue
+        if not clean.startswith("."):
+            clean = "." + clean
+        if clean in ALLOWED_EXTENSIONS and clean not in seen:
+            seen.add(clean)
+            out.append(clean)
+    return sorted(out)
+
+
+def get_enabled_extensions(path: Optional[str | Path] = None) -> List[str]:
+    """读取 [SYSTEM] enabled_extensions；未配置时默认仅返回知识文档格式（不含 JSON/YAML/JSONL）。"""
+    from security_utils import DEFAULT_KNOWLEDGE_EXTENSIONS
+
+    cfg = load_config(path)
+    raw = ""
+    if cfg.has_section("SYSTEM"):
+        raw = cfg.get("SYSTEM", "enabled_extensions", fallback="").strip()
+    if not raw:
+        return sorted(DEFAULT_KNOWLEDGE_EXTENSIONS)
+    parsed = normalize_extension_list(raw)
+    return parsed if parsed else sorted(DEFAULT_KNOWLEDGE_EXTENSIONS)
+
+
+def is_dev_formats_enabled(path: Optional[str | Path] = None) -> bool:
+    """判断当前是否启用了任意开发者/结构化数据格式（.json / .yaml / .jsonl）。"""
+    from security_utils import OPTIONAL_DEV_EXTENSIONS
+
+    enabled = set(get_enabled_extensions(path))
+    return bool(enabled & OPTIONAL_DEV_EXTENSIONS)
+
+
+def save_enabled_extensions(
+    path: Optional[str | Path],
+    extensions: Optional[str | Iterable[str]] = None,
+    include_dev: Optional[bool] = None,
+) -> List[str]:
+    """原子保存允许扫描的扩展名列表至 [SYSTEM] enabled_extensions。"""
+    from security_utils import DEFAULT_KNOWLEDGE_EXTENSIONS, OPTIONAL_DEV_EXTENSIONS
+
+    if extensions is not None:
+        ext_set = set(normalize_extension_list(extensions))
+    else:
+        ext_set = set(get_enabled_extensions(path))
+
+    if include_dev is True:
+        ext_set |= set(OPTIONAL_DEV_EXTENSIONS)
+    elif include_dev is False:
+        ext_set -= set(OPTIONAL_DEV_EXTENSIONS)
+
+    if not ext_set:
+        ext_set = set(DEFAULT_KNOWLEDGE_EXTENSIONS)
+
+    sorted_exts = sorted(ext_set)
+    # 与默认知识文档格式完全一致时，仍显式写入以保证配置清晰可观测
+    update_section(
+        path,
+        "SYSTEM",
+        {"enabled_extensions": ", ".join(sorted_exts)},
+    )
+    return sorted_exts

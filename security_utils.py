@@ -13,22 +13,25 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 import config_io
 from app_paths import get_upload_dir
 
-ALLOWED_EXTENSIONS = {
+DEFAULT_KNOWLEDGE_EXTENSIONS = {
     ".pdf",
     ".docx",
     ".pptx",
     ".xlsx",
     ".xls",
+    ".csv",
     ".xmind",
+    ".md",
     ".html",
     ".htm",
-    ".json",
     ".txt",
-    ".md",
-    ".jsonl",
-    ".yaml",
-    ".csv",
 }
+OPTIONAL_DEV_EXTENSIONS = {
+    ".json",
+    ".yaml",
+    ".jsonl",
+}
+ALLOWED_EXTENSIONS = DEFAULT_KNOWLEDGE_EXTENSIONS | OPTIONAL_DEV_EXTENSIONS
 UNSAFE_FILENAME_CHARS_RE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
 

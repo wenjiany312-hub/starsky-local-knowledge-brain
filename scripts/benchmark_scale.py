@@ -476,9 +476,10 @@ def run_benchmark(
                 idx += 1
         gen_sec = round(time.perf_counter() - t_gen0, 3)
 
-        # 配置独立临时 data_dir
+        # 配置独立临时 data_dir（压测脚本覆盖全 10 种格式含 JSON，显式开启开发者格式）
         cfg_file = app_paths.ensure_config_exists()
         config_io.upsert_source(cfg_file, str(corpus_dir))
+        config_io.save_enabled_extensions(cfg_file, include_dev=True)
         config_io.update_section(cfg_file, "SYSTEM", {"enable_vector": "true" if enable_vector else "false"})
 
         # 2. 全量扫描与建库
