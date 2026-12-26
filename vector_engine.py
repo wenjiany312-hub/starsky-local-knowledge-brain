@@ -1,193 +1,613 @@
-"""
-星空本地知识大脑 · 通用便携向量引擎
-"""
-import os
-# 自动配置国内 HuggingFace 镜像源，确保无梯环境下极速自动下载向量模型
-os.environ.setdefault('HF_ENDPOINT', 'https://hf-mirror.com')
-import sys
-import time
-import json
-import configparser
-import urllib.request
-from pathlib import Path
-import numpy as np
-from fastembed import TextEmbedding
+"""星空本地知识大脑 · 纯本地极速检索 + 可选向量 RRF 混合检索引擎 + 可控 AI 流式整理。"""
+from __future__ import annotations
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-CONFIG_FILE = os.path.join(BASE_DIR, "config.ini")
-DATA_DIR = os.path.join(BASE_DIR, "brain_data")
-VECTORS_FILE = os.path.join(DATA_DIR, "vectors.npy")
-DOCS_FILE = os.path.join(DATA_DIR, "documents.json")
+import json
+import os
+import re
+import sqlite3
+import time
+from pathlib import Path
+from typing import Any, Dict, Generator, List, Optional, Tuple
+
+import numpy as np
+
+os.environ.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
+
+import config_io
+import model_adapter
+from app_paths import (
+    get_db_file,
+    get_docs_file,
+    get_model_cache_dir,
+    get_vectors_file,
+)
+from indexer import extract_query_terms, tokenize_for_fts
+
 MODEL_NAME = "BAAI/bge-small-zh-v1.5"
-MODEL_CACHE_DIR = os.path.join(BASE_DIR, "models")
+
 
 def load_config():
-    config = configparser.ConfigParser()
-    if os.path.exists(CONFIG_FILE):
-        config.read(CONFIG_FILE, encoding="utf-8-sig")
-    return config
+    return config_io.load_config()
 
-def get_model_cache_dir():
-    os.makedirs(MODEL_CACHE_DIR, exist_ok=True)
-    return MODEL_CACHE_DIR
 
-def load_embed_model():
-    """载入向量模型；首次会下载约 90MB 到本目录 models/。"""
+def is_local_embed_model_cached() -> bool:
     cache_dir = get_model_cache_dir()
+    if not cache_dir.exists():
+        return False
+    for p in cache_dir.rglob("*.onnx"):
+        if p.is_file() and p.stat().st_size > 1024 * 1024:
+            return True
+    return False
+
+
+def load_embed_model(allow_download: bool = True):
+    """载入本地向量模型；离线模式下禁止下载。"""
+    cache_dir = str(get_model_cache_dir())
+    if not allow_download and not is_local_embed_model_cached():
+        raise RuntimeError("当前为严格离线模式，且本地尚未缓存向量模型。")
+    from fastembed import TextEmbedding
+
     try:
+        return TextEmbedding(MODEL_NAME, cache_dir=cache_dir, local_files_only=not allow_download)
+    except TypeError:
         return TextEmbedding(MODEL_NAME, cache_dir=cache_dir)
     except Exception as e:
         raise RuntimeError(
-            "本地向量模型尚未就绪或下载失败。请保持网络畅通后，"
-            "重新运行【1-一键安装环境(双击我).bat】完成模型预下载，"
-            f"或再试一次建库。详情: {e}"
+            "本地向量模型尚未就绪或下载失败。纯本地关键词直搜不受影响；如需语义混合检索，请在联网时运行模型预下载。"
+            f" 详情: {e}"
         ) from e
 
-def is_placeholder_key(api_key: str) -> bool:
-    key = (api_key or "").strip()
-    if not key:
+
+def _normalize_scope_paths(scope_paths: Optional[List[str]]) -> List[str]:
+    if not scope_paths:
+        return []
+    out: List[str] = []
+    for p in scope_paths:
+        s = (p or "").strip()
+        if s:
+            out.append(os.path.normcase(os.path.abspath(s)))
+    return out
+
+
+def _matches_scope(file_path: str, norm_scopes: List[str]) -> bool:
+    if not norm_scopes:
         return True
-    return ("在此处填入" in key) or key in {"sk-", "sk-xxx", "your-api-key"}
+    fp = os.path.normcase(os.path.abspath(file_path))
+    for sc in norm_scopes:
+        if fp == sc:
+            return True
+        prefix = sc if sc.endswith(os.sep) else sc + os.sep
+        if fp.startswith(prefix):
+            return True
+    return False
+
+
+def _make_snippet(content: str, terms: List[str], max_len: int = 260) -> str:
+    clean = re.sub(r"\s+", " ", (content or "").strip())
+    if len(clean) <= max_len:
+        return clean
+
+    lower = clean.lower()
+    best_pos = -1
+    for t in terms:
+        pos = lower.find(t.lower())
+        if pos != -1 and (best_pos == -1 or pos < best_pos):
+            best_pos = pos
+
+    if best_pos == -1:
+        return clean[:max_len].rstrip() + "…"
+
+    start = max(0, best_pos - 60)
+    end = min(len(clean), start + max_len)
+    prefix = "…" if start > 0 else ""
+    suffix = "…" if end < len(clean) else ""
+    return f"{prefix}{clean[start:end].strip()}{suffix}"
+
+
+def _build_fts_match_expr(query: str) -> str:
+    """将用户查询构造为安全的 FTS5 MATCH 表达式（使用双引号转义并按词元 OR 组合）。"""
+    tok_str = tokenize_for_fts(query)
+    toks = [t for t in tok_str.split() if t]
+    if not toks:
+        return ""
+    # 优先保留长度 >=2 的词元减少噪声，若全是单字则保留单字
+    multi = [t for t in toks if len(t) >= 2]
+    chosen = (multi if multi else toks)[:24]
+    escaped = ['"' + t.replace('"', '""') + '"' for t in dict.fromkeys(chosen)]
+    return " OR ".join(escaped)
+
 
 class KnowledgeEngine:
-    def __init__(self, auto_load=True):
+    def __init__(self, auto_load: bool = True):
         self.config = load_config()
         self.embed_model = None
-        self.vectors = None
-        self.documents = []
-        self._last_loaded_mtime = 0
-        if auto_load and os.path.exists(VECTORS_FILE) and os.path.exists(DOCS_FILE):
+        self.vectors: Optional[np.ndarray] = None
+        self.documents: List[Dict[str, Any]] = []
+        self._last_loaded_mtime: float = 0.0
+        self._last_loaded_dir: str = ""
+        if auto_load:
             self.load()
 
-    def _ensure_model(self):
-        if self.embed_model is None:
-            print("[模型] 载入本地向量模型 (BAAI/bge-small-zh-v1.5)...")
-            self.embed_model = load_embed_model()
+    def load(self) -> None:
+        docs_file = get_docs_file()
+        vec_file = get_vectors_file()
+        self._last_loaded_dir = str(docs_file.parent)
 
-    def load(self):
-        try:
-            if not os.path.exists(VECTORS_FILE) or not os.path.exists(DOCS_FILE):
-                return
-            self.vectors = np.load(VECTORS_FILE)
-            with open(DOCS_FILE, "r", encoding="utf-8") as f:
-                self.documents = json.load(f)
-            self._last_loaded_mtime = os.path.getmtime(VECTORS_FILE)
-            print(f"[OK] 知识库加载成功: {len(self.documents)} 条高价值切片已就绪！")
-        except Exception as e:
-            print(f"[WARN] 加载知识库失败: {e}")
-
-    def _check_and_reload(self):
-        if os.path.exists(VECTORS_FILE) and os.path.exists(DOCS_FILE):
+        if docs_file.exists():
             try:
-                mtime = os.path.getmtime(VECTORS_FILE)
-                if self.vectors is None or len(self.documents) == 0 or mtime > self._last_loaded_mtime:
+                with open(docs_file, "r", encoding="utf-8") as f:
+                    self.documents = json.load(f)
+                self._last_loaded_mtime = docs_file.stat().st_mtime
+            except Exception as e:
+                print(f"[WARN] 加载 documents.json 失败: {e}")
+                self.documents = []
+        else:
+            self.documents = []
+            self._last_loaded_mtime = 0.0
+
+        if vec_file.exists():
+            try:
+                self.vectors = np.load(str(vec_file))
+            except Exception as e:
+                print(f"[WARN] 加载 vectors.npy 失败: {e}")
+                self.vectors = None
+        else:
+            self.vectors = None
+
+    def _check_and_reload(self) -> None:
+        docs_file = get_docs_file()
+        cur_dir = str(docs_file.parent)
+        if cur_dir != self._last_loaded_dir:
+            self.load()
+            return
+        if docs_file.exists():
+            try:
+                mtime = docs_file.stat().st_mtime
+                if mtime > self._last_loaded_mtime or (len(self.documents) == 0 and mtime > 0):
                     self.load()
+            except OSError:
+                pass
+        elif self.documents:
+            self.documents = []
+            self.vectors = None
+
+    def get_index_stats(self) -> Dict[str, Any]:
+        self._check_and_reload()
+        db_file = get_db_file()
+        total_files = 0
+        warnings: List[Dict[str, str]] = []
+        if db_file.exists():
+            try:
+                conn = sqlite3.connect(str(db_file))
+                conn.row_factory = sqlite3.Row
+                try:
+                    total_files = int(conn.execute("SELECT COUNT(*) FROM files").fetchone()[0])
+                    w_rows = conn.execute(
+                        "SELECT file_name, file_path, warning FROM files WHERE warning != ''"
+                    ).fetchall()
+                    warnings = [
+                        {"file_name": r["file_name"], "source": r["file_path"], "warning": r["warning"]}
+                        for r in w_rows
+                    ]
+                finally:
+                    conn.close()
             except Exception:
                 pass
+        if total_files == 0 and self.documents:
+            total_files = len({d.get("source", d.get("file_name", "")) for d in self.documents})
 
-    def search(self, query: str, top_k: int = 5):
-        self._check_and_reload()
-        if self.vectors is None or len(self.documents) == 0:
-            return [], 0.0
-        self._ensure_model()
-        t0 = time.time()
+        has_vectors = self.vectors is not None and len(self.vectors) > 0
+        matrix_shape = list(self.vectors.shape) if has_vectors else [0, 0]
+        return {
+            "has_index": len(self.documents) > 0 or db_file.exists(),
+            "total_files": total_files,
+            "total_chunks": len(self.documents),
+            "vector_ready": has_vectors,
+            "embed_model_cached": is_local_embed_model_cached(),
+            "embed_model_loaded": self.embed_model is not None,
+            "matrix_shape": matrix_shape,
+            "warnings": warnings,
+        }
+
+    def _keyword_search_sqlite(
+        self,
+        query: str,
+        terms: List[str],
+        norm_scopes: List[str],
+        limit: int = 40,
+    ) -> List[Dict[str, Any]]:
+        db_file = get_db_file()
+        if not db_file.exists():
+            return self._keyword_search_memory(query, terms, norm_scopes, limit=limit)
+
+        match_expr = _build_fts_match_expr(query)
+        conn = sqlite3.connect(str(db_file))
+        conn.row_factory = sqlite3.Row
+        candidates: List[Dict[str, Any]] = []
+        seen_ids = set()
+        try:
+            if match_expr:
+                sql = """
+                    SELECT c.id, c.file_path, c.file_name, c.category, c.location, c.chunk_index, c.content,
+                           bm25(chunks_fts) AS rank_score
+                    FROM chunks_fts
+                    JOIN chunks c ON c.id = chunks_fts.rowid
+                    WHERE chunks_fts MATCH ?
+                    ORDER BY rank_score ASC
+                    LIMIT ?
+                """
+                rows = conn.execute(sql, (match_expr, max(limit * 4, 80))).fetchall()
+                for r in rows:
+                    if not _matches_scope(r["file_path"], norm_scopes):
+                        continue
+                    seen_ids.add(int(r["id"]))
+                    candidates.append(
+                        {
+                            "chunk_id": int(r["id"]),
+                            "source": r["file_path"],
+                            "file_name": r["file_name"],
+                            "category": r["category"],
+                            "location": r["location"],
+                            "chunk_index": int(r["chunk_index"]),
+                            "content": r["content"],
+                            "bm25": float(r["rank_score"]),
+                        }
+                    )
+
+            # 补充精确子串查询（防止特殊符号或极短词遗漏）
+            if len(candidates) < limit and terms:
+                like_term = f"%{terms[0]}%"
+                rows = conn.execute(
+                    """
+                    SELECT id, file_path, file_name, category, location, chunk_index, content
+                    FROM chunks
+                    WHERE content LIKE ? OR file_name LIKE ? OR location LIKE ?
+                    LIMIT ?
+                    """,
+                    (like_term, like_term, like_term, max(limit * 2, 40)),
+                ).fetchall()
+                for r in rows:
+                    cid = int(r["id"])
+                    if cid in seen_ids or not _matches_scope(r["file_path"], norm_scopes):
+                        continue
+                    seen_ids.add(cid)
+                    candidates.append(
+                        {
+                            "chunk_id": cid,
+                            "source": r["file_path"],
+                            "file_name": r["file_name"],
+                            "category": r["category"],
+                            "location": r["location"],
+                            "chunk_index": int(r["chunk_index"]),
+                            "content": r["content"],
+                            "bm25": 0.0,
+                        }
+                    )
+        finally:
+            conn.close()
+
+        return self._rerank_keyword_candidates(candidates, query, terms)[:limit]
+
+    def _keyword_search_memory(
+        self,
+        query: str,
+        terms: List[str],
+        norm_scopes: List[str],
+        limit: int = 40,
+    ) -> List[Dict[str, Any]]:
+        candidates: List[Dict[str, Any]] = []
+        q_lower = query.lower()
+        for idx, d in enumerate(self.documents):
+            src = d.get("source", "")
+            if not _matches_scope(src, norm_scopes):
+                continue
+            hay = f"{d.get('file_name', '')} {d.get('location', '')} {d.get('content', '')}".lower()
+            if q_lower in hay or any(t.lower() in hay for t in terms):
+                candidates.append(
+                    {
+                        "chunk_id": int(d.get("chunk_id", idx + 1)),
+                        "source": src,
+                        "file_name": d.get("file_name", ""),
+                        "category": d.get("category", ""),
+                        "location": d.get("location", "正文"),
+                        "chunk_index": int(d.get("chunk_index", 0)),
+                        "content": d.get("content", ""),
+                        "bm25": 0.0,
+                    }
+                )
+        return self._rerank_keyword_candidates(candidates, query, terms)[:limit]
+
+    @staticmethod
+    def _rerank_keyword_candidates(
+        candidates: List[Dict[str, Any]],
+        query: str,
+        terms: List[str],
+    ) -> List[Dict[str, Any]]:
+        q_lower = query.strip().lower()
+        scored: List[Tuple[float, Dict[str, Any]]] = []
+        for item in candidates:
+            content = item.get("content", "")
+            fn = item.get("file_name", "")
+            loc = item.get("location", "")
+            c_low = content.lower()
+            f_low = fn.lower()
+            l_low = loc.lower()
+
+            exact_hits = c_low.count(q_lower) if q_lower else 0
+            title_hit = 1.0 if (q_lower and (q_lower in f_low or q_lower in l_low)) else 0.0
+
+            matched_terms: List[str] = []
+            term_hits = 0
+            for t in terms:
+                tl = t.lower()
+                cnt = c_low.count(tl) + f_low.count(tl) * 2 + l_low.count(tl)
+                if cnt > 0:
+                    matched_terms.append(t)
+                    term_hits += min(cnt, 8)
+
+            # 过滤掉纯 CJK 单字噪声误命中（当存在长度>=2的关键词且完全未命中且无精确子串时）
+            if not matched_terms and exact_hits == 0:
+                # 若 BM25 命中了 bigram 但整词未直接出现，仍允许保留低分结果
+                bm25_boost = max(0.0, -float(item.get("bm25", 0.0)))
+                if bm25_boost <= 0.01:
+                    continue
+                score = min(0.55, 0.25 + bm25_boost * 0.03)
+            else:
+                coverage = len(matched_terms) / max(1, len(terms))
+                bm25_pos = max(0.0, -float(item.get("bm25", 0.0)))
+                raw = exact_hits * 3.0 + title_hit * 2.5 + coverage * 4.0 + term_hits * 0.35 + min(bm25_pos, 10.0) * 0.15
+                score = round(min(0.99, 0.35 + raw / (raw + 3.0) * 0.64), 4)
+
+            enriched = dict(item)
+            enriched["score"] = round(float(score), 4)
+            enriched["matched_terms"] = matched_terms or ([query.strip()] if exact_hits > 0 else [])
+            scored.append((score, enriched))
+
+        scored.sort(key=lambda pair: pair[0], reverse=True)
+        return [x[1] for x in scored]
+
+    def _vector_search(
+        self,
+        query: str,
+        norm_scopes: List[str],
+        top_k: int = 30,
+    ) -> List[Dict[str, Any]]:
+        if self.vectors is None or len(self.documents) == 0 or self.embed_model is None:
+            return []
         q_emb = list(self.embed_model.embed([query]))[0]
         q_vec = np.array(q_emb, dtype=np.float32)
 
-        # 确保向量矩阵与切片列表长度严格对齐
         valid_len = min(len(self.vectors), len(self.documents))
         if valid_len == 0:
-            return [], 0.0
+            return []
 
         sub_vectors = self.vectors[:valid_len]
-        # 余弦相似度
         v_norms = np.linalg.norm(sub_vectors, axis=1)
         q_norm = np.linalg.norm(q_vec)
         sims = np.dot(sub_vectors, q_vec) / (v_norms * q_norm + 1e-9)
 
-        top_indices = np.argsort(sims)[::-1][:top_k]
-        results = []
+        top_indices = np.argsort(sims)[::-1][: max(top_k * 3, 60)]
+        results: List[Dict[str, Any]] = []
         for idx in top_indices:
-            doc = self.documents[idx].copy()
-            doc["score"] = round(float(sims[idx]), 4)
-            results.append(doc)
-        search_ms = (time.time() - t0) * 1000
-        return results, search_ms
+            doc = self.documents[int(idx)]
+            if not _matches_scope(doc.get("source", ""), norm_scopes):
+                continue
+            item = dict(doc)
+            item["score"] = round(float(sims[int(idx)]), 4)
+            results.append(item)
+            if len(results) >= top_k:
+                break
+        return results
 
-    def ask_stream(self, query: str, top_k: int = 5):
-        self.config = load_config()
-        cfg_top_k = self.config.getint("SYSTEM", "top_k", fallback=top_k)
-        results, ms = self.search(query, top_k=cfg_top_k)
+    def search_local(
+        self,
+        query: str,
+        top_k: int = 12,
+        scope_paths: Optional[List[str]] = None,
+        use_vector: str = "auto",
+    ) -> Dict[str, Any]:
+        """纯本地极速检索（完全不调用外部 LLM）：支持 FTS5 关键词 + 可选本地向量 RRF 融合。"""
+        t0 = time.perf_counter()
+        self._check_and_reload()
+        q = (query or "").strip()
+        top_k = max(1, min(int(top_k or 12), 50))
+        norm_scopes = _normalize_scope_paths(scope_paths)
+        terms = extract_query_terms(q)
 
-        # 1. 产出检索元数据
-        citations = []
-        for r in results[:4]:
-            citations.append({
-                "category": r.get("category", "实战研报"),
-                "file_name": r.get("file_name", "未知文档"),
-                "score": r.get("score", 0.0),
-                "source": r.get("source", "")
-            })
-        yield json.dumps({"type": "meta", "search_ms": round(ms, 2), "citations": citations}) + "\n"
+        stats = self.get_index_stats()
+        if not q or not stats["has_index"]:
+            return {
+                "query": q,
+                "results": [],
+                "search_ms": round((time.perf_counter() - t0) * 1000, 2),
+                "mode": "local_keyword",
+                "total_indexed_files": stats["total_files"],
+                "total_indexed_chunks": stats["total_chunks"],
+            }
 
-        if not results:
-            yield json.dumps({"type": "token", "content": "本地知识库暂无匹配内容。请先在左侧关联资料文件夹或拖拽上传文件，再点击【立即全盘扫描入库】。"}) + "\n"
-            yield json.dumps({"type": "done"}) + "\n"
-            return
+        kw_results = self._keyword_search_sqlite(q, terms, norm_scopes, limit=max(top_k * 2, 24))
 
-        # 2. 组装上下文
-        c_parts = []
-        for i, r in enumerate(results, 1):
-            c_parts.append(f"【参考切片 {i}】来源：{r.get('category','')} - {r.get('file_name','')} (匹配度: {r.get('score',0)})\n{r.get('content','')}")
-        ctx = "\n\n---\n\n".join(c_parts)
+        # 若向量模型已载入内存（或显式请求且本地已缓存），执行 RRF 混合检索；绝不因下载模型阻塞本地直搜
+        vec_results: List[Dict[str, Any]] = []
+        if use_vector != "off" and self.vectors is not None and len(self.vectors) > 0:
+            if self.embed_model is None and use_vector == "force" and is_local_embed_model_cached():
+                try:
+                    self.embed_model = load_embed_model(allow_download=False)
+                except Exception:
+                    self.embed_model = None
+            if self.embed_model is not None:
+                try:
+                    vec_results = self._vector_search(q, norm_scopes, top_k=max(top_k * 2, 24))
+                except Exception:
+                    vec_results = []
 
-        # 3. 读取大模型配置
-        api_base = self.config.get("AI_MODEL", "api_base", fallback="https://api.deepseek.com")
-        api_key = self.config.get("AI_MODEL", "api_key", fallback="")
-        model_name = self.config.get("AI_MODEL", "model_name", fallback="deepseek-chat")
-        if is_placeholder_key(api_key):
-            yield json.dumps({"type": "error", "message": "尚未填写有效的 API Key。请双击【2-编辑配置】，在 config.ini 的 api_key 处填入你自己的大模型密钥后保存。"}) + "\n"
-            return
+        if vec_results:
+            mode = "hybrid_rrf"
+            rrf_k = 60.0
+            fused: Dict[Tuple[str, int], Dict[str, Any]] = {}
+            rrf_scores: Dict[Tuple[str, int], float] = {}
 
-        # 智能补全 API 路由（兼容直接写 host、带 /v1 或已带完整 /chat/completions 的各类标准）
-        api_url = api_base.strip().rstrip("/")
-        if not api_url.endswith("/chat/completions"):
-            api_url = f"{api_url}/chat/completions"
+            for rank, item in enumerate(kw_results, 1):
+                key = (item.get("source", ""), int(item.get("chunk_index", 0)))
+                fused[key] = item
+                rrf_scores[key] = rrf_scores.get(key, 0.0) + 1.0 / (rrf_k + rank)
 
-        system_prompt = (
-            "你是一个拥有 10 年操盘经验的亚马逊实操操盘专家。\n"
-            "请严格结合提供的【参考资料】，为卖家提供极其详尽、可直接落地的决策方案、实操步骤与踩坑警示。\n"
-            "杜绝空洞套话，精准引用资料里的核心干货、数据阈值与实操打法；并在回答末尾附上所参考的核心文档出处。"
-        )
-        user_prompt = f"卖家提问：{query}\n\n【本地匹配实战资料】：\n{ctx}\n\n请针对该问题给出专业实操级别的深度解答："
+            for rank, item in enumerate(vec_results, 1):
+                key = (item.get("source", ""), int(item.get("chunk_index", 0)))
+                if key not in fused:
+                    fused[key] = item
+                rrf_scores[key] = rrf_scores.get(key, 0.0) + 1.0 / (rrf_k + rank)
 
-        headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
-        payload = {
-            "model": model_name,
-            "messages": [{"role": "system", "content": system_prompt}, {"role": "user", "content": user_prompt}],
-            "temperature": 0.3,
-            "stream": True
+            ranked_keys = sorted(rrf_scores.keys(), key=lambda k: rrf_scores[k], reverse=True)[:top_k]
+            final_list = []
+            max_rrf = rrf_scores[ranked_keys[0]] if ranked_keys else 1.0
+            for k in ranked_keys:
+                item = dict(fused[k])
+                item["score"] = round(min(0.99, 0.45 + (rrf_scores[k] / max(max_rrf, 1e-6)) * 0.54), 4)
+                item["match_mode"] = "hybrid_rrf"
+                final_list.append(item)
+        else:
+            mode = "local_keyword"
+            final_list = []
+            for item in kw_results[:top_k]:
+                copied = dict(item)
+                copied["match_mode"] = "local_keyword"
+                final_list.append(copied)
+
+        formatted: List[Dict[str, Any]] = []
+        for idx, item in enumerate(final_list, 1):
+            content = item.get("content", "")
+            matched = item.get("matched_terms") or [t for t in terms if t.lower() in content.lower()]
+            formatted.append(
+                {
+                    "rank": idx,
+                    "chunk_id": item.get("chunk_id", idx),
+                    "file_name": item.get("file_name", "未知文档"),
+                    "category": item.get("category", "知识库"),
+                    "source": item.get("source", ""),
+                    "location": item.get("location", "正文"),
+                    "chunk_index": int(item.get("chunk_index", 0)),
+                    "score": round(float(item.get("score", 0.0)), 4),
+                    "matched_terms": matched,
+                    "snippet": _make_snippet(content, matched or terms),
+                    "content": content,
+                    "match_mode": item.get("match_mode", mode),
+                }
+            )
+
+        search_ms = round((time.perf_counter() - t0) * 1000, 2)
+        return {
+            "query": q,
+            "results": formatted,
+            "search_ms": search_ms,
+            "mode": mode,
+            "total_indexed_files": stats["total_files"],
+            "total_indexed_chunks": stats["total_chunks"],
         }
 
-        req = urllib.request.Request(api_url, data=json.dumps(payload).encode("utf-8"), headers=headers)
-        try:
-            with urllib.request.urlopen(req, timeout=90) as resp:
-                for line in resp:
-                    line_str = line.decode("utf-8").strip()
-                    if line_str.startswith("data: ") and line_str != "data: [DONE]":
-                        try:
-                            chunk = json.loads(line_str[6:])
-                            choices = chunk.get("choices")
-                            if choices and len(choices) > 0:
-                                delta = choices[0].get("delta", {})
-                                content = delta.get("content") or ""
-                                # 兼容深度思考模型的 reasoning_content 字段
-                                if not content and "reasoning_content" in delta:
-                                    content = delta.get("reasoning_content") or ""
-                                if content:
-                                    yield json.dumps({"type": "token", "content": content}) + "\n"
-                        except Exception:
-                            pass
-            yield json.dumps({"type": "done"}) + "\n"
-        except Exception as e:
-            yield json.dumps({"type": "error", "message": f"大模型接口请求失败: {str(e)}。请检查 config.ini 中的 api_key 与 api_base 配置。"}) + "\n"
+    def search(self, query: str, top_k: int = 8, scope_paths: Optional[List[str]] = None):
+        """兼容旧调用签名：返回 (results, search_ms)。"""
+        out = self.search_local(query=query, top_k=top_k, scope_paths=scope_paths)
+        return out["results"], out["search_ms"]
+
+    def ask_stream(
+        self,
+        query: str,
+        top_k: Optional[int] = None,
+        scope_paths: Optional[List[str]] = None,
+        selected_chunks: Optional[List[Dict[str, Any]]] = None,
+        client=None,
+    ) -> Generator[str, None, None]:
+        """流式 AI 整理：检索或消费勾选切片 -> 输出 meta -> 流式输出 thinking / token / error / done。"""
+        self.config = load_config()
+        settings = model_adapter.load_model_settings(self.config)
+        boundary = model_adapter.compute_data_boundary(settings)
+        cfg_top_k = top_k if top_k is not None else self.config.getint("SYSTEM", "top_k", fallback=8)
+
+        if selected_chunks:
+            results = []
+            for idx, item in enumerate(selected_chunks[:16], 1):
+                results.append(
+                    {
+                        "rank": idx,
+                        "file_name": item.get("file_name", "选中片段"),
+                        "category": item.get("category", "用户勾选"),
+                        "source": item.get("source", ""),
+                        "location": item.get("location", "正文"),
+                        "score": float(item.get("score", 1.0)),
+                        "snippet": item.get("snippet") or _make_snippet(item.get("content", ""), []),
+                        "content": item.get("content", ""),
+                    }
+                )
+            search_ms = 0.0
+            search_mode = "selected_chunks"
+        else:
+            search_out = self.search_local(query=query, top_k=cfg_top_k, scope_paths=scope_paths)
+            results = search_out["results"]
+            search_ms = search_out["search_ms"]
+            search_mode = search_out["mode"]
+
+        citations = [
+            {
+                "index": i,
+                "category": r.get("category", "知识库"),
+                "file_name": r.get("file_name", "未知文档"),
+                "location": r.get("location", "正文"),
+                "score": r.get("score", 0.0),
+                "source": r.get("source", ""),
+                "snippet": r.get("snippet", ""),
+                "content": r.get("content", ""),
+            }
+            for i, r in enumerate(results[:8], 1)
+        ]
+
+        yield (
+            json.dumps(
+                {
+                    "type": "meta",
+                    "search_ms": search_ms,
+                    "search_mode": search_mode,
+                    "citations": citations,
+                    "boundary": boundary,
+                    "model_name": settings.get("model_name", ""),
+                },
+                ensure_ascii=False,
+            )
+            + "\n"
+        )
+
+        if not results:
+            yield (
+                json.dumps(
+                    {
+                        "type": "token",
+                        "content": "本地知识库中暂未匹配到相关内容。请先在左侧关联本地文件夹或上传文档并点击「扫描入库」，或放宽左侧目录勾选范围后重试。",
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n"
+            )
+            yield json.dumps({"type": "done"}, ensure_ascii=False) + "\n"
+            return
+
+        c_parts = []
+        for i, r in enumerate(results[:8], 1):
+            c_parts.append(
+                f"[{i}] 文件：{r.get('file_name', '')} | 位置：{r.get('location', '正文')} | 目录：{r.get('category', '')}\n"
+                f"{r.get('content', '')}"
+            )
+        ctx = "\n\n---\n\n".join(c_parts)
+
+        system_prompt = model_adapter.get_effective_system_prompt(settings)
+        user_prompt = (
+            f"用户问题：{query}\n\n"
+            f"【本地匹配参考资料】：\n{ctx}\n\n"
+            "请严格依据以上本地参考资料整理回答，并在对应结论后使用 [1]、[2] 标注来源。"
+        )
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ]
+
+        for ev in model_adapter.stream_chat(settings, messages, temperature=0.3, client=client):
+            yield json.dumps(ev, ensure_ascii=False) + "\n"

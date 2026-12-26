@@ -1,83 +1,129 @@
-"""
-星空本地知识大脑 · 升级版 Web 问答与管控服务 (V6 全功能交互版)
-"""
+"""星空本地知识大脑 · Web 知识检索、便签沉淀与可控 AI 整理服务。"""
+from __future__ import annotations
 
-import os
-import sys
 import json
-import time
+import os
+import signal
+import sqlite3
+import tempfile
 import threading
-from typing import List
-from fastapi import FastAPI, Request, File, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
-import uvicorn
-from vector_engine import KnowledgeEngine, load_config
-import config_io
-import indexer
+import time
+import uuid
+from pathlib import Path
+from typing import Any, Dict, List
+from urllib.parse import quote
 
-app = FastAPI(title="星空本地私有知识大脑 V6")
+import uvicorn
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
+
+import config_io
+import exporter
+import indexer
+import model_adapter
+import security_utils
+from app_paths import (
+    APP_DIR,
+    ensure_config_exists,
+    get_config_file,
+    get_data_dir,
+    get_db_file,
+    get_docs_file,
+    get_history_file,
+    get_notes_file,
+    get_upload_dir,
+)
+from vector_engine import KnowledgeEngine
+
+app = FastAPI(title="星空本地知识大脑")
 engine = KnowledgeEngine(auto_load=True)
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-INDEX_HTML_PATH = os.path.join(BASE_DIR, "index.html")
-HISTORY_FILE = os.path.join(BASE_DIR, "chat_history.json")
-CONFIG_FILE = os.path.join(BASE_DIR, "config.ini")
-UPLOAD_DIR = os.path.join(BASE_DIR, "knowledge_files")
-os.makedirs(UPLOAD_DIR, exist_ok=True)
+INDEX_HTML_PATH = APP_DIR / "index.html"
+MARKED_JS_PATH = APP_DIR / "marked.min.js"
+SANITIZER_JS_PATH = APP_DIR / "sanitizer.js"
 
-FAVICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="#0f172a" stroke="#38bdf8" stroke-width="4"/><path d="M50 20 L30 55 L48 55 L42 80 L70 45 L52 45 Z" fill="#38bdf8"/></svg>"""
+FAVICON_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+    '<rect width="64" height="64" rx="16" fill="#1F2937"/>'
+    '<circle cx="32" cy="32" r="18" fill="none" stroke="#93C5FD" stroke-width="2.5" stroke-dasharray="4 4"/>'
+    '<path d="M32 14 L36.5 27.5 L50 32 L36.5 36.5 L32 50 L27.5 36.5 L14 32 L27.5 27.5 Z" fill="#60A5FA"/>'
+    '<circle cx="32" cy="32" r="4" fill="#F8FAFC"/>'
+    "</svg>"
+)
 
-# 扫描建库状态与全局日志队列
+# 扫描状态管理
 _is_indexing = False
 _scan_lock = threading.Lock()
-_scan_progress = {
+_scan_progress: Dict[str, Any] = {
     "status": "idle",
     "percent": 0,
     "message": "就绪",
-    "data": {}
+    "data": {},
 }
-_scan_logs = []
+_scan_logs: List[str] = []
 
-def _on_scan_progress(status, percent, msg, data=None):
+
+def _atomic_write_json(path: Path, data: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(prefix=".json_", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+        os.replace(tmp_path, path)
+    except Exception:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+
+
+def _on_scan_progress(status: str, percent: int, msg: str, data: Dict[str, Any] | None = None) -> None:
     global _scan_progress, _scan_logs
     _scan_progress = {
         "status": status,
         "percent": percent,
         "message": msg,
-        "data": data or {}
+        "data": data or {},
     }
     t_str = time.strftime("%H:%M:%S")
     _scan_logs.append(f"[{t_str}] {msg}")
-    if len(_scan_logs) > 100:
-        _scan_logs = _scan_logs[-100:]
+    if len(_scan_logs) > 120:
+        _scan_logs = _scan_logs[-120:]
 
-def _bg_scan_worker():
+
+def _bg_scan_worker() -> None:
     global _is_indexing
     try:
-        _on_scan_progress("start", 5, "正在启动全盘文档扫描与建库线程...")
+        _on_scan_progress("start", 5, "正在启动增量文档扫描与建库线程...")
         success, msg = indexer.build_index(_on_scan_progress)
         if success:
-            _on_scan_progress("done", 100, msg)
             try:
                 engine.load()
             except Exception:
                 pass
         else:
-            _on_scan_progress("error", 0, f"建库失败: {msg}")
+            _on_scan_progress("error", 0, msg)
     except Exception as e:
-        _on_scan_progress("error", 0, f"扫描建库异常: {str(e)}")
+        _on_scan_progress("error", 0, f"扫描建库异常：{e}")
     finally:
         _is_indexing = False
+
+
+def _content_disposition(filename: str) -> str:
+    ascii_fallback = "".join(c if 32 <= ord(c) < 127 and c not in '"\\;' else "_" for c in filename) or "export"
+    return f"attachment; filename=\"{ascii_fallback}\"; filename*=UTF-8''{quote(filename)}"
+
 
 @app.get("/favicon.ico")
 def get_favicon():
     return Response(content=FAVICON_SVG, media_type="image/svg+xml")
 
+
 @app.get("/marked.min.js")
 def get_marked_js():
-    js_path = os.path.join(BASE_DIR, "marked.min.js")
-    if os.path.exists(js_path):
-        return FileResponse(js_path, media_type="application/javascript")
+    if MARKED_JS_PATH.exists():
+        return FileResponse(str(MARKED_JS_PATH), media_type="application/javascript")
     fallback = (
         "window.marked=window.marked||{parse:function(t){"
         "return String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')"
@@ -85,290 +131,609 @@ def get_marked_js():
     )
     return Response(content=fallback, media_type="application/javascript")
 
+
+@app.get("/sanitizer.js")
+def get_sanitizer_js():
+    if SANITIZER_JS_PATH.exists():
+        return FileResponse(str(SANITIZER_JS_PATH), media_type="application/javascript")
+    raise HTTPException(status_code=404, detail="sanitizer.js not found")
+
+
 @app.get("/", response_class=HTMLResponse)
 def index():
-    if os.path.exists(INDEX_HTML_PATH):
-        with open(INDEX_HTML_PATH, "r", encoding="utf-8") as f:
-            content = f.read()
-            return HTMLResponse(content=content, headers={
+    if INDEX_HTML_PATH.exists():
+        content = INDEX_HTML_PATH.read_text(encoding="utf-8")
+        return HTMLResponse(
+            content=content,
+            headers={
                 "Cache-Control": "no-cache, no-store, must-revalidate",
                 "Pragma": "no-cache",
-                "Expires": "0"
-            })
-    return "<h1>index.html not found</h1>"
+                "Expires": "0",
+            },
+        )
+    return HTMLResponse("<h1>index.html not found</h1>", status_code=404)
+
 
 @app.get("/api/system_info")
 def get_system_info():
-    cfg = load_config()
-    model_name = cfg.get("AI_MODEL", "model_name", fallback="deepseek-flash")
-    api_base = cfg.get("AI_MODEL", "api_base", fallback="https://api.deepseek.com/chat/completions")
-    api_key = cfg.get("AI_MODEL", "api_key", fallback="")
-    
-    masked_key = ""
-    if api_key:
-        if len(api_key) > 8:
-            masked_key = api_key[:6] + "..." + api_key[-4:]
-        else:
-            masked_key = "已配置"
+    cfg_file = ensure_config_exists()
+    cfg = config_io.load_config(cfg_file)
+    model_cfg = model_adapter.get_public_model_config(cfg)
+    stats = engine.get_index_stats()
+    upload_dir = get_upload_dir()
+    upload_dir.mkdir(parents=True, exist_ok=True)
 
     sources = []
     if cfg.has_section("KNOWLEDGE_SOURCES"):
         for k, v in cfg.items("KNOWLEDGE_SOURCES"):
-            v = v.strip()
-            if v:
-                # 统计文件夹内文档数
-                doc_cnt = 0
-                if os.path.exists(v):
-                    try:
-                        for root, _, files in os.walk(v):
-                            for fl in files:
-                                if os.path.splitext(fl)[1].lower() in [".pdf", ".docx", ".xlsx", ".xls", ".txt", ".md", ".jsonl", ".yaml"]:
-                                    doc_cnt += 1
-                    except Exception:
-                        pass
-                sources.append({
+            v = (v or "").strip()
+            if not v:
+                continue
+            exists = os.path.exists(v)
+            doc_cnt = 0
+            if exists:
+                try:
+                    for root, dirs, files in os.walk(v):
+                        dirs[:] = [d for d in dirs if d not in indexer.IGNORE_DIRS and not d.startswith(".")]
+                        for fl in files:
+                            if os.path.splitext(fl)[1].lower() in security_utils.ALLOWED_EXTENSIONS:
+                                doc_cnt += 1
+                except OSError:
+                    pass
+            sources.append(
+                {
                     "id": k,
                     "path": v,
-                    "exists": os.path.exists(v),
-                    "doc_count": doc_cnt
-                })
+                    "name": os.path.basename(v.rstrip("/\\")) or v,
+                    "exists": exists,
+                    "doc_count": doc_cnt,
+                }
+            )
 
-    docs_file = os.path.join(BASE_DIR, "brain_data", "documents.json")
-    vec_file = os.path.join(BASE_DIR, "brain_data", "vectors.npy")
-    has_index = os.path.exists(docs_file) and os.path.exists(vec_file)
-    
-    total_docs = len(engine.documents) if engine.documents else 0
-    matrix_shape = list(engine.vectors.shape) if engine.vectors is not None else [0, 0]
-
+    port = cfg.getint("SYSTEM", "port", fallback=8000)
     return {
-        "ai_model": {
-            "model_name": model_name,
-            "api_base": api_base,
-            "api_key_masked": masked_key,
-            "type": "云端推理大模型 (OpenAI兼容协议)"
-        },
+        "ai_model": model_cfg,
+        "boundary": model_cfg["boundary"],
         "vector_engine": {
             "model_name": "BAAI/bge-small-zh-v1.5",
             "dimension": 512,
-            "type": "本地离线向量引擎 (ONNX CPU极速推理，数据零泄露)"
+            "vector_ready": stats["vector_ready"],
+            "embed_model_cached": stats["embed_model_cached"],
+            "type": "本地 SQLite FTS5 全文检索 + 可选 ONNX 语义向量混合引擎",
         },
         "knowledge_sources": sources,
-        "upload_dir": UPLOAD_DIR,
-        "has_index": has_index,
+        "upload_dir": str(upload_dir),
+        "data_dir": str(get_data_dir()),
+        "port": port,
+        "has_index": stats["has_index"],
         "is_indexing": _is_indexing,
-        "total_chunks": total_docs,
-        "matrix_shape": matrix_shape
+        "total_files": stats["total_files"],
+        "total_chunks": stats["total_chunks"],
+        "matrix_shape": stats["matrix_shape"],
+        "warnings": stats["warnings"],
     }
+
+
+@app.get("/api/config/model")
+def get_model_config_api():
+    cfg = config_io.load_config(ensure_config_exists())
+    return model_adapter.get_public_model_config(cfg)
+
+
+@app.post("/api/config/model")
+async def save_model_config_api(req: Request):
+    try:
+        payload = await req.json()
+        updated = model_adapter.save_model_settings(payload, get_config_file())
+        return {"status": "ok", "message": "模型与隐私配置已保存", "config": updated}
+    except (model_adapter.ModelConfigError, ValueError) as e:
+        return JSONResponse({"status": "error", "message": str(e)}, status_code=400)
+    except Exception as e:
+        return JSONResponse({"status": "error", "message": f"保存配置失败：{e}"}, status_code=500)
+
+
+@app.post("/api/models/test")
+async def test_model_connection_api(req: Request):
+    try:
+        payload = await req.json()
+    except Exception:
+        payload = {}
+
+    stored = model_adapter.load_model_settings(config_io.load_config(ensure_config_exists()))
+    merged = dict(stored)
+    for k in ("mode", "provider", "api_base", "model_name", "timeout_sec"):
+        if k in payload and payload[k] is not None and str(payload[k]).strip() != "":
+            merged[k] = payload[k]
+    if "strict_offline" in payload:
+        merged["strict_offline"] = bool(payload["strict_offline"])
+    if "api_key" in payload and payload["api_key"] not in (None, "__KEEP__"):
+        merged["api_key"] = str(payload["api_key"]).strip()
+
+    res = model_adapter.test_connection(merged)
+    return res
+
+
+@app.post("/api/models/local_discover")
+async def discover_local_models_api(req: Request):
+    try:
+        payload = await req.json()
+    except Exception:
+        payload = {}
+    stored = model_adapter.load_model_settings(config_io.load_config(ensure_config_exists()))
+    api_base = (payload.get("api_base") or stored.get("api_base") or "http://127.0.0.1:11434/v1").strip()
+    strict_offline = bool(payload.get("strict_offline", stored.get("strict_offline", False)))
+    try:
+        return model_adapter.discover_local_models(api_base, strict_offline=strict_offline)
+    except (model_adapter.StrictOfflineBlockedError, model_adapter.ModelConfigError) as e:
+        return JSONResponse({"ok": False, "models": [], "message": str(e)}, status_code=403)
+
+
+@app.post("/api/search")
+async def search_local_api(req: Request):
+    body = await req.json()
+    query = str(body.get("query") or "").strip()
+    top_k = int(body.get("top_k") or 12)
+    scope_paths = body.get("scope_paths") or []
+    use_vector = str(body.get("use_vector") or "auto")
+    if not isinstance(scope_paths, list):
+        scope_paths = []
+    return engine.search_local(query=query, top_k=top_k, scope_paths=scope_paths, use_vector=use_vector)
+
+
+@app.post("/api/ask_stream")
+async def ask_stream_api(req: Request):
+    body = await req.json()
+    q = str(body.get("query") or "").strip()
+    scope_paths = body.get("scope_paths") or []
+    selected_chunks = body.get("selected_chunks") or None
+    top_k = body.get("top_k")
+    if not isinstance(scope_paths, list):
+        scope_paths = []
+    return StreamingResponse(
+        engine.ask_stream(q, top_k=top_k, scope_paths=scope_paths, selected_chunks=selected_chunks),
+        media_type="application/x-ndjson",
+    )
+
 
 @app.post("/api/upload")
 async def upload_files_api(files: List[UploadFile] = File(...)):
-    saved = []
-    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    cfg = config_io.load_config(ensure_config_exists())
+    max_mb = cfg.getint("SYSTEM", "max_upload_mb", fallback=50)
+    max_bytes = max_mb * 1024 * 1024
+
+    upload_dir = get_upload_dir()
+    upload_dir.mkdir(parents=True, exist_ok=True)
+
+    saved: List[Dict[str, Any]] = []
+    rejected: List[Dict[str, str]] = []
+
     for file in files:
-        if not file.filename:
+        raw_name = file.filename or ""
+        ok, safe_name, err = security_utils.sanitize_filename(raw_name)
+        if not ok:
+            rejected.append({"file": raw_name or "(未命名)", "reason": err})
             continue
-        safe_name = os.path.basename(file.filename)
-        dest = os.path.join(UPLOAD_DIR, safe_name)
-        with open(dest, "wb") as f:
-            content = await file.read()
-            f.write(content)
-        saved.append(safe_name)
 
-    if UPLOAD_DIR.lower() not in [p.lower() for p in config_io.list_sources(CONFIG_FILE)]:
-        config_io.upsert_source(CONFIG_FILE, UPLOAD_DIR)
+        content = await file.read()
+        if len(content) == 0:
+            rejected.append({"file": raw_name, "reason": "文件内容为空"})
+            continue
+        if len(content) > max_bytes:
+            rejected.append({"file": raw_name, "reason": f"超过单文件大小上限（{max_mb} MB）"})
+            continue
 
-    return {
-        "status": "ok",
-        "count": len(saved),
-        "files": saved,
-        "message": f"成功添加 {len(saved)} 份文档！点击【立即扫描入库】即可解析加入大脑。"
-    }
+        dest = security_utils.resolve_unique_upload_path(upload_dir, safe_name)
+        dest.write_bytes(content)
+        saved.append({"original": raw_name, "saved_as": dest.name, "path": str(dest), "size": len(content)})
+
+    if saved:
+        config_io.upsert_source(get_config_file(), str(upload_dir))
+
+    status_code = 200 if saved or not rejected else 400
+    msg = f"已上传 {len(saved)} 份文档"
+    if rejected:
+        msg += f"，{len(rejected)} 份未通过安全校验"
+    if saved:
+        msg += "；点击「扫描入库」即可纳入本地索引。"
+
+    return JSONResponse(
+        {
+            "status": "ok" if saved else "error",
+            "count": len(saved),
+            "files": [s["saved_as"] for s in saved],
+            "saved": saved,
+            "rejected": rejected,
+            "message": msg,
+        },
+        status_code=status_code,
+    )
+
 
 @app.post("/api/scan")
 def trigger_scan_api():
     global _is_indexing
     with _scan_lock:
         if _is_indexing:
-            return {"status": "already_running", "message": "扫描建库任务正在执行中，请勿重复触发"}
+            return {"status": "already_running", "message": "增量扫描任务正在运行中，请稍候"}
         _is_indexing = True
         threading.Thread(target=_bg_scan_worker, daemon=True).start()
-        return {"status": "started", "message": "本地文档扫描建库任务已成功启动！"}
+        return {"status": "started", "message": "已启动本地文档增量扫描与建库"}
+
 
 @app.get("/api/scan/progress")
 def get_scan_progress_api():
     return {
         "is_indexing": _is_indexing,
         "progress": _scan_progress,
-        "logs": _scan_logs[-30:]
+        "logs": _scan_logs[-40:],
     }
+
 
 @app.post("/api/config/sources")
 async def update_sources_api(req: Request):
     try:
         body = await req.json()
-        new_path = body.get("path", "").strip()
+        new_path = str(body.get("path") or "").strip()
         if not new_path:
-            return {"status": "error", "message": "路径不能为空"}
-        if not os.path.exists(new_path):
-            return {"status": "error", "message": f"路径不存在: {new_path}"}
+            return JSONResponse({"status": "error", "message": "路径不能为空"}, status_code=400)
+        expanded = os.path.abspath(os.path.expanduser(new_path))
+        if not os.path.exists(expanded) or not os.path.isdir(expanded):
+            return JSONResponse({"status": "error", "message": f"目录不存在或不是文件夹：{new_path}"}, status_code=400)
 
-        result = config_io.upsert_source(CONFIG_FILE, new_path)
+        result = config_io.upsert_source(get_config_file(), expanded)
         if result == "exists":
-            return {"status": "ok", "message": "该路径已在知识库列表中，无需重复添加"}
-        return {"status": "ok", "message": f"成功关联知识目录: {new_path}"}
+            return {"status": "ok", "path": expanded, "message": "该目录已在知识库列表中"}
+        return {"status": "ok", "path": expanded, "message": f"已关联知识目录：{expanded}"}
     except Exception as e:
-        return {"status": "error", "message": str(e)}
+        return JSONResponse({"status": "error", "message": str(e)}, status_code=500)
+
 
 @app.post("/api/delete_source")
 async def delete_source_api(req: Request):
     try:
         body = await req.json()
-        target_path = body.get("path", "").strip()
+        target_path = str(body.get("path") or "").strip()
         if not target_path:
-            return {"status": "error", "message": "路径不能为空"}
-
-        config_io.remove_source(CONFIG_FILE, target_path)
-        return {"status": "ok", "message": f"已成功移除知识目录: {target_path}"}
+            return JSONResponse({"status": "error", "message": "路径不能为空"}, status_code=400)
+        config_io.remove_source(get_config_file(), target_path)
+        return {"status": "ok", "message": f"已移除知识目录：{target_path}"}
     except Exception as e:
-        return {"status": "error", "message": str(e)}
+        return JSONResponse({"status": "error", "message": str(e)}, status_code=500)
 
-@app.post("/api/ask_stream")
-async def ask_stream_api(req: Request):
+
+@app.post("/api/pick_folder")
+def pick_folder_api():
+    ok, chosen, msg = security_utils.pick_folder_native()
+    if not ok or not chosen:
+        return {"status": "cancelled", "path": "", "message": msg}
+    result = config_io.upsert_source(get_config_file(), chosen)
+    return {
+        "status": "ok",
+        "path": chosen,
+        "added": result == "added",
+        "message": f"已关联知识目录：{chosen}" if result == "added" else "该目录已在知识库列表中",
+    }
+
+
+@app.post("/api/open_location")
+async def open_location_api(req: Request):
     body = await req.json()
-    q = body.get("query", "")
-    return StreamingResponse(engine.ask_stream(q), media_type="text/event-stream")
+    target = str(body.get("path") or "").strip()
+    ok, resolved, err = security_utils.is_path_allowed(target, must_exist=True)
+    if not ok or resolved is None:
+        return JSONResponse({"status": "error", "message": err}, status_code=403)
+    opened, msg = security_utils.open_file_location(resolved)
+    if not opened:
+        return JSONResponse({"status": "error", "message": msg}, status_code=500)
+    return {"status": "ok", "path": str(resolved), "message": msg}
+
+
+@app.post("/api/open_file")
+async def open_file_api(req: Request):
+    body = await req.json()
+    target = str(body.get("path") or "").strip()
+    ok, resolved, err = security_utils.is_path_allowed(target, must_exist=True)
+    if not ok or resolved is None:
+        return JSONResponse({"status": "error", "message": err}, status_code=403)
+    opened, msg = security_utils.open_file_native(resolved)
+    if not opened:
+        return JSONResponse({"status": "error", "message": msg}, status_code=400)
+    return {"status": "ok", "path": str(resolved), "message": msg}
+
+
+@app.get("/api/catalog")
+def get_catalog_api():
+    db_file = get_db_file()
+    docs_file = get_docs_file()
+    files_map: Dict[str, Dict[str, Any]] = {}
+    ext_stats: Dict[str, int] = {}
+    total_chunks = 0
+
+    if db_file.exists():
+        try:
+            conn = sqlite3.connect(str(db_file))
+            conn.row_factory = sqlite3.Row
+            try:
+                rows = conn.execute(
+                    "SELECT file_path, file_name, category, ext, chunk_count, status, warning FROM files ORDER BY file_name ASC"
+                ).fetchall()
+                for r in rows:
+                    ext = (r["ext"] or "txt").lower()
+                    ext_stats[ext] = ext_stats.get(ext, 0) + 1
+                    total_chunks += int(r["chunk_count"])
+                    src = r["file_path"]
+                    folder = os.path.basename(os.path.dirname(src)) or r["category"]
+                    files_map[src] = {
+                        "name": r["file_name"],
+                        "category": r["category"],
+                        "folder": folder,
+                        "folder_path": os.path.dirname(src),
+                        "ext": ext,
+                        "source": src,
+                        "chunks": int(r["chunk_count"]),
+                        "status": r["status"],
+                        "warning": r["warning"],
+                    }
+            finally:
+                conn.close()
+        except Exception:
+            files_map = {}
+
+    if not files_map and docs_file.exists():
+        try:
+            docs = json.loads(docs_file.read_text(encoding="utf-8"))
+            total_chunks = len(docs)
+            for d in docs:
+                src = d.get("source", "")
+                fn = d.get("file_name", "")
+                cat = d.get("category", "知识库")
+                if not fn:
+                    continue
+                ext = os.path.splitext(fn)[1].lower().lstrip(".") or "txt"
+                key = src or f"{cat}_{fn}"
+                if key not in files_map:
+                    ext_stats[ext] = ext_stats.get(ext, 0) + 1
+                    files_map[key] = {
+                        "name": fn,
+                        "category": cat,
+                        "folder": os.path.basename(os.path.dirname(src)) or cat,
+                        "folder_path": os.path.dirname(src),
+                        "ext": ext,
+                        "source": src,
+                        "chunks": 0,
+                        "status": "indexed",
+                        "warning": "",
+                    }
+                files_map[key]["chunks"] += 1
+        except Exception as e:
+            return {"error": str(e), "total_files": 0, "total_chunks": 0, "categories": [], "ext_stats": {}}
+
+    folders_dict: Dict[str, Dict[str, Any]] = {}
+    for item in files_map.values():
+        fp_key = item["folder_path"] or item["folder"]
+        if fp_key not in folders_dict:
+            folders_dict[fp_key] = {
+                "folder_name": item["folder"],
+                "folder_path": item["folder_path"],
+                "files_count": 0,
+                "chunks_count": 0,
+                "files": [],
+            }
+        folders_dict[fp_key]["files_count"] += 1
+        folders_dict[fp_key]["chunks_count"] += item["chunks"]
+        folders_dict[fp_key]["files"].append(
+            {
+                "name": item["name"],
+                "ext": item["ext"],
+                "chunks": item["chunks"],
+                "source": item["source"],
+                "status": item["status"],
+                "warning": item["warning"],
+            }
+        )
+
+    folder_list = sorted(folders_dict.values(), key=lambda x: (-x["chunks_count"], x["folder_name"]))
+    for fl in folder_list:
+        fl["files"].sort(key=lambda x: x["name"])
+
+    return {
+        "total_files": len(files_map),
+        "total_chunks": total_chunks,
+        "ext_stats": ext_stats,
+        "folders": folder_list,
+    }
+
+
+# --- 便签贴 CRUD (Keep 风格持久化存储) ---
+
+def _load_notes() -> List[Dict[str, Any]]:
+    nf = get_notes_file()
+    if not nf.exists():
+        return []
+    try:
+        data = json.loads(nf.read_text(encoding="utf-8"))
+        return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
+@app.get("/api/notes")
+def list_notes_api():
+    notes = _load_notes()
+    notes.sort(key=lambda n: (not bool(n.get("pinned", False)), -float(n.get("updated_at", 0))))
+    return {"notes": notes}
+
+
+@app.post("/api/notes")
+async def create_note_api(req: Request):
+    body = await req.json()
+    content = str(body.get("content") or "").strip()
+    title = str(body.get("title") or "").strip()
+    if not content and not title:
+        return JSONResponse({"status": "error", "message": "便签标题和内容不能同时为空"}, status_code=400)
+    color = str(body.get("color") or "amber")
+    if color not in {"amber", "blue", "sage", "stone"}:
+        color = "amber"
+    tags = body.get("tags") or []
+    if isinstance(tags, str):
+        tags = [t.strip() for t in tags.split(",") if t.strip()]
+    tags = [str(t).strip()[:24] for t in tags if str(t).strip()][:8]
+
+    now = time.time()
+    note = {
+        "id": uuid.uuid4().hex[:12],
+        "title": title[:120] or content[:28].replace("\n", " "),
+        "content": content,
+        "color": color,
+        "tags": tags,
+        "pinned": bool(body.get("pinned", False)),
+        "source": str(body.get("source") or ""),
+        "file_name": str(body.get("file_name") or ""),
+        "location": str(body.get("location") or ""),
+        "created_at": now,
+        "updated_at": now,
+    }
+    notes = _load_notes()
+    notes.insert(0, note)
+    _atomic_write_json(get_notes_file(), notes)
+    return {"status": "ok", "note": note}
+
+
+@app.put("/api/notes/{note_id}")
+async def update_note_api(note_id: str, req: Request):
+    body = await req.json()
+    notes = _load_notes()
+    for n in notes:
+        if n.get("id") == note_id:
+            if "title" in body:
+                n["title"] = str(body["title"] or "").strip()[:120]
+            if "content" in body:
+                n["content"] = str(body["content"] or "").strip()
+            if "color" in body and body["color"] in {"amber", "blue", "sage", "stone"}:
+                n["color"] = body["color"]
+            if "pinned" in body:
+                n["pinned"] = bool(body["pinned"])
+            if "tags" in body:
+                tags = body["tags"] or []
+                if isinstance(tags, str):
+                    tags = [t.strip() for t in tags.split(",") if t.strip()]
+                n["tags"] = [str(t).strip()[:24] for t in tags if str(t).strip()][:8]
+            n["updated_at"] = time.time()
+            _atomic_write_json(get_notes_file(), notes)
+            return {"status": "ok", "note": n}
+    return JSONResponse({"status": "error", "message": "未找到该便签"}, status_code=404)
+
+
+@app.delete("/api/notes/{note_id}")
+def delete_note_api(note_id: str):
+    notes = _load_notes()
+    new_notes = [n for n in notes if n.get("id") != note_id]
+    if len(new_notes) == len(notes):
+        return JSONResponse({"status": "error", "message": "未找到该便签"}, status_code=404)
+    _atomic_write_json(get_notes_file(), new_notes)
+    return {"status": "ok"}
+
+
+# --- 对话历史 ---
 
 @app.get("/api/history")
 def get_history_api():
-    if os.path.exists(HISTORY_FILE):
+    hf = get_history_file()
+    if hf.exists():
         try:
-            with open(HISTORY_FILE, "r", encoding="utf-8") as f:
-                return json.load(f)
+            return json.loads(hf.read_text(encoding="utf-8"))
         except Exception:
             return []
     return []
+
 
 @app.post("/api/history")
 async def save_history_api(req: Request):
     try:
         data = await req.json()
-        with open(HISTORY_FILE, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
+        _atomic_write_json(get_history_file(), data)
         return {"status": "ok"}
     except Exception as e:
-        return {"status": "error", "message": str(e)}
+        return JSONResponse({"status": "error", "message": str(e)}, status_code=500)
+
 
 @app.delete("/api/history")
 def clear_history_api():
     try:
-        if os.path.exists(HISTORY_FILE):
-            os.remove(HISTORY_FILE)
+        hf = get_history_file()
+        if hf.exists():
+            hf.unlink()
         return {"status": "ok"}
     except Exception as e:
-        return {"status": "error", "message": str(e)}
+        return JSONResponse({"status": "error", "message": str(e)}, status_code=500)
 
-_catalog_cache = None
-_catalog_mtime = 0
 
-@app.get("/api/catalog")
-def get_catalog_api():
-    global _catalog_cache, _catalog_mtime
-    docs_file = os.path.join(BASE_DIR, "brain_data", "documents.json")
-    if not os.path.exists(docs_file):
-        return {"total_files": 0, "total_chunks": 0, "categories": [], "ext_stats": {}}
-    
-    try:
-        cur_mtime = os.path.getmtime(docs_file)
-        if _catalog_cache is not None and cur_mtime == _catalog_mtime:
-            return _catalog_cache
+# --- 多格式导出接口 ---
 
-        with open(docs_file, "r", encoding="utf-8") as f:
-            docs = json.load(f)
+@app.post("/api/export/markdown")
+async def export_markdown_api(req: Request):
+    payload = await req.json()
+    filename, data = exporter.export_markdown(payload)
+    return Response(
+        content=data,
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": _content_disposition(filename)},
+    )
 
-        files_map = {}
-        ext_stats = {}
 
-        for d in docs:
-            src = d.get("source", "")
-            fn = d.get("file_name", "")
-            cat = d.get("category", "其它资料")
-            if not fn:
-                continue
+@app.post("/api/export/html")
+async def export_html_api(req: Request):
+    payload = await req.json()
+    filename, data = exporter.export_html(payload)
+    inline = bool(payload.get("inline", False))
+    headers = {} if inline else {"Content-Disposition": _content_disposition(filename)}
+    return Response(content=data, media_type="text/html; charset=utf-8", headers=headers)
 
-            ext = os.path.splitext(fn)[1].lower().replace(".", "")
-            if not ext:
-                ext = "txt"
-            ext_stats[ext] = ext_stats.get(ext, 0) + 1
 
-            key = src if src else f"{cat}_{fn}"
-            if key not in files_map:
-                folder = os.path.basename(os.path.dirname(src)) if src else cat
-                if not folder or folder == ".":
-                    folder = cat
-                files_map[key] = {
-                    "name": fn,
-                    "category": cat,
-                    "folder": folder,
-                    "ext": ext,
-                    "source": src,
-                    "chunks": 0
-                }
-            files_map[key]["chunks"] += 1
+@app.post("/api/export/table")
+async def export_table_api(req: Request):
+    payload = await req.json()
+    fmt = str(payload.get("format") or "xlsx").strip().lower()
+    if fmt == "csv":
+        filename, data = exporter.export_csv(payload)
+        return Response(
+            content=data,
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": _content_disposition(filename)},
+        )
+    if fmt == "xlsx":
+        filename, data = exporter.export_xlsx(payload)
+        return Response(
+            content=data,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": _content_disposition(filename)},
+        )
+    return JSONResponse({"status": "error", "message": f"不支持的表格格式：{fmt}"}, status_code=400)
 
-        cats_dict = {}
-        for item in files_map.values():
-            cat = item["category"]
-            fld = item["folder"]
-            if cat not in cats_dict:
-                cats_dict[cat] = {
-                    "category_name": cat,
-                    "chunks_count": 0,
-                    "files_count": 0,
-                    "folders": {}
-                }
-            cats_dict[cat]["chunks_count"] += item["chunks"]
-            cats_dict[cat]["files_count"] += 1
 
-            if fld not in cats_dict[cat]["folders"]:
-                cats_dict[cat]["folders"][fld] = []
-            cats_dict[cat]["folders"][fld].append({
-                "name": item["name"],
-                "ext": item["ext"],
-                "chunks": item["chunks"],
-                "source": item["source"]
-            })
+@app.post("/api/shutdown")
+def shutdown_api():
+    """优雅退出本机服务。"""
+    if os.environ.get("STARSKY_DISABLE_SHUTDOWN") == "1":
+        return {"status": "ok", "message": "测试模式下已模拟停止服务"}
 
-        category_list = []
-        for cat_name, cat_obj in cats_dict.items():
-            folders_list = []
-            for fld_name, f_list in cat_obj["folders"].items():
-                folders_list.append({
-                    "folder_name": fld_name,
-                    "files_count": len(f_list),
-                    "files": sorted(f_list, key=lambda x: x["name"])
-                })
-            category_list.append({
-                "category_name": cat_name,
-                "files_count": cat_obj["files_count"],
-                "chunks_count": cat_obj["chunks_count"],
-                "folders": sorted(folders_list, key=lambda x: x["folder_name"])
-            })
+    def _delayed_stop():
+        time.sleep(0.25)
+        try:
+            os.kill(os.getpid(), signal.SIGTERM)
+        except Exception:
+            os._exit(0)
 
-        category_list.sort(key=lambda x: x["chunks_count"], reverse=True)
+    threading.Thread(target=_delayed_stop, daemon=True).start()
+    return {"status": "ok", "message": "服务正在优雅关闭，您可以安全关闭此页面"}
 
-        res = {
-            "total_files": len(files_map),
-            "total_chunks": len(docs),
-            "ext_stats": ext_stats,
-            "categories": category_list
-        }
-        _catalog_cache = res
-        _catalog_mtime = cur_mtime
-        return res
-    except Exception as e:
-        return {"error": str(e), "categories": []}
+
+def main() -> None:
+    cfg = config_io.load_config(ensure_config_exists())
+    port = cfg.getint("SYSTEM", "port", fallback=8000)
+    print(f"启动星空本地知识大脑 Web 服务 -> http://127.0.0.1:{port}")
+    uvicorn.run(app, host="127.0.0.1", port=port)
+
 
 if __name__ == "__main__":
-    print("🚀 启动星空本地知识大脑 Web 服务 (V6 全功能交互版)...")
-    print("🌐 本机浏览器请访问: http://localhost:8000")
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    main()
