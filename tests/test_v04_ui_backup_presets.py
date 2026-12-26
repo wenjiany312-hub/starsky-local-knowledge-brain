@@ -556,10 +556,10 @@ def test_ui_help_notion_guardrails_version_and_audit():
     assert "云端数据边界与计费说明" in html_text
     assert 'id="backupPanel"' in html_text
 
-    # 版本号 0.6.0 同步 + 审计 0 违规
-    assert updater.APP_VERSION == "0.6.0"
-    assert 'version = "0.6.0"' in (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert "[v0.6.0]" in (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    # 版本号 0.6.1 同步 + 审计 0 违规
+    assert updater.APP_VERSION == "0.6.1"
+    assert 'version = "0.6.1"' in (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert "[v0.6.1]" in (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
 
     audit = pre_release_audit.run_audit(REPO_ROOT)
     assert audit["ok"] is True, f"Audit violations: {audit['violations']}"

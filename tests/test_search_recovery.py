@@ -174,3 +174,80 @@ def test_restart_port_fallback_opens_only_new_address(service, monkeypatch):
         monkeypatch.setattr(launcher, "pick_available_port", lambda preferred: port)
         assert launcher.main(["--port", "8000", "--wait-pid", "123"]) == 0
     assert opened == ["http://127.0.0.1:8001"]
+
+
+def test_health_and_history_during_model_check(service, monkeypatch):
+    started, release = threading.Event(), threading.Event()
+
+    def slow(_settings):
+        started.set()
+        assert release.wait(5)
+        return {"ok": True}
+
+    monkeypatch.setattr(service.model_adapter, "test_connection", slow)
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=service.app), base_url="http://test") as client:
+            pending = asyncio.create_task(client.post("/api/models/test", json={}))
+            try:
+                assert await asyncio.to_thread(started.wait, 2)
+                assert (await client.get("/api/health")).json()["version"] == service.updater.APP_VERSION
+                assert (await client.get("/api/tasks")).json()["tasks"] == []
+                assert not pending.done()
+            finally:
+                release.set()
+                assert (await pending).is_success
+
+    asyncio.run(run())
+
+
+def test_lost_ack_manual_retry_never_overwrites(service):
+    from fastapi.testclient import TestClient
+
+    client = TestClient(service.app)
+    note = {"id": "retry-note", "content": "草稿"}
+    first = client.post("/api/notes", json=note).json()["note"]
+    assert client.post("/api/notes", json=note).json()["note"] == first
+    assert client.post("/api/notes", json=dict(note, content="变更")).status_code == 409
+    assert client.get("/api/notes").json()["notes"] == [first]
+    chat = {"revision": "empty", "op": "save_task", "id": "", "receipt": "a" * 32,
+            "turns": [{"query": "问题", "answer": "结果"}]}
+    saved = client.post("/api/chats", json=chat).json()
+    assert client.post("/api/chats", json=chat).json() == saved
+    assert client.post("/api/chats", json=dict(chat, turns=[{"query": "其他"}])).status_code == 409
+    assert len(client.get("/api/chats").json()["sessions"]) == 1
+
+
+def test_launcher_waits_for_startup_and_checks_identity(service, monkeypatch, tmp_path):
+    import launcher_service as launcher
+
+    path = tmp_path / "runtime.json"
+    launcher.write_runtime_info(123, 49111, "http://127.0.0.1:49111", path)
+    probes = []
+
+    def delayed(_url, timeout, expected_pid):
+        probes.append(expected_pid)
+        return len(probes) == 3
+
+    monkeypatch.setattr(launcher, "probe_healthy_instance", delayed)
+    monkeypatch.setattr(launcher, "is_pid_alive", lambda pid: True)
+    monkeypatch.setattr(launcher.time, "sleep", lambda _: None)
+    assert launcher.find_existing_healthy_instance(path)["pid"] == 123
+    assert probes == [123, 123, 123]
+    monkeypatch.setattr(launcher, "is_port_in_use", lambda port: True)
+    with pytest.raises(RuntimeError, match="未重复启动"):
+        launcher.find_existing_healthy_instance(path)
+    assert launcher.read_runtime_info(path)["pid"] == 123
+
+
+def test_restart_uses_bound_socket_not_runtime_or_host(service, monkeypatch):
+    import launcher_service as launcher
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setattr(launcher, "read_runtime_info", lambda: {"port": 3333})
+    monkeypatch.setattr(service.updater, "schedule_self_restart", lambda port, delay_sec: {"port": port})
+    client = TestClient(service.app, base_url="http://127.0.0.1:49114")
+    for endpoint in ["/api/update/restart", "/api/system_info"]:
+        response = client.request("POST" if "restart" in endpoint else "GET", endpoint,
+                                  headers={"host": "127.0.0.1:9999"})
+        assert response.json()["port"] == 49114

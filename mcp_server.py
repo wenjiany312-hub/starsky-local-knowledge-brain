@@ -23,7 +23,7 @@ from app_paths import get_db_file, get_docs_file
 from vector_engine import KnowledgeEngine
 
 SERVER_NAME = "starsky-local-knowledge-brain"
-SERVER_VERSION = "0.6.0"  # Keep in sync with pyproject.toml
+SERVER_VERSION = "0.6.1"  # Version also declared in pyproject.toml
 PROTOCOL_VERSION = "2024-11-05"
 
 MCP_TOOLS: List[Dict[str, Any]] = [

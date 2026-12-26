@@ -173,12 +173,13 @@ def index():
 
 
 @app.get("/api/health")
-def health_api():
+async def health_api():
     """零磁盘/零数据库极速健康探测，确保十万级索引下桌面启动器也能在毫秒级拉起窗口。"""
     return {
         "ok": True,
         "app": "starsky-knowledge-brain",
         "pid": os.getpid(),
+        "version": updater.APP_VERSION,
         "is_indexing": _is_indexing,
     }
 
@@ -188,7 +189,7 @@ _CATALOG_CACHE: Dict[str, Any] = {"key": None, "data": None}
 
 
 @app.get("/api/system_info")
-def get_system_info():
+def get_system_info(req: Request):
     cfg_file = ensure_config_exists()
     cfg = config_io.load_config(cfg_file)
     model_cfg = model_adapter.get_public_model_config(cfg)
@@ -266,7 +267,8 @@ def get_system_info():
             }
         )
 
-    port = cfg.getint("SYSTEM", "port", fallback=8000)
+    server = req.scope.get("server")
+    port = server[1] if server and server[1] else cfg.getint("SYSTEM", "port", fallback=8000)
     exclude_rules = config_io.get_exclude_rules(cfg_file)
     enabled_extensions = config_io.get_enabled_extensions(cfg_file)
     dev_formats_enabled = config_io.is_dev_formats_enabled(cfg_file)
@@ -459,11 +461,7 @@ async def quick_switch_model_api(req: Request):
 
 
 @app.post("/api/models/test")
-async def test_model_connection_api(req: Request):
-    try:
-        payload = await req.json()
-    except Exception:
-        payload = {}
+def test_model_connection_api(payload: dict = Body(default={})):
 
     stored = model_adapter.load_model_settings(config_io.load_config(ensure_config_exists()))
     merged = dict(stored)
@@ -494,12 +492,8 @@ async def test_model_connection_api(req: Request):
 
 
 @app.post("/api/models/verify_and_fetch")
-async def verify_and_fetch_models_api(req: Request):
+def verify_and_fetch_models_api(payload: dict = Body(default={})):
     """组合验证接口：一键同时拉取模型列表 + 对当前/首个模型做真实对话握手测试，返回绿/黄/红三态。"""
-    try:
-        payload = await req.json()
-    except Exception:
-        payload = {}
 
     stored = model_adapter.load_model_settings(config_io.load_config(ensure_config_exists()))
     merged = dict(stored)
@@ -567,11 +561,7 @@ async def verify_and_fetch_models_api(req: Request):
 
 
 @app.post("/api/models/fetch_list")
-async def fetch_model_list_api(req: Request):
-    try:
-        payload = await req.json()
-    except Exception:
-        payload = {}
+def fetch_model_list_api(payload: dict = Body(default={})):
 
     stored = model_adapter.load_model_settings(config_io.load_config(ensure_config_exists()))
     profile_id = str(payload.get("profile_id") or payload.get("id") or "").strip()
@@ -627,11 +617,7 @@ def discover_local_models_get_api():
 
 
 @app.post("/api/models/local_discover")
-async def discover_local_models_api(req: Request):
-    try:
-        payload = await req.json()
-    except Exception:
-        payload = {}
+def discover_local_models_api(payload: dict = Body(default={})):
     stored = model_adapter.load_model_settings(config_io.load_config(ensure_config_exists()))
     strict_offline = bool(payload.get("strict_offline", stored.get("strict_offline", False)))
     endpoints = payload.get("endpoints")
@@ -1118,8 +1104,7 @@ def pick_folder_api():
 
 
 @app.post("/api/open_location")
-async def open_location_api(req: Request):
-    body = await req.json()
+def open_location_api(body: dict):
     target = str(body.get("path") or "").strip()
     ok, resolved, err = security_utils.is_path_allowed(target, must_exist=True)
     if not ok or resolved is None:
@@ -1135,8 +1120,7 @@ async def open_location_api(req: Request):
 
 
 @app.post("/api/open_file")
-async def open_file_api(req: Request):
-    body = await req.json()
+def open_file_api(body: dict):
     target = str(body.get("path") or "").strip()
     ok, resolved, err = security_utils.is_path_allowed(target, must_exist=True)
     if not ok or resolved is None:
@@ -1735,18 +1719,18 @@ def list_note_categories_api():
 
 
 @app.post("/api/notes")
-async def create_note_api(req: Request):
-    body = await req.json()
+def create_note_api(body: dict):
     try:
         note = notes_store.create_note(body)
         return {"status": "ok", "note": note}
+    except sqlite3.IntegrityError:
+        return JSONResponse({"message": "便签编号已存在，请核对列表，未覆盖原文。"}, status_code=409)
     except ValueError as e:
         return JSONResponse({"status": "error", "message": str(e)}, status_code=400)
 
 
 @app.put("/api/notes/{note_id}")
-async def update_note_api(note_id: str, req: Request):
-    body = await req.json()
+def update_note_api(note_id: str, body: dict):
     updated = notes_store.update_note(note_id, body)
     if updated is None:
         return JSONResponse({"status": "error", "message": "未找到该便签"}, status_code=404)
@@ -1784,11 +1768,7 @@ def get_search_settings(hist_id: str):
 
 
 @app.post("/api/search/history/{hist_id}/star")
-async def star_search_history_api(hist_id: str, req: Request):
-    try:
-        body = await req.json()
-    except Exception:
-        body = {}
+def star_search_history_api(hist_id: str, body: dict = Body(default={})):
     starred = body.get("starred") if "starred" in body else None
     category = body.get("category") if "category" in body else None
     updated = notes_store.star_search_history(hist_id, starred=starred, category=category)
@@ -1884,6 +1864,11 @@ def read_conversation(chat_id: str):
 def change_chat(body: dict):
     with _chat_lock:
         data = _read_chats()
+        receipt = body.get("receipt")
+        if receipt and body.get("op") == "save_task" and data.get("receipt") == receipt:
+            active = data["active"]
+            if active and body.get("id") in ("", active) and body.get("turns") == data["sessions"][active]["turns"]:
+                return _chat_view(data)
         if data["revision"] != body.get("revision"):
             raise HTTPException(409, "其他页面已更改对话，请复制未保存内容后刷新。")
         sessions = data["sessions"]
@@ -1910,6 +1895,9 @@ def change_chat(body: dict):
         else:
             raise HTTPException(422, "对话操作无效")
         data["revision"] = uuid.uuid4().hex
+        data.pop("receipt", None)
+        if op == "save_task" and isinstance(receipt, str) and len(receipt) == 32:
+            data["receipt"] = receipt
         _atomic_write_json(get_history_file(), data)
         return _chat_view(data)
 
@@ -1965,9 +1953,8 @@ def pick_export_dir_api():
 
 
 @app.post("/api/export/save_local")
-async def save_export_local_api(req: Request):
+def save_export_local_api(body: dict):
     """直接将 md / html / xlsx / csv / png 导出保存至用户选定的本机安全目录。"""
-    body = await req.json()
     fmt = str(body.get("format") or "md").strip().lower()
     target_dir = str(body.get("target_dir") or "").strip()
     png_base64 = body.get("png_base64")
@@ -2005,8 +1992,7 @@ async def save_export_local_api(req: Request):
 
 
 @app.post("/api/export/markdown")
-async def export_markdown_api(req: Request):
-    payload = await req.json()
+def export_markdown_api(payload: dict):
     filename, data = exporter.export_markdown(payload)
     return Response(
         content=data,
@@ -2016,8 +2002,7 @@ async def export_markdown_api(req: Request):
 
 
 @app.post("/api/export/html")
-async def export_html_api(req: Request):
-    payload = await req.json()
+def export_html_api(payload: dict):
     filename, data = exporter.export_html(payload)
     inline = bool(payload.get("inline", False))
     headers = {} if inline else {"Content-Disposition": _content_disposition(filename)}
@@ -2025,8 +2010,7 @@ async def export_html_api(req: Request):
 
 
 @app.post("/api/export/table")
-async def export_table_api(req: Request):
-    payload = await req.json()
+def export_table_api(payload: dict):
     fmt = str(payload.get("format") or "xlsx").strip().lower()
     if fmt == "csv":
         filename, data = exporter.export_csv(payload)
@@ -2049,11 +2033,7 @@ async def export_table_api(req: Request):
 
 
 @app.post("/api/backup/create")
-async def create_backup_api(req: Request):
-    try:
-        body = await req.json()
-    except Exception:
-        body = {}
+def create_backup_api(body: dict = Body(default={})):
     include_config = bool((body or {}).get("include_config", False))
     note = str((body or {}).get("note") or "").strip()
     try:
@@ -2164,17 +2144,13 @@ def restart_after_update_api(req: Request):
     """平滑自重启：先返回 200 OK，再后台拉起新实例并优雅退出旧进程。"""
     cfg = config_io.load_config(ensure_config_exists())
     port = cfg.getint("SYSTEM", "port", fallback=8000)
-    try:
-        import launcher_service
-
-        rt = launcher_service.read_runtime_info()
-        if rt and rt.get("port"):
-            port = int(rt["port"])
-        elif req.url.port:
-            port = int(req.url.port)
-    except Exception:
-        if req.url.port:
-            port = int(req.url.port)
+    # The bound socket is authoritative even when a second launcher has
+    # replaced runtime.json or the preferred port was occupied.
+    server = req.scope.get("server")
+    if server and server[1]:
+        port = int(server[1])
+    elif req.url.port:
+        port = req.url.port
 
     return {**updater.schedule_self_restart(port=port, delay_sec=0.6), "previous_pid": os.getpid()}
 

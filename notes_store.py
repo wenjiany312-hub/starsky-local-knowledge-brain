@@ -338,11 +338,11 @@ def create_note(payload: Dict[str, Any], db_path: Optional[Path] = None) -> Dict
     conn = _connect(db_path)
     try:
         with conn:
-            conn.execute(
+            inserted = conn.execute(
                 """
                 INSERT INTO sticky_notes
                     (id, title, content, category, tags, color, pinned, source_ref, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING
                 """,
                 (
                     note_id,
@@ -358,6 +358,12 @@ def create_note(payload: Dict[str, Any], db_path: Optional[Path] = None) -> Dict
                 ),
             )
         row = conn.execute("SELECT * FROM sticky_notes WHERE id = ?", (note_id,)).fetchone()
+        # A lost HTTP acknowledgement can cause a manual retry with the same ID.
+        if not inserted.rowcount and (
+            row["title"], row["content"], row["category"], json.loads(row["tags"]),
+            row["color"], row["pinned"], json.loads(row["source_ref"])
+        ) != (final_title, content, category, tags, color, pinned, source_ref):
+            raise sqlite3.IntegrityError("note id already exists")
         return _row_to_note(row)
     finally:
         conn.close()

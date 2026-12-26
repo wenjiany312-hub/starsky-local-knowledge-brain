@@ -70,7 +70,9 @@ def is_pid_alive(pid: int) -> bool:
 
             SYNCHRONIZE = 0x00100000
             PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
-            handle = ctypes.windll.kernel32.OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+            kernel = ctypes.windll.kernel32
+            kernel.OpenProcess.restype = ctypes.c_void_p
+            handle = ctypes.c_void_p(kernel.OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, False, pid))
             if not handle:
                 return False
             try:
@@ -122,7 +124,7 @@ def pick_available_port(preferred_port: int, max_span: int = 100, host: str = "1
     raise RuntimeError(f"端口 从 {start} 起尝试 {max_span} 个均被占用，无法启动本地服务。")
 
 
-def probe_healthy_instance(url: str, timeout: float = 1.5) -> bool:
+def probe_healthy_instance(url: str, timeout: float = 1.5, expected_pid: Optional[int] = None) -> bool:
     """检查目标 URL 是否为健康的星空本地知识大脑实例（优先毫秒级 /api/health，兼容旧版 /api/system_info）。"""
     base = url.rstrip("/")
     try:
@@ -131,7 +133,7 @@ def probe_healthy_instance(url: str, timeout: float = 1.5) -> bool:
             if resp.status_code == 200:
                 data = resp.json()
                 if isinstance(data, dict) and data.get("ok") is True and data.get("app") == "starsky-knowledge-brain":
-                    return True
+                    return expected_pid is None or data.get("pid") == expected_pid
             if resp.status_code == 404:
                 resp2 = client.get(base + "/api/system_info")
                 if resp2.status_code == 200:
@@ -201,8 +203,18 @@ def find_existing_healthy_instance(runtime_path: Optional[Path] = None) -> Optio
         return None
     pid = int(info.get("pid") or 0)
     url = str(info.get("url") or "").strip()
-    if pid > 0 and url and is_pid_alive(pid) and probe_healthy_instance(url):
-        return info
+    if pid > 0 and url == f"http://127.0.0.1:{info.get('port')}" and is_pid_alive(pid):
+        # runtime.json is written before imports and before the socket listens.
+        # A second launch during that interval must not steal the workspace.
+        for attempt in range(16):
+            if probe_healthy_instance(url, timeout=0.6, expected_pid=pid):
+                return info
+            if not is_pid_alive(pid):
+                break
+            time.sleep(0.25)
+        if is_pid_alive(pid) and (is_port_in_use(int(info["port"])) or
+                                  time.time() - info.get("started_ts", 0) < 30):
+            raise RuntimeError("已有本地服务仍在启动或忙碌，未重复启动。请稍后重试。")
     # 清理陈旧的 runtime.json
     cleanup_runtime_info(expected_pid=pid if pid > 0 else None, runtime_path=rp)
     return None
