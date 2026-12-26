@@ -966,7 +966,10 @@ def _atomic_write_npy(target: Path, arr: np.ndarray) -> None:
         raise
 
 
-def _sync_documents_json_from_sqlite(conn: sqlite3.Connection, docs_file: Path, max_json_chunks: int = 50000) -> List[Dict[str, Any]]:
+MAX_JSON_CHUNKS = 50000
+
+
+def _sync_documents_json_from_sqlite(conn: sqlite3.Connection, docs_file: Path, max_json_chunks: int = MAX_JSON_CHUNKS) -> List[Dict[str, Any]]:
     total_chunks = int(conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0])
     if total_chunks > max_json_chunks:
         # 超大规模索引（> 5万切片）直接以 SQLite 为唯一主库，避免写出数百 MB 的冗余 JSON 镜像拖慢启动与内存
@@ -1455,7 +1458,7 @@ def build_index(
         )
         return False, msg
 
-    if not all_docs:
+    if not total_chunks_count:
         if warnings:
             first_w = warnings[0]["warning"]
             err = f"未提取到可检索文本切片。提示：{first_w}"
@@ -1464,12 +1467,12 @@ def build_index(
         emit("error", 65, err, {"warnings": warnings, "scan_report": scan_report})
         return False, err
 
-    emit("saving", 70, f"SQLite FTS5 全文索引已就绪（共 {len(all_docs)} 条切片），正在写入元数据...")
+    emit("saving", 70, f"SQLite FTS5 全文索引已就绪（共 {total_chunks_count} 条切片），正在汇总结果...")
 
     # 可选向量建库（若本地向量模型可用或允许下载，则增量计算；支持取消信号，失败也不阻断本地直搜）
     vector_ready = False
     matrix_shape = [0, 0]
-    if want_vector:
+    if want_vector and all_docs:
         try:
             from vector_engine import is_local_embed_model_cached, load_embed_model
 
@@ -1487,7 +1490,7 @@ def build_index(
                             "processed": processed_count,
                             "total": len(candidate_files),
                             "files": indexed_files_total,
-                            "chunks": len(all_docs),
+                            "chunks": total_chunks_count,
                             "scan_report": scan_report,
                         },
                     )
@@ -1512,7 +1515,7 @@ def build_index(
                                 "processed": processed_count,
                                 "total": len(candidate_files),
                                 "files": indexed_files_total,
-                                "chunks": len(all_docs),
+                                "chunks": total_chunks_count,
                                 "scan_report": scan_report,
                             },
                         )
@@ -1556,7 +1559,7 @@ def build_index(
     warn_suffix = f"（{'，'.join(issue_parts)}）" if issue_parts else ""
     msg = (
         f"建库完成（{mode_desc}，耗时 {elapsed_ms} ms）：共 {len(candidate_files)} 份文档、"
-        f"{len(all_docs)} 条切片（新解析 {parsed_files}、复用 {reused_files}、清理 {removed_files}）{warn_suffix}。"
+        f"{total_chunks_count} 条切片（新解析 {parsed_files}、复用 {reused_files}、清理 {removed_files}）{warn_suffix}。"
     )
     emit(
         "done",
@@ -1564,7 +1567,7 @@ def build_index(
         msg,
         {
             "files": len(candidate_files),
-            "chunks": len(all_docs),
+            "chunks": total_chunks_count,
             "parsed_files": parsed_files,
             "reused_files": reused_files,
             "removed_files": removed_files,
@@ -1698,7 +1701,7 @@ def prune_disabled_formats(
                         docs_file.unlink()
                     except OSError:
                         pass
-                elif remaining_chunks <= 50000:
+                elif remaining_chunks <= MAX_JSON_CHUNKS:
                     _sync_documents_json_from_sqlite(conn, docs_file)
                 else:
                     try:

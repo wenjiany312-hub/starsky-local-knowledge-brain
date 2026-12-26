@@ -21,7 +21,7 @@ from app_paths import (
     get_model_cache_dir,
     get_vectors_file,
 )
-from indexer import extract_query_terms, tokenize_for_fts
+from indexer import MAX_JSON_CHUNKS, extract_query_terms, tokenize_for_fts
 from security_utils import DEFAULT_KNOWLEDGE_EXTENSIONS, OPTIONAL_DEV_EXTENSIONS
 
 MODEL_NAME = "BAAI/bge-small-zh-v1.5"
@@ -312,14 +312,13 @@ class KnowledgeEngine:
         db_file = get_db_file()
         self._last_loaded_dir = str(docs_file.parent)
 
-        if vec_file.exists():
-            try:
-                self.vectors = np.load(str(vec_file))
-            except Exception as e:
-                print(f"[WARN] 加载 vectors.npy 失败: {e}")
-                self.vectors = None
-        else:
-            self.vectors = None
+        self.vectors = None
+        self.documents = []
+        # 大库只更新 SQLite，磁盘上可能仍有旧版的小库 JSON 和向量。
+        if db_file.exists() and docs_file.exists():
+            if self.get_index_stats()["total_chunks"] > MAX_JSON_CHUNKS:
+                self._last_loaded_mtime = docs_file.stat().st_mtime
+                return
 
         # 当 documents.json 超过 30MB 时（如十万级文档扫描），绝不把巨型 JSON 同步读入内存，
         # 防止启动超时或 OOM；纯 SQLite FTS5 毫秒直搜零内存负担。
@@ -350,6 +349,12 @@ class KnowledgeEngine:
             except OSError:
                 self._last_loaded_mtime = 0.0
 
+        if self.documents and vec_file.exists():
+            try:
+                self.vectors = np.load(str(vec_file))
+            except Exception as e:
+                print(f"[WARN] 加载 vectors.npy 失败: {e}")
+
     def _check_and_reload(self) -> None:
         docs_file = get_docs_file()
         vec_file = get_vectors_file()
@@ -364,7 +369,7 @@ class KnowledgeEngine:
         if docs_file.exists():
             try:
                 mtime = docs_file.stat().st_mtime
-                if mtime > self._last_loaded_mtime or (len(self.documents) == 0 and vec_file.exists() and mtime > 0):
+                if mtime > self._last_loaded_mtime:
                     self.load()
             except OSError:
                 pass
@@ -372,9 +377,8 @@ class KnowledgeEngine:
             self.documents = []
             self.vectors = None
 
-    def get_index_stats(self) -> Dict[str, Any]:
+    def get_index_stats(self, *, strict: bool = False) -> Dict[str, Any]:
         db_file = get_db_file()
-        vec_file = get_vectors_file()
         total_files = 0
         total_chunks = 0
         warnings: List[Dict[str, str]] = []
@@ -414,21 +418,26 @@ class KnowledgeEngine:
                     finally:
                         conn.close()
             except Exception:
-                pass
+                if strict:
+                    raise
         else:
             self._check_and_reload()
             total_chunks = len(self.documents)
             if self.documents:
                 total_files = len({d.get("source", d.get("file_name", "")) for d in self.documents})
 
-        if vec_file.exists() and self.vectors is None:
-            try:
-                self.vectors = np.load(str(vec_file))
-            except Exception:
-                self.vectors = None
-
         has_vectors = self.vectors is not None and len(self.vectors) > 0
         matrix_shape = list(self.vectors.shape) if has_vectors else [0, 0]
+        # 冷启动只探测可用矩阵的形状，避免在系统信息请求中读入整份向量。
+        if not has_vectors and not self._last_loaded_dir and 0 < total_chunks <= MAX_JSON_CHUNKS:
+            docs_file, vec_file = get_docs_file(), get_vectors_file()
+            try:
+                if vec_file.exists() and 0 < docs_file.stat().st_size <= 30 * 1024 * 1024:
+                    shape = np.load(str(vec_file), mmap_mode="r").shape
+                    if len(shape) == 2 and shape[0] == total_chunks:
+                        has_vectors, matrix_shape = True, list(shape)
+            except (OSError, ValueError, EOFError):
+                pass
         return {
             "has_index": total_chunks > 0 or total_files > 0 or len(self.documents) > 0,
             "total_files": total_files,
@@ -722,7 +731,7 @@ class KnowledgeEngine:
             else bool(include_dev_formats)
         )
 
-        stats = self.get_index_stats()
+        stats = self.get_index_stats(strict=True)
         if not q or not stats["has_index"]:
             return {
                 "query": q,

@@ -101,6 +101,10 @@ def is_port_in_use(port: int, host: str = "127.0.0.1") -> bool:
     # 再尝试短绑定校验（防止仅监听其他 backlog 或 TIME_WAIT 边界）
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         try:
+            # 与 asyncio 在 POSIX 的监听策略一致，避免把旧连接 TIME_WAIT 当成在用端口。
+            # Windows 上 SO_REUSEADDR 可能允许共享已有监听，保留独占探测。
+            if os.name == "posix":
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             s.bind((host, port))
             return False
         except OSError:
@@ -406,7 +410,8 @@ def main(argv=None) -> int:
             except Exception:
                 pass
 
-    if not args.no_browser and not is_no_gui():
+    # 同端口重启由原页面自动刷新。换端口后原页面无法跨端口重新连接。
+    if not args.no_browser and not is_no_gui() and (not args.wait_pid or port != preferred):
         threading.Thread(target=open_browser_when_ready, args=(url,), daemon=True).start()
 
     from web_app import app

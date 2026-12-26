@@ -717,9 +717,25 @@ def get_mcp_config_api():
     }
 
 
+_search_lock = threading.Lock()
+
+
 @app.post("/api/search")
-async def search_local_api(req: Request):
-    body = await req.json()
+def search_local_api(body: Dict[str, Any]):
+    # 同步路由由 FastAPI 在线程池执行。避免并行重载同一引擎，也不阻塞健康探测。
+    if not _search_lock.acquire(blocking=False):
+        raise HTTPException(503, detail="上一次本地检索仍在进行，请稍后重试。")
+    try:
+        return _run_local_search(body)
+    except sqlite3.Error as exc:
+        raise HTTPException(503, detail="本地索引读取失败，请检查磁盘空间及索引是否被占用，保留原索引。") from exc
+    except MemoryError as exc:
+        raise HTTPException(503, detail="本地检索内存不足，请释放内存后再试。") from exc
+    finally:
+        _search_lock.release()
+
+
+def _run_local_search(body: Dict[str, Any]):
     query = str(body.get("query") or "").strip()
     top_k = int(body.get("top_k") or 12)
     scope_paths = body.get("scope_paths") or []
@@ -2018,7 +2034,7 @@ def restart_after_update_api(req: Request):
         if req.url.port:
             port = int(req.url.port)
 
-    return updater.schedule_self_restart(port=port, delay_sec=0.6)
+    return {**updater.schedule_self_restart(port=port, delay_sec=0.6), "previous_pid": os.getpid()}
 
 
 @app.post("/api/shutdown")

@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlparse, urlunparse
 
-APP_VERSION = "0.4.0"
+APP_VERSION = "0.4.1"
 REPO_ROOT = Path(__file__).resolve().parent
 
 _URL_CRED_RE = re.compile(r"(https?://)([^/\s@]+)@", re.IGNORECASE)
@@ -498,17 +498,9 @@ def schedule_self_restart(
 
     def _restart_worker() -> None:
         time.sleep(max(0.2, float(delay_sec)))
-        try:
-            import launcher_service
-
-            launcher_service.cleanup_runtime_info(expected_pid=current_pid)
-        except Exception:
-            pass
-
         cmd = [
             sys.executable,
             str(launcher),
-            "--no-browser",
             "--port",
             str(int(port)),
             "--wait-pid",
@@ -542,6 +534,13 @@ def schedule_self_restart(
                 )
         except Exception:
             return
+
+        try:
+            import launcher_service
+
+            launcher_service.cleanup_runtime_info(expected_pid=current_pid)
+        except Exception:
+            pass
 
         time.sleep(0.15)
         try:

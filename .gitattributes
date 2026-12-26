@@ -1,5 +1,6 @@
 *.cmd text eol=crlf
-*.bat text eol=crlf
+# Existing batch blobs already contain CRLF (some are legacy encoded).
+*.bat -text
 *.ps1 text eol=crlf
 *.vbs text eol=crlf
 *.sh text eol=lf

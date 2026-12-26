@@ -5235,9 +5235,38 @@
       }
 
       // --- API 辅助 ---
+      async function localServicePid() {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 2000);
+        try {
+          const resp = await fetch("/api/health", { cache: "no-store", signal: controller.signal });
+          if (!resp.ok) return null;
+          const data = await resp.json();
+          return data.ok === true && data.app === "starsky-knowledge-brain" &&
+            Number.isInteger(data.pid) && data.pid > 0 ? data.pid : null;
+        } catch (_) {
+          return null;
+        } finally {
+          clearTimeout(timeout);
+        }
+      }
+
       async function apiJson(url, options) {
-        const resp = await fetch(url, options || {});
-        const data = await resp.json().catch(() => ({}));
+        let resp, data;
+        try {
+          resp = await fetch(url, options || {});
+          data = await resp.json().catch(() => null);
+        } catch (err) {
+          if (url !== "/api/search") throw err;
+          const pid = await localServicePid();
+          throw new Error(pid
+            ? "检索连接中断，本地服务当前可达，请重新检索。"
+            : "当前页面连不上本地服务。若刚升级，请稍候；仍未恢复请从原启动图标重新打开，使用新页面，无需重建索引。");
+        }
+        if (url === "/api/search" && resp.ok && !Array.isArray(data?.results)) {
+          throw new Error("检索响应不完整，请从原启动图标重新打开知识大脑。");
+        }
+        data = data || {};
         if (!resp.ok) {
           throw new Error(data.message || data.detail || "请求失败 (" + resp.status + ")");
         }
@@ -8520,7 +8549,7 @@
         }
       }
 
-      async function pollAndReloadAfterRestart(prevCommit, simulated) {
+      async function pollAndReloadAfterRestart(previousPid, simulated) {
         const overlay = $("restartOverlay");
         const statusTxt = $("restartStatusText");
         overlay.classList.add("visible");
@@ -8529,30 +8558,19 @@
           setTimeout(() => overlay.classList.remove("visible"), 1200);
           return;
         }
-        let sawDown = false;
         const startTs = Date.now();
-        const timer = setInterval(async () => {
+        while (Date.now() - startTs < 45000) {
           const elapsed = Math.round((Date.now() - startTs) / 1000);
-          statusTxt.textContent = "正在等待新版本服务就绪（" + elapsed + "s）... 完成后将自动刷新页面。";
-          try {
-            const resp = await fetch("/api/system_info?ts=" + Date.now(), { cache: "no-store" });
-            if (resp.ok) {
-              const data = await resp.json().catch(() => ({}));
-              const commitChanged = prevCommit && data.git_commit && data.git_commit !== prevCommit;
-              if (sawDown || commitChanged || elapsed >= 4) {
-                clearInterval(timer);
-                statusTxt.textContent = "新版本已就绪，正在刷新界面...";
-                setTimeout(() => window.location.reload(), 250);
-              }
-            }
-          } catch (_) {
-            sawDown = true;
+          statusTxt.textContent = "正在等待新服务启动（" + elapsed + "s）... 完成后将自动刷新页面。";
+          await new Promise(resolve => setTimeout(resolve, 800));
+          const pid = await localServicePid();
+          if (pid && previousPid && pid !== previousPid) {
+            window.location.reload();
+            return;
           }
-          if (elapsed > 45) {
-            clearInterval(timer);
-            statusTxt.textContent = "重启耗时较长，请稍后手动刷新此页面。";
-          }
-        }, 800);
+        }
+        overlay.classList.remove("visible");
+        showToast("尚未确认新服务启动，请从原启动图标重新打开并核对版本，无需重建索引。", "error");
       }
 
       async function applyUpdateAndRestartUI() {
@@ -8563,7 +8581,6 @@
         applyBtn.textContent = "⏳ 正在拉取更新与同步依赖...";
         setUpdateBanner("checking", "⏳", "正在执行 git pull --ff-only 并按需同步依赖，请勿关闭窗口...");
 
-        const prevCommit = (state.updateInfo && state.updateInfo.commit) || (state.systemInfo && state.systemInfo.git_commit) || "";
         try {
           const res = await apiJson("/api/update/apply", { method: "POST" });
           if (!res.ok) {
@@ -8581,7 +8598,7 @@
           showToast("更新完成，正在重启服务...", "success");
           const rst = await apiJson("/api/update/restart", { method: "POST" });
           closeModal("settingsModal");
-          pollAndReloadAfterRestart(prevCommit, Boolean(rst.simulated));
+          pollAndReloadAfterRestart(rst.previous_pid, Boolean(rst.simulated));
         } catch (err) {
           setUpdateBanner("failed", "🔴", err.message || "更新执行失败");
           showToast(err.message || "更新执行失败", "error");
