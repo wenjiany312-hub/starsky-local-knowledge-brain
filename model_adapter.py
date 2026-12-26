@@ -1,14 +1,16 @@
-"""模型适配层、数据边界检测、严格离线防出境守卫与 SSE 流式解析。
+"""模型适配层、本机轻量模型自动发现、上下文自适应策略、数据边界检测与 SSE 流式解析。
 
 支持三类清晰模式：
-- local: 本地小模型（Ollama / LM Studio / 自定义本机端点，允许空 api_key）
+- local: 本地小模型（Ollama / LM Studio / llama-server / 自定义本机端点，允许空 api_key）
 - cloud_cn: 国产云端 API（DeepSeek / 阿里云百炼 / Kimi / 智谱 / MiniMax / 硅基流动）
-- cloud_global: 其他/海外云端 API（OpenAI / Gemini OpenAI-compat / 自定义端点）
+- cloud_global: 海外/开放式聚合网关 API（OpenAI / Gemini OpenAI-compat / 开放式聚合网关 / 自定义端点）
 """
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import ipaddress
 import json
+import re
 import time
 from typing import Any, Dict, Generator, Iterable, List, Optional, Tuple
 from urllib.parse import urlparse
@@ -25,7 +27,7 @@ MODEL_PRESETS: List[Dict[str, Any]] = [
         "name": "Ollama（本机离线）",
         "api_base": "http://127.0.0.1:11434/v1",
         "default_model": "qwen2.5:7b",
-        "models_hint": ["qwen2.5:7b", "qwen2.5:3b", "deepseek-r1:7b", "llama3.2:3b"],
+        "models_hint": ["qwen2.5:3b", "qwen2.5:7b", "qwen3:4b", "deepseek-r1:7b", "llama3.2:3b"],
         "requires_key": False,
         "note": "本机运行，数据不出设备，可留空 API Key",
     },
@@ -40,6 +42,16 @@ MODEL_PRESETS: List[Dict[str, Any]] = [
         "note": "本机 OpenAI 兼容服务，数据不出设备",
     },
     {
+        "id": "llama_server",
+        "mode": "local",
+        "name": "llama-server / llama.cpp（本机离线）",
+        "api_base": "http://127.0.0.1:8080/v1",
+        "default_model": "local-model",
+        "models_hint": ["local-model"],
+        "requires_key": False,
+        "note": "轻量 GGUF 本机推理服务，适合 1.5B–7B 小模型",
+    },
+    {
         "id": "local_custom",
         "mode": "local",
         "name": "自定义本机端点",
@@ -47,7 +59,7 @@ MODEL_PRESETS: List[Dict[str, Any]] = [
         "default_model": "local-model",
         "models_hint": ["local-model"],
         "requires_key": False,
-        "note": "适用于 llama.cpp / vLLM / LocalAI 等本机服务",
+        "note": "适用于 vLLM / LocalAI / MLX Server 等本机服务",
     },
     # --- 国产云端 API (cloud_cn) ---
     {
@@ -110,7 +122,17 @@ MODEL_PRESETS: List[Dict[str, Any]] = [
         "requires_key": True,
         "note": "国内多开源模型聚合平台",
     },
-    # --- 海外/其他云端 API (cloud_global) ---
+    # --- 海外 / 开放聚合网关 API (cloud_global) ---
+    {
+        "id": "open_gateway",
+        "mode": "cloud_global",
+        "name": "开放式自定义聚合网关 (OpenAI 兼容)",
+        "api_base": "https://openrouter.ai/api/v1",
+        "default_model": "openai/gpt-4o-mini",
+        "models_hint": ["openai/gpt-4o-mini", "anthropic/claude-3.7-sonnet", "google/gemini-2.5-flash"],
+        "requires_key": True,
+        "note": "兼容 OpenRouter / OneAPI / NewAPI 等任意 OpenAI 协议聚合与中转网关",
+    },
     {
         "id": "openai",
         "mode": "cloud_global",
@@ -144,6 +166,39 @@ MODEL_PRESETS: List[Dict[str, Any]] = [
 ]
 
 PRESET_MAP: Dict[str, Dict[str, Any]] = {p["id"]: p for p in MODEL_PRESETS}
+
+DEFAULT_LOCAL_DISCOVERY_ENDPOINTS: List[Dict[str, str]] = [
+    {"id": "ollama", "name": "Ollama", "provider": "ollama", "api_base": "http://127.0.0.1:11434"},
+    {"id": "lmstudio", "name": "LM Studio", "provider": "lmstudio", "api_base": "http://127.0.0.1:1234"},
+    {"id": "llama_server", "name": "llama-server", "provider": "llama_server", "api_base": "http://127.0.0.1:8080"},
+]
+
+CONTEXT_PROFILES: Dict[str, Dict[str, Any]] = {
+    "auto": {
+        "id": "auto",
+        "name": "自动适配（本地小模型走紧凑，云端走标准）",
+        "top_k": None,
+        "max_context_chars": None,
+    },
+    "compact": {
+        "id": "compact",
+        "name": "紧凑模式（推荐 0.5B–9B 本地小模型：Top-3 / 2400字）",
+        "top_k": 3,
+        "max_context_chars": 2400,
+    },
+    "standard": {
+        "id": "standard",
+        "name": "标准模式（推荐常规云端或中等模型：Top-5 / 6000字）",
+        "top_k": 5,
+        "max_context_chars": 6000,
+    },
+    "deep": {
+        "id": "deep",
+        "name": "深度模式（长上下文强模型：Top-8 / 12000字）",
+        "top_k": 8,
+        "max_context_chars": 12000,
+    },
+}
 
 PROMPT_PRESETS: Dict[str, Dict[str, str]] = {
     "general": {
@@ -182,6 +237,15 @@ PROMPT_PRESETS: Dict[str, Dict[str, str]] = {
         "prompt": "",
     },
 }
+
+COMPACT_PROMPT_RULES = (
+    "\n\n【本地轻量模型紧凑输出约束】\n"
+    "- 直接给要点结论，不要重复题干、不要客套铺垫、不要循环复读。\n"
+    "- 每条核心事实紧跟编号 [1]/[2]；总回答控制在精炼 3–6 条要点内。"
+)
+
+LIGHTWEIGHT_FAMILIES = ("qwen2.5", "qwen3", "qwen2", "llama3", "llama-3", "gemma", "phi", "mistral", "deepseek", "minicpm")
+PARAM_SIZE_RE = re.compile(r"(?:^|[:\-_/ ])(\d+(?:\.\d+)?)\s*b(?:\b|[-_])", re.IGNORECASE)
 
 
 class StrictOfflineBlockedError(PermissionError):
@@ -235,16 +299,7 @@ def is_loopback_url(url: str) -> bool:
 
 
 def normalize_chat_url(api_base: str) -> str:
-    """智能规范化 Chat Completions 接口 URL。
-
-    正确处理：
-    - 裸域名: https://api.deepseek.com -> https://api.deepseek.com/v1/chat/completions
-    - /v1: http://127.0.0.1:11434/v1 -> http://127.0.0.1:11434/v1/chat/completions
-    - /compatible-mode/v1 -> .../compatible-mode/v1/chat/completions
-    - /api/paas/v4 -> .../api/paas/v4/chat/completions
-    - /v1beta/openai -> .../v1beta/openai/chat/completions
-    - 已带 /chat/completions -> 原样返回
-    """
+    """智能规范化 Chat Completions 接口 URL。"""
     raw = (api_base or "").strip()
     if not raw:
         raise ModelConfigError("接口地址 (api_base) 不能为空")
@@ -281,12 +336,20 @@ def normalize_models_url(api_base: str) -> str:
     return f"{raw}/models"
 
 
+def _normalize_ollama_tags_url(api_base: str) -> str:
+    raw = (api_base or "").strip()
+    if "://" not in raw:
+        raw = "http://" + raw
+    parsed = urlparse(raw)
+    return f"{parsed.scheme}://{parsed.netloc}/api/tags"
+
+
 def assert_network_allowed(url: str, strict_offline: bool) -> None:
     """严格离线模式下代码层硬拦截一切非 loopback 请求。"""
     if strict_offline and not is_loopback_url(url):
         raise StrictOfflineBlockedError(
             f"已开启「严格离线防出境模式」，已拦截向非本机地址 ({url}) 发起的请求。"
-            "如需使用云端模型，请在设置中关闭严格离线开关，或切换至本机 Ollama / LM Studio。"
+            "如需使用云端模型，请在设置中关闭严格离线开关，或切换至本机 Ollama / LM Studio / llama-server。"
         )
 
 
@@ -295,8 +358,99 @@ def build_httpx_client(url: str, timeout_sec: float = 90.0, is_local: bool = Fal
     loopback = is_loopback_url(url)
     effective_read = max(float(timeout_sec), 180.0) if (loopback or is_local) else max(float(timeout_sec), 30.0)
     timeout = httpx.Timeout(connect=10.0 if loopback else 15.0, read=effective_read, write=30.0, pool=10.0)
-    # 关键修复：对本机回环地址强制 trust_env=False，防止 HTTP_PROXY/HTTPS_PROXY 误劫持本地 Ollama / LM Studio
     return httpx.Client(trust_env=not loopback, timeout=timeout)
+
+
+def classify_local_model(model_id: str) -> Dict[str, Any]:
+    """评估本地模型是否属于 0.5B–9B 轻量检索推荐档位，并给出建议上下文档位。"""
+    mid = str(model_id or "").strip()
+    low = mid.lower()
+    m = PARAM_SIZE_RE.search(low)
+    size_b: Optional[float] = None
+    if m:
+        try:
+            size_b = float(m.group(1))
+        except ValueError:
+            size_b = None
+
+    family_match = any(f in low for f in LIGHTWEIGHT_FAMILIES)
+    is_lightweight = False
+    if family_match and size_b is not None and 0.5 <= size_b <= 9.0:
+        is_lightweight = True
+    elif family_match and size_b is None and any(tag in low for tag in ("mini", "small", "tiny", "nano", "lite")):
+        is_lightweight = True
+
+    if is_lightweight:
+        return {
+            "id": mid,
+            "size_b": size_b,
+            "recommended_lightweight": True,
+            "badge": "轻量检索推荐",
+            "suggested_context_profile": "compact",
+        }
+    if size_b is not None and size_b >= 14.0:
+        return {
+            "id": mid,
+            "size_b": size_b,
+            "recommended_lightweight": False,
+            "badge": "大参数本地模型",
+            "suggested_context_profile": "standard",
+        }
+    return {
+        "id": mid,
+        "size_b": size_b,
+        "recommended_lightweight": False,
+        "badge": "",
+        "suggested_context_profile": "compact",
+    }
+
+
+def resolve_context_policy(settings: Dict[str, Any]) -> Dict[str, Any]:
+    """根据 context_profile 与当前模型档位解析生效的 top_k、max_context_chars 与紧凑提示标志。"""
+    raw_profile = str(settings.get("context_profile") or "auto").strip().lower()
+    if raw_profile not in CONTEXT_PROFILES:
+        raw_profile = "auto"
+
+    if raw_profile == "auto":
+        mode = str(settings.get("mode") or "local").lower()
+        model_info = classify_local_model(str(settings.get("model_name") or ""))
+        if mode == "local" and (model_info["size_b"] is None or model_info["size_b"] < 14.0):
+            effective = "compact"
+        else:
+            effective = "standard"
+    else:
+        effective = raw_profile
+
+    spec = CONTEXT_PROFILES[effective]
+    return {
+        "configured_profile": raw_profile,
+        "effective_profile": effective,
+        "top_k": int(spec["top_k"]),
+        "max_context_chars": int(spec["max_context_chars"]),
+        "compact_prompt": effective == "compact",
+    }
+
+
+def build_context_text(results: List[Dict[str, Any]], max_context_chars: int = 6000) -> str:
+    """按上限裁剪参考上下文，确保不超出本地小模型窗口同时保留清晰引用编号。"""
+    budget = max(400, int(max_context_chars))
+    parts: List[str] = []
+    used = 0
+    for i, r in enumerate(results, 1):
+        header = (
+            f"[{i}] 文件：{r.get('file_name', '')} | 位置：{r.get('location', '正文')} | 目录：{r.get('category', '')}\n"
+        )
+        body = str(r.get("content") or r.get("snippet") or "").strip()
+        sep_len = 7 if parts else 0
+        remain = budget - used - sep_len - len(header)
+        if remain < 80:
+            break
+        if len(body) > remain:
+            body = body[: max(40, remain - 1)].rstrip() + "…"
+        block = header + body
+        parts.append(block)
+        used += sep_len + len(block)
+    return "\n\n---\n\n".join(parts)
 
 
 def _infer_mode_and_provider(api_base: str, raw_mode: str = "", raw_provider: str = "") -> Tuple[str, str]:
@@ -323,6 +477,8 @@ def _infer_mode_and_provider(api_base: str, raw_mode: str = "", raw_provider: st
             provider = "ollama"
         elif "1234" in lower_base:
             provider = "lmstudio"
+        elif "8080" in lower_base and mode == "local":
+            provider = "llama_server"
         elif "deepseek.com" in lower_base:
             provider = "deepseek"
         elif "aliyuncs.com" in lower_base:
@@ -335,12 +491,14 @@ def _infer_mode_and_provider(api_base: str, raw_mode: str = "", raw_provider: st
             provider = "minimax"
         elif "siliconflow.cn" in lower_base:
             provider = "siliconflow"
+        elif "openrouter.ai" in lower_base:
+            provider = "open_gateway"
         elif "generativelanguage.googleapis.com" in lower_base:
             provider = "gemini"
         elif "openai.com" in lower_base:
             provider = "openai"
         else:
-            provider = "local_custom" if mode == "local" else "global_custom"
+            provider = "local_custom" if mode == "local" else "open_gateway"
 
     return mode, provider
 
@@ -356,6 +514,9 @@ def load_model_settings(cfg=None) -> Dict[str, Any]:
     strict_offline = cfg.getboolean("AI_MODEL", "strict_offline", fallback=False)
     prompt_preset = cfg.get("AI_MODEL", "prompt_preset", fallback="general").strip() or "general"
     custom_system_prompt = cfg.get("AI_MODEL", "custom_system_prompt", fallback="").strip()
+    context_profile = cfg.get("AI_MODEL", "context_profile", fallback="auto").strip().lower() or "auto"
+    if context_profile not in CONTEXT_PROFILES:
+        context_profile = "auto"
     timeout_sec = cfg.getfloat("AI_MODEL", "timeout_sec", fallback=90.0)
 
     mode, provider = _infer_mode_and_provider(api_base, raw_mode, raw_provider)
@@ -368,6 +529,7 @@ def load_model_settings(cfg=None) -> Dict[str, Any]:
         "strict_offline": strict_offline,
         "prompt_preset": prompt_preset if prompt_preset in PROMPT_PRESETS else "general",
         "custom_system_prompt": custom_system_prompt,
+        "context_profile": context_profile,
         "timeout_sec": timeout_sec,
     }
 
@@ -424,11 +586,11 @@ def compute_data_boundary(settings: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "level": "cloud_global",
         "color": "orange",
-        "label": "海外/外部云端",
-        "short_label": "海外云端",
+        "label": "海外/自定义云端",
+        "short_label": "海外/聚合云端",
         "strict_offline": False,
         "is_loopback": loopback,
-        "detail": "本地直搜完全离线；点击 AI 整理时命中片段将发往外部/海外云端，请注意数据合规。",
+        "detail": "本地直搜完全离线；点击 AI 整理时命中片段将发往外部/自定义聚合云端，请注意数据合规。",
     }
 
 
@@ -444,10 +606,13 @@ def get_public_model_config(cfg=None) -> Dict[str, Any]:
         "strict_offline": s["strict_offline"],
         "prompt_preset": s["prompt_preset"],
         "custom_system_prompt": s["custom_system_prompt"],
+        "context_profile": s["context_profile"],
+        "context_policy": resolve_context_policy(s),
         "timeout_sec": s["timeout_sec"],
         "boundary": compute_data_boundary(s),
         "presets": MODEL_PRESETS,
         "prompt_presets": list(PROMPT_PRESETS.values()),
+        "context_profiles": list(CONTEXT_PROFILES.values()),
     }
 
 
@@ -469,10 +634,12 @@ def save_model_settings(payload: Dict[str, Any], cfg_path=None) -> Dict[str, Any
         if "custom_system_prompt" in payload
         else current["custom_system_prompt"]
     )
+    context_profile = str(payload.get("context_profile") or current.get("context_profile") or "auto").strip().lower()
+    if context_profile not in CONTEXT_PROFILES:
+        context_profile = "auto"
     timeout_sec = float(payload.get("timeout_sec", current["timeout_sec"]) or 90.0)
     timeout_sec = max(10.0, min(timeout_sec, 600.0))
 
-    # API Key 处理：若前端未修改（传 None 或 "__KEEP__"），保留原 Key；传空字符串则清空
     raw_key = payload.get("api_key", "__KEEP__")
     if raw_key == "__KEEP__" or raw_key is None:
         api_key = current["api_key"]
@@ -496,19 +663,23 @@ def save_model_settings(payload: Dict[str, Any], cfg_path=None) -> Dict[str, Any
             "strict_offline": "true" if strict_offline else "false",
             "prompt_preset": prompt_preset,
             "custom_system_prompt": str(custom_system_prompt or "").strip(),
+            "context_profile": context_profile,
             "timeout_sec": str(int(timeout_sec)),
         },
     )
     return get_public_model_config(config_io.load_config(cfg_path))
 
 
-def get_effective_system_prompt(settings: Dict[str, Any]) -> str:
+def get_effective_system_prompt(settings: Dict[str, Any], compact: bool = False) -> str:
     preset_id = settings.get("prompt_preset", "general")
     if preset_id == "custom":
         custom = (settings.get("custom_system_prompt") or "").strip()
-        if custom:
-            return custom
-    return PROMPT_PRESETS.get(preset_id, PROMPT_PRESETS["general"])["prompt"]
+        base_prompt = custom or PROMPT_PRESETS["general"]["prompt"]
+    else:
+        base_prompt = PROMPT_PRESETS.get(preset_id, PROMPT_PRESETS["general"])["prompt"]
+    if compact:
+        return base_prompt + COMPACT_PROMPT_RULES
+    return base_prompt
 
 
 def validate_for_request(settings: Dict[str, Any]) -> Tuple[str, Dict[str, str]]:
@@ -531,7 +702,6 @@ def validate_for_request(settings: Dict[str, Any]) -> Tuple[str, Dict[str, str]]
     if api_key and not is_placeholder_key(api_key):
         headers["Authorization"] = f"Bearer {api_key}"
     elif mode == "local":
-        # 部分本机 OpenAI 兼容服务（如 Ollama/vLLM）允许无鉴权或任意 Bearer
         headers["Authorization"] = "Bearer local-no-key"
     return chat_url, headers
 
@@ -561,7 +731,6 @@ class _ThinkTagSplitter:
                     self.buf = self.buf[idx + len(self.OPEN_TAG) :]
                     self.in_think = True
                     continue
-                # 检查尾部是否可能是 <think> 的不完整前缀
                 keep = self._partial_suffix_len(self.buf, self.OPEN_TAG)
                 emit_len = len(self.buf) - keep
                 if emit_len > 0:
@@ -613,7 +782,6 @@ def parse_sse_lines(lines: Iterable[str]) -> Generator[Dict[str, Any], None, Non
         if line.startswith("data:"):
             payload_str = line[5:].strip()
         elif line.startswith("{"):
-            # 某些非标准错误响应直接返回 JSON 行
             payload_str = line
         else:
             continue
@@ -709,7 +877,7 @@ def stream_chat(
         if settings.get("mode") == "local":
             yield {
                 "type": "error",
-                "message": f"无法连接本机模型服务 ({chat_url})，请确认 Ollama / LM Studio 已启动。详情：{e}",
+                "message": f"无法连接本机模型服务 ({chat_url})，请确认 Ollama / LM Studio / llama-server 已启动。详情：{e}",
             }
         else:
             yield {"type": "error", "message": f"模型网络连接失败 ({chat_url})：{e}"}
@@ -722,48 +890,214 @@ def stream_chat(
             client.close()
 
 
+def _extract_models_from_payload(data: Any) -> List[str]:
+    models: List[str] = []
+    if isinstance(data, dict):
+        if isinstance(data.get("data"), list):
+            for item in data["data"]:
+                if isinstance(item, dict) and item.get("id"):
+                    models.append(str(item["id"]))
+        if isinstance(data.get("models"), list):
+            for item in data["models"]:
+                if isinstance(item, dict):
+                    mid = item.get("name") or item.get("model") or item.get("id")
+                    if mid:
+                        models.append(str(mid))
+    return sorted(set(models))
+
+
+def _probe_single_local_service(
+    ep: Dict[str, str],
+    strict_offline: bool = False,
+    timeout_sec: float = 1.2,
+) -> Dict[str, Any]:
+    api_base = str(ep.get("api_base") or "").strip().rstrip("/")
+    provider = str(ep.get("provider") or ep.get("id") or "local_custom").strip()
+    name = str(ep.get("name") or provider).strip()
+    models_url = normalize_models_url(api_base)
+    assert_network_allowed(models_url, strict_offline)
+
+    t0 = time.perf_counter()
+    found_ids: List[str] = []
+    available = False
+    last_err = ""
+
+    # 强制 trust_env=False 绕过系统代理，短超时不阻塞 UI
+    timeout = httpx.Timeout(connect=timeout_sec, read=timeout_sec, write=timeout_sec, pool=timeout_sec)
+    with httpx.Client(trust_env=False, timeout=timeout) as client:
+        try:
+            resp = client.get(models_url)
+            if resp.status_code < 400:
+                available = True
+                found_ids.extend(_extract_models_from_payload(resp.json()))
+            else:
+                last_err = f"HTTP {resp.status_code}"
+        except Exception as e:
+            last_err = str(e)
+
+        # 对 Ollama 额外探测 /api/tags（确保即便 /v1/models 未开或有差异也能拿到完整本地模型列表）
+        if provider == "ollama" or ":11434" in api_base:
+            try:
+                tags_url = _normalize_ollama_tags_url(api_base)
+                r_tags = client.get(tags_url)
+                if r_tags.status_code < 400:
+                    available = True
+                    found_ids.extend(_extract_models_from_payload(r_tags.json()))
+            except Exception as e:
+                if not last_err:
+                    last_err = str(e)
+
+    latency_ms = round((time.perf_counter() - t0) * 1000, 1)
+    unique_ids = sorted(set(found_ids))
+    detailed = [classify_local_model(mid) for mid in unique_ids]
+    detailed.sort(key=lambda x: (not x["recommended_lightweight"], x["id"]))
+
+    chat_base = api_base if api_base.endswith("/v1") else (f"{api_base}/v1" if urlparse(api_base).path in ("", "/") else api_base)
+    return {
+        "id": str(ep.get("id") or provider),
+        "name": name,
+        "provider": provider,
+        "api_base": chat_base,
+        "models_url": models_url,
+        "available": available,
+        "latency_ms": latency_ms,
+        "models": unique_ids,
+        "models_detail": detailed,
+        "error": "" if available else last_err,
+    }
+
+
+def discover_local_services(
+    endpoints: Optional[List[Any]] = None,
+    strict_offline: bool = False,
+    timeout_sec: float = 1.2,
+) -> Dict[str, Any]:
+    """并发探测本机多个常见推理服务（Ollama / LM Studio / llama-server 或自定义 endpoints）。"""
+    targets: List[Dict[str, str]] = []
+    if endpoints:
+        for idx, item in enumerate(endpoints, 1):
+            if isinstance(item, str) and item.strip():
+                url = item.strip()
+                _, prov = _infer_mode_and_provider(url, raw_mode="local")
+                targets.append({"id": f"custom_{idx}", "name": prov, "provider": prov, "api_base": url})
+            elif isinstance(item, dict) and str(item.get("api_base") or "").strip():
+                url = str(item["api_base"]).strip()
+                prov = str(item.get("provider") or _infer_mode_and_provider(url, raw_mode="local")[1])
+                targets.append(
+                    {
+                        "id": str(item.get("id") or f"ep_{idx}"),
+                        "name": str(item.get("name") or prov),
+                        "provider": prov,
+                        "api_base": url,
+                    }
+                )
+    else:
+        targets = list(DEFAULT_LOCAL_DISCOVERY_ENDPOINTS)
+
+    # 先校验全部目标的 strict_offline 权限
+    for ep in targets:
+        assert_network_allowed(normalize_models_url(ep["api_base"]), strict_offline)
+
+    t0 = time.perf_counter()
+    results_map: Dict[int, Dict[str, Any]] = {}
+    with ThreadPoolExecutor(max_workers=min(6, max(1, len(targets)))) as pool:
+        futs = {
+            pool.submit(_probe_single_local_service, ep, strict_offline, timeout_sec): i
+            for i, ep in enumerate(targets)
+        }
+        for fut in as_completed(futs):
+            idx = futs[fut]
+            try:
+                results_map[idx] = fut.result()
+            except Exception as e:
+                ep = targets[idx]
+                results_map[idx] = {
+                    "id": ep["id"],
+                    "name": ep["name"],
+                    "provider": ep["provider"],
+                    "api_base": ep["api_base"],
+                    "available": False,
+                    "latency_ms": 0.0,
+                    "models": [],
+                    "models_detail": [],
+                    "error": str(e),
+                }
+
+    services = [results_map[i] for i in range(len(targets))]
+    all_models: List[str] = []
+    recommended: List[Dict[str, Any]] = []
+    online_count = 0
+    for svc in services:
+        if svc["available"]:
+            online_count += 1
+        for m in svc["models_detail"]:
+            all_models.append(m["id"])
+            if m["recommended_lightweight"]:
+                recommended.append(
+                    {
+                        "service": svc["name"],
+                        "provider": svc["provider"],
+                        "api_base": svc["api_base"],
+                        **m,
+                    }
+                )
+
+    total_ms = round((time.perf_counter() - t0) * 1000, 1)
+    unique_models = sorted(set(all_models))
+    return {
+        "ok": online_count > 0,
+        "online_services": online_count,
+        "services": services,
+        "models": unique_models,
+        "recommended_lightweight": recommended,
+        "latency_ms": total_ms,
+        "message": (
+            f"探测到 {online_count} 个在线本地服务、共 {len(unique_models)} 个模型（耗时 {total_ms} ms）"
+            if online_count > 0
+            else f"未检测到正在运行的本地推理服务（已探测 {len(services)} 个端口，耗时 {total_ms} ms）"
+        ),
+    }
+
+
 def discover_local_models(
     api_base: str,
     strict_offline: bool = False,
     client: Optional[httpx.Client] = None,
 ) -> Dict[str, Any]:
-    """探测本机 /v1/models（兼容 OpenAI 与 Ollama 格式）。"""
+    """向后兼容单端点探测入口（支持单元测试传入 mock client）。"""
     models_url = normalize_models_url(api_base)
     assert_network_allowed(models_url, strict_offline)
 
-    own_client = client is None
-    if own_client:
-        client = build_httpx_client(models_url, timeout_sec=8.0, is_local=True)
+    if client is None:
+        _, prov = _infer_mode_and_provider(api_base, raw_mode="local")
+        svc = _probe_single_local_service(
+            {"id": prov, "name": prov, "provider": prov, "api_base": api_base},
+            strict_offline=strict_offline,
+            timeout_sec=2.0,
+        )
+        return {
+            "ok": svc["available"],
+            "url": svc["models_url"],
+            "models": svc["models"],
+            "models_detail": svc["models_detail"],
+            "latency_ms": svc["latency_ms"],
+            "message": f"探测到 {len(svc['models'])} 个可用模型"
+            if svc["available"] and svc["models"]
+            else ("端点在线，但未返回模型列表" if svc["available"] else f"无法连接本机模型端点 ({svc['models_url']})：{svc['error']}"),
+        }
 
     t0 = time.perf_counter()
     try:
         resp = client.get(models_url)
         latency_ms = round((time.perf_counter() - t0) * 1000, 1)
         if resp.status_code >= 400:
-            return {
-                "ok": False,
-                "url": models_url,
-                "models": [],
-                "latency_ms": latency_ms,
-                "message": f"探测失败 (HTTP {resp.status_code})",
-            }
-        data = resp.json()
-        models: List[str] = []
-        if isinstance(data, dict):
-            if isinstance(data.get("data"), list):
-                for item in data["data"]:
-                    if isinstance(item, dict) and item.get("id"):
-                        models.append(str(item["id"]))
-            elif isinstance(data.get("models"), list):
-                for item in data["models"]:
-                    if isinstance(item, dict):
-                        mid = item.get("name") or item.get("model") or item.get("id")
-                        if mid:
-                            models.append(str(mid))
+            return {"ok": False, "url": models_url, "models": [], "models_detail": [], "latency_ms": latency_ms, "message": f"探测失败 (HTTP {resp.status_code})"}
+        models = _extract_models_from_payload(resp.json())
         return {
             "ok": True,
             "url": models_url,
-            "models": sorted(set(models)),
+            "models": models,
+            "models_detail": [classify_local_model(m) for m in models],
             "latency_ms": latency_ms,
             "message": f"探测到 {len(models)} 个可用模型" if models else "端点在线，但未返回模型列表",
         }
@@ -772,12 +1106,10 @@ def discover_local_models(
             "ok": False,
             "url": models_url,
             "models": [],
+            "models_detail": [],
             "latency_ms": round((time.perf_counter() - t0) * 1000, 1),
             "message": f"无法连接本机模型端点 ({models_url})：{e}",
         }
-    finally:
-        if own_client and client is not None:
-            client.close()
 
 
 def test_connection(

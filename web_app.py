@@ -5,6 +5,7 @@ import json
 import os
 import signal
 import sqlite3
+import sys
 import tempfile
 import threading
 import time
@@ -226,11 +227,97 @@ async def save_model_config_api(req: Request):
     try:
         payload = await req.json()
         updated = model_adapter.save_model_settings(payload, get_config_file())
+        # 同步更新当前活跃模型档位，保持多档位池与 config.ini 一致
+        try:
+            active = notes_store.get_active_model_profile(include_secret=False, strict_offline=updated["strict_offline"])
+            notes_store.upsert_model_profile(
+                {
+                    "id": active["id"] if active else "",
+                    "name": payload.get("profile_name") or (active["name"] if active else ""),
+                    "mode": updated["mode"],
+                    "provider": updated["provider"],
+                    "api_base": updated["api_base"],
+                    "api_key": payload.get("api_key", "__KEEP__"),
+                    "model_name": updated["model_name"],
+                    "context_profile": updated.get("context_profile", "auto"),
+                    "is_active": True,
+                },
+                strict_offline=updated["strict_offline"],
+            )
+        except Exception:
+            pass
         return {"status": "ok", "message": "模型与隐私配置已保存", "config": updated}
     except (model_adapter.ModelConfigError, ValueError) as e:
         return JSONResponse({"status": "error", "message": str(e)}, status_code=400)
     except Exception as e:
         return JSONResponse({"status": "error", "message": f"保存配置失败：{e}"}, status_code=500)
+
+
+@app.get("/api/model_profiles")
+def list_model_profiles_api():
+    cfg = config_io.load_config(ensure_config_exists())
+    settings = model_adapter.load_model_settings(cfg)
+    profiles = notes_store.list_model_profiles(include_secret=False, strict_offline=settings["strict_offline"])
+    active = next((p for p in profiles if p["is_active"]), profiles[0] if profiles else None)
+    return {
+        "profiles": profiles,
+        "active_profile": active,
+        "strict_offline": settings["strict_offline"],
+        "presets": model_adapter.MODEL_PRESETS,
+        "context_profiles": list(model_adapter.CONTEXT_PROFILES.values()),
+    }
+
+
+@app.post("/api/model_profiles")
+async def upsert_model_profile_api(req: Request):
+    try:
+        payload = await req.json()
+        cfg = config_io.load_config(ensure_config_exists())
+        cur = model_adapter.load_model_settings(cfg)
+        strict_offline = bool(payload["strict_offline"]) if "strict_offline" in payload else cur["strict_offline"]
+        prof = notes_store.upsert_model_profile(payload, strict_offline=strict_offline)
+        if payload.get("activate") or prof.get("is_active"):
+            prof = notes_store.activate_model_profile(prof["id"], cfg_path=get_config_file()) or prof
+            if "strict_offline" in payload or "prompt_preset" in payload or "custom_system_prompt" in payload:
+                model_adapter.save_model_settings(
+                    {
+                        "strict_offline": strict_offline,
+                        "prompt_preset": payload.get("prompt_preset", cur["prompt_preset"]),
+                        "custom_system_prompt": payload.get("custom_system_prompt", cur["custom_system_prompt"]),
+                    },
+                    get_config_file(),
+                )
+        updated_cfg = model_adapter.get_public_model_config(config_io.load_config(get_config_file()))
+        return {"status": "ok", "message": f"模型档位「{prof['name']}」已保存", "profile": prof, "config": updated_cfg}
+    except (model_adapter.ModelConfigError, ValueError) as e:
+        return JSONResponse({"status": "error", "message": str(e)}, status_code=400)
+    except Exception as e:
+        return JSONResponse({"status": "error", "message": f"保存模型档位失败：{e}"}, status_code=500)
+
+
+@app.post("/api/model_profiles/{profile_id}/activate")
+def activate_model_profile_api(profile_id: str):
+    prof = notes_store.activate_model_profile(profile_id, cfg_path=get_config_file())
+    if prof is None:
+        return JSONResponse({"status": "error", "message": "未找到该模型档位"}, status_code=404)
+    updated_cfg = model_adapter.get_public_model_config(config_io.load_config(get_config_file()))
+    return {
+        "status": "ok",
+        "message": f"已切换至模型档位：{prof['name']}",
+        "profile": prof,
+        "config": updated_cfg,
+        "boundary": updated_cfg["boundary"],
+    }
+
+
+@app.delete("/api/model_profiles/{profile_id}")
+def delete_model_profile_api(profile_id: str):
+    if not notes_store.delete_model_profile(profile_id):
+        return JSONResponse({"status": "error", "message": "未找到该模型档位"}, status_code=404)
+    active = notes_store.get_active_model_profile(include_secret=False)
+    if active:
+        notes_store.activate_model_profile(active["id"], cfg_path=get_config_file())
+    return {"status": "ok", "message": "已删除模型档位"}
 
 
 @app.post("/api/models/test")
@@ -242,7 +329,7 @@ async def test_model_connection_api(req: Request):
 
     stored = model_adapter.load_model_settings(config_io.load_config(ensure_config_exists()))
     merged = dict(stored)
-    for k in ("mode", "provider", "api_base", "model_name", "timeout_sec"):
+    for k in ("mode", "provider", "api_base", "model_name", "timeout_sec", "context_profile"):
         if k in payload and payload[k] is not None and str(payload[k]).strip() != "":
             merged[k] = payload[k]
     if "strict_offline" in payload:
@@ -254,6 +341,16 @@ async def test_model_connection_api(req: Request):
     return res
 
 
+@app.get("/api/models/local_discover")
+def discover_local_models_get_api():
+    stored = model_adapter.load_model_settings(config_io.load_config(ensure_config_exists()))
+    strict_offline = bool(stored.get("strict_offline", False))
+    try:
+        return model_adapter.discover_local_services(endpoints=None, strict_offline=strict_offline)
+    except (model_adapter.StrictOfflineBlockedError, model_adapter.ModelConfigError) as e:
+        return JSONResponse({"ok": False, "models": [], "services": [], "message": str(e)}, status_code=403)
+
+
 @app.post("/api/models/local_discover")
 async def discover_local_models_api(req: Request):
     try:
@@ -261,12 +358,69 @@ async def discover_local_models_api(req: Request):
     except Exception:
         payload = {}
     stored = model_adapter.load_model_settings(config_io.load_config(ensure_config_exists()))
-    api_base = (payload.get("api_base") or stored.get("api_base") or "http://127.0.0.1:11434/v1").strip()
     strict_offline = bool(payload.get("strict_offline", stored.get("strict_offline", False)))
+    endpoints = payload.get("endpoints")
+    single_base = str(payload.get("api_base") or "").strip()
+    timeout_sec = float(payload.get("timeout_sec") or 1.2)
+    timeout_sec = max(0.3, min(timeout_sec, 5.0))
+
     try:
-        return model_adapter.discover_local_models(api_base, strict_offline=strict_offline)
+        if isinstance(endpoints, list) and endpoints:
+            return model_adapter.discover_local_services(
+                endpoints=endpoints,
+                strict_offline=strict_offline,
+                timeout_sec=timeout_sec,
+            )
+        if single_base and not payload.get("scan_all"):
+            return model_adapter.discover_local_services(
+                endpoints=[single_base],
+                strict_offline=strict_offline,
+                timeout_sec=timeout_sec,
+            )
+        return model_adapter.discover_local_services(
+            endpoints=None,
+            strict_offline=strict_offline,
+            timeout_sec=timeout_sec,
+        )
     except (model_adapter.StrictOfflineBlockedError, model_adapter.ModelConfigError) as e:
-        return JSONResponse({"ok": False, "models": [], "message": str(e)}, status_code=403)
+        return JSONResponse({"ok": False, "models": [], "services": [], "message": str(e)}, status_code=403)
+
+
+@app.get("/api/mcp/config")
+def get_mcp_config_api():
+    """生成可直接复制到外部 AI 宿主的脱敏标准本地 MCP 配置 JSON（绝不包含任何 API Key）。"""
+    import mcp_server
+
+    venv_py = APP_DIR / ".venv" / ("Scripts/python.exe" if sys.platform.startswith("win") else "bin/python")
+    python_cmd = str(venv_py) if venv_py.exists() else sys.executable
+    mcp_script = str((APP_DIR / "mcp_server.py").resolve())
+    data_dir = str(get_data_dir())
+
+    client_config = {
+        "mcpServers": {
+            "starsky-knowledge-brain": {
+                "command": python_cmd,
+                "args": [mcp_script],
+                "env": {
+                    "STARSKY_DATA_DIR": data_dir,
+                },
+            }
+        }
+    }
+    return {
+        "server_name": mcp_server.SERVER_NAME,
+        "protocol_version": mcp_server.PROTOCOL_VERSION,
+        "transport": "stdio",
+        "command": python_cmd,
+        "script_path": mcp_script,
+        "data_dir": data_dir,
+        "tools": [
+            {"name": t["name"], "description": t["description"]}
+            for t in mcp_server.MCP_TOOLS
+        ],
+        "client_config": client_config,
+        "client_config_json": json.dumps(client_config, ensure_ascii=False, indent=2),
+    }
 
 
 @app.post("/api/search")
@@ -302,6 +456,9 @@ async def ask_stream_api(req: Request):
     scope_paths = body.get("scope_paths") or []
     selected_chunks = body.get("selected_chunks") or None
     top_k = body.get("top_k")
+    pipeline_mode = str(body.get("pipeline_mode") or "single")
+    local_profile_id = body.get("local_profile_id")
+    cloud_profile_id = body.get("cloud_profile_id")
     if not isinstance(scope_paths, list):
         scope_paths = []
 
@@ -324,7 +481,15 @@ async def ask_stream_api(req: Request):
             pass
 
     return StreamingResponse(
-        engine.ask_stream(q, top_k=top_k, scope_paths=scope_paths, selected_chunks=selected_chunks),
+        engine.ask_stream(
+            q,
+            top_k=top_k,
+            scope_paths=scope_paths,
+            selected_chunks=selected_chunks,
+            pipeline_mode=pipeline_mode,
+            local_profile_id=local_profile_id,
+            cloud_profile_id=cloud_profile_id,
+        ),
         media_type="application/x-ndjson",
     )
 

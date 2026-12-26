@@ -166,6 +166,20 @@ def _connect(db_path: Optional[Path] = None) -> sqlite3.Connection:
         );
         CREATE INDEX IF NOT EXISTS idx_history_created ON search_history(created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_history_starred ON search_history(starred DESC, created_at DESC);
+
+        CREATE TABLE IF NOT EXISTS model_profiles (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            mode TEXT NOT NULL DEFAULT 'local',
+            provider TEXT NOT NULL DEFAULT 'ollama',
+            api_base TEXT NOT NULL,
+            api_key TEXT NOT NULL DEFAULT '',
+            model_name TEXT NOT NULL,
+            context_profile TEXT NOT NULL DEFAULT 'auto',
+            is_active INTEGER NOT NULL DEFAULT 0,
+            updated_at REAL NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_profiles_active ON model_profiles(is_active DESC, updated_at DESC);
         """
     )
     conn.commit()
@@ -518,5 +532,275 @@ def clear_search_history(keep_starred: bool = False, db_path: Optional[Path] = N
             else:
                 cur = conn.execute("DELETE FROM search_history")
             return cur.rowcount
+    finally:
+        conn.close()
+
+
+# ==============================================================================
+# 多档位模型池 (model_profiles) — 严格脱敏，支持快速切换与协作路由
+# ==============================================================================
+
+
+def _row_to_profile(row: sqlite3.Row, include_secret: bool = False, strict_offline: bool = False) -> Dict[str, Any]:
+    import model_adapter
+
+    raw_key = row["api_key"] or ""
+    settings_preview = {
+        "mode": row["mode"],
+        "provider": row["provider"],
+        "api_base": row["api_base"],
+        "model_name": row["model_name"],
+        "context_profile": row["context_profile"] or "auto",
+        "strict_offline": strict_offline,
+    }
+    item: Dict[str, Any] = {
+        "id": row["id"],
+        "name": row["name"],
+        "mode": row["mode"],
+        "provider": row["provider"],
+        "api_base": row["api_base"],
+        "api_key_masked": model_adapter.mask_api_key(raw_key),
+        "has_api_key": not model_adapter.is_placeholder_key(raw_key),
+        "model_name": row["model_name"],
+        "context_profile": row["context_profile"] or "auto",
+        "context_policy": model_adapter.resolve_context_policy(settings_preview),
+        "boundary": model_adapter.compute_data_boundary(settings_preview),
+        "is_active": bool(row["is_active"]),
+        "updated_at": float(row["updated_at"]),
+    }
+    if include_secret:
+        item["api_key"] = raw_key
+    return item
+
+
+def ensure_default_profile_from_config(cfg=None, db_path: Optional[Path] = None) -> None:
+    """若 model_profiles 表为空，从当前 config.ini 种子化首个活跃档位，确保无缝升级。"""
+    import model_adapter
+
+    conn = _connect(db_path)
+    try:
+        cnt = int(conn.execute("SELECT COUNT(*) FROM model_profiles").fetchone()[0])
+        if cnt > 0:
+            return
+        s = model_adapter.load_model_settings(cfg)
+        preset = model_adapter.PRESET_MAP.get(s["provider"], {})
+        default_name = f"{preset.get('name', s['provider'])} · {s['model_name']}"[:60]
+        pid = uuid.uuid4().hex[:12]
+        with conn:
+            conn.execute(
+                """
+                INSERT INTO model_profiles
+                    (id, name, mode, provider, api_base, api_key, model_name, context_profile, is_active, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+                """,
+                (
+                    pid,
+                    default_name,
+                    s["mode"],
+                    s["provider"],
+                    s["api_base"],
+                    s["api_key"],
+                    s["model_name"],
+                    s.get("context_profile", "auto"),
+                    time.time(),
+                ),
+            )
+    finally:
+        conn.close()
+
+
+def list_model_profiles(
+    include_secret: bool = False,
+    strict_offline: bool = False,
+    db_path: Optional[Path] = None,
+) -> List[Dict[str, Any]]:
+    ensure_default_profile_from_config(db_path=db_path)
+    conn = _connect(db_path)
+    try:
+        rows = conn.execute("SELECT * FROM model_profiles ORDER BY is_active DESC, updated_at DESC").fetchall()
+        return [_row_to_profile(r, include_secret=include_secret, strict_offline=strict_offline) for r in rows]
+    finally:
+        conn.close()
+
+
+def get_model_profile(
+    profile_id: str,
+    include_secret: bool = False,
+    strict_offline: bool = False,
+    db_path: Optional[Path] = None,
+) -> Optional[Dict[str, Any]]:
+    conn = _connect(db_path)
+    try:
+        row = conn.execute("SELECT * FROM model_profiles WHERE id = ?", (profile_id,)).fetchone()
+        return _row_to_profile(row, include_secret=include_secret, strict_offline=strict_offline) if row else None
+    finally:
+        conn.close()
+
+
+def get_active_model_profile(
+    include_secret: bool = False,
+    strict_offline: bool = False,
+    db_path: Optional[Path] = None,
+) -> Optional[Dict[str, Any]]:
+    ensure_default_profile_from_config(db_path=db_path)
+    conn = _connect(db_path)
+    try:
+        row = conn.execute("SELECT * FROM model_profiles ORDER BY is_active DESC, updated_at DESC LIMIT 1").fetchone()
+        return _row_to_profile(row, include_secret=include_secret, strict_offline=strict_offline) if row else None
+    finally:
+        conn.close()
+
+
+def upsert_model_profile(
+    payload: Dict[str, Any],
+    strict_offline: bool = False,
+    db_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    import model_adapter
+
+    mode = str(payload.get("mode") or "local").strip().lower()
+    if mode not in {"local", "cloud_cn", "cloud_global"}:
+        raise ValueError(f"不支持的模型模式：{mode}")
+    provider = str(payload.get("provider") or ("ollama" if mode == "local" else "open_gateway")).strip().lower()
+    api_base = str(payload.get("api_base") or "").strip()
+    model_name = str(payload.get("model_name") or "").strip()
+    if not api_base:
+        raise ValueError("接口地址 (api_base) 不能为空")
+    if not model_name:
+        raise ValueError("模型名称 (model_name) 不能为空")
+
+    context_profile = str(payload.get("context_profile") or "auto").strip().lower()
+    if context_profile not in model_adapter.CONTEXT_PROFILES:
+        context_profile = "auto"
+
+    name = str(payload.get("name") or "").strip()[:80]
+    if not name:
+        preset_name = model_adapter.PRESET_MAP.get(provider, {}).get("name", provider)
+        name = f"{preset_name} · {model_name}"[:80]
+
+    pid = str(payload.get("id") or "").strip()
+    if not pid:
+        ensure_default_profile_from_config(db_path=db_path)
+    now = time.time()
+
+    conn = _connect(db_path)
+    try:
+        existing = conn.execute("SELECT * FROM model_profiles WHERE id = ?", (pid,)).fetchone() if pid else None
+        raw_key = payload.get("api_key", "__KEEP__")
+        if existing:
+            if raw_key in (None, "__KEEP__"):
+                api_key = existing["api_key"] or ""
+            else:
+                api_key = str(raw_key).strip()
+            set_active = bool(payload.get("is_active", existing["is_active"]))
+            with conn:
+                if set_active:
+                    conn.execute("UPDATE model_profiles SET is_active = 0")
+                conn.execute(
+                    """
+                    UPDATE model_profiles
+                    SET name = ?, mode = ?, provider = ?, api_base = ?, api_key = ?,
+                        model_name = ?, context_profile = ?, is_active = ?, updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (
+                        name,
+                        mode,
+                        provider,
+                        api_base,
+                        api_key,
+                        model_name,
+                        context_profile,
+                        1 if set_active else 0,
+                        now,
+                        pid,
+                    ),
+                )
+        else:
+            pid = pid or uuid.uuid4().hex[:12]
+            api_key = "" if raw_key in (None, "__KEEP__") else str(raw_key).strip()
+            cnt = int(conn.execute("SELECT COUNT(*) FROM model_profiles").fetchone()[0])
+            set_active = bool(payload.get("is_active", cnt == 0))
+            with conn:
+                if set_active:
+                    conn.execute("UPDATE model_profiles SET is_active = 0")
+                conn.execute(
+                    """
+                    INSERT INTO model_profiles
+                        (id, name, mode, provider, api_base, api_key, model_name, context_profile, is_active, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        pid,
+                        name,
+                        mode,
+                        provider,
+                        api_base,
+                        api_key,
+                        model_name,
+                        context_profile,
+                        1 if set_active else 0,
+                        now,
+                    ),
+                )
+        row = conn.execute("SELECT * FROM model_profiles WHERE id = ?", (pid,)).fetchone()
+        return _row_to_profile(row, include_secret=False, strict_offline=strict_offline)
+    finally:
+        conn.close()
+
+
+def activate_model_profile(
+    profile_id: str,
+    cfg_path=None,
+    db_path: Optional[Path] = None,
+) -> Optional[Dict[str, Any]]:
+    """切换活跃模型档位，并同步持久化到 config.ini [AI_MODEL]。"""
+    import config_io
+    import model_adapter
+
+    conn = _connect(db_path)
+    try:
+        row = conn.execute("SELECT * FROM model_profiles WHERE id = ?", (profile_id,)).fetchone()
+        if not row:
+            return None
+        with conn:
+            conn.execute("UPDATE model_profiles SET is_active = 0")
+            conn.execute("UPDATE model_profiles SET is_active = 1, updated_at = ? WHERE id = ?", (time.time(), profile_id))
+        updated = conn.execute("SELECT * FROM model_profiles WHERE id = ?", (profile_id,)).fetchone()
+    finally:
+        conn.close()
+
+    cur_cfg = model_adapter.load_model_settings(config_io.load_config(cfg_path))
+    model_adapter.save_model_settings(
+        {
+            "mode": updated["mode"],
+            "provider": updated["provider"],
+            "api_base": updated["api_base"],
+            "api_key": updated["api_key"] or "",
+            "model_name": updated["model_name"],
+            "context_profile": updated["context_profile"] or "auto",
+            "strict_offline": cur_cfg["strict_offline"],
+            "prompt_preset": cur_cfg["prompt_preset"],
+            "custom_system_prompt": cur_cfg["custom_system_prompt"],
+        },
+        cfg_path=cfg_path,
+    )
+    return _row_to_profile(updated, include_secret=False, strict_offline=cur_cfg["strict_offline"])
+
+
+def delete_model_profile(profile_id: str, db_path: Optional[Path] = None) -> bool:
+    conn = _connect(db_path)
+    try:
+        row = conn.execute("SELECT is_active FROM model_profiles WHERE id = ?", (profile_id,)).fetchone()
+        if not row:
+            return False
+        was_active = bool(row["is_active"])
+        with conn:
+            conn.execute("DELETE FROM model_profiles WHERE id = ?", (profile_id,))
+            if was_active:
+                nxt = conn.execute("SELECT id FROM model_profiles ORDER BY updated_at DESC LIMIT 1").fetchone()
+                if nxt:
+                    conn.execute("UPDATE model_profiles SET is_active = 1 WHERE id = ?", (nxt["id"],))
+        return True
     finally:
         conn.close()

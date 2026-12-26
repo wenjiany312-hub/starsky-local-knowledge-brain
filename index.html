@@ -449,6 +449,123 @@
       white-space: nowrap;
     }
     .model-pill:hover { border-color: var(--border-strong); color: var(--ink); }
+    .model-switcher-wrap { position: relative; }
+    .model-dropdown {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      width: 286px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      box-shadow: var(--shadow-lg);
+      padding: 6px;
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+      z-index: 85;
+    }
+    .model-dropdown.visible { display: flex; }
+    .model-dd-item {
+      text-align: left;
+      padding: 8px 10px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--ink);
+    }
+    .model-dd-item:hover { background: var(--bg-hover); }
+    .model-dd-item.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    .model-dd-sub { font-size: 11px; color: var(--ink-muted); font-weight: 400; display: block; }
+    .dot-sm { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .dot-sm.green { background: #16a34a; }
+    .dot-sm.blue { background: #2563eb; }
+    .dot-sm.orange { background: #ea580c; }
+
+    .settings-tabs {
+      display: flex;
+      gap: 6px;
+      padding: 10px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-subtle);
+    }
+    .settings-tab {
+      padding: 6px 13px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+    }
+    .settings-tab.active { background: var(--bg-surface); color: var(--accent); box-shadow: var(--shadow-sm); }
+    .settings-pane { display: none; flex-direction: column; gap: 13px; }
+    .settings-pane.active { display: flex; }
+    .profile-list { display: flex; flex-direction: column; gap: 6px; max-height: 150px; overflow-y: auto; }
+    .profile-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--bg-subtle);
+      font-size: 12.5px;
+    }
+    .profile-row.active { border-color: var(--accent); background: var(--accent-soft); }
+    .discover-service-box {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 11px;
+      background: var(--bg-subtle);
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .lightweight-tag {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--green-bg);
+      color: var(--green-ink);
+      border: 1px solid var(--green-border);
+      margin-left: 4px;
+    }
+    .mcp-code-box {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.55;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 12px;
+      overflow-x: auto;
+      white-space: pre;
+      max-height: 220px;
+    }
+    .mcp-tool-card {
+      padding: 8px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      font-size: 12px;
+    }
+    .mcp-tool-card code { color: var(--accent); font-weight: 650; }
+    .stage-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 11.5px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
     .drawer-toggle-btn {
       height: 30px;
       padding: 0 10px;
@@ -1523,9 +1640,13 @@
         <span class="boundary-dot"></span>
         <span id="boundaryText">纯本地离线</span>
       </button>
-      <button type="button" class="model-pill" id="btnModelPill" title="点击切换或配置模型">
-        <span id="activeModelLabel">本地直搜就绪</span>
-      </button>
+      <div class="model-switcher-wrap">
+        <button type="button" class="model-pill" id="btnModelPill" title="点击快速切换模型档位">
+          <span id="activeModelLabel">本地直搜就绪</span>
+          <span style="font-size:10px;opacity:0.7">▾</span>
+        </button>
+        <div class="model-dropdown" id="modelSwitcherDropdown" role="menu"></div>
+      </div>
       <button type="button" class="icon-btn" id="btnOpenSettings" title="模型与隐私设置" aria-label="设置">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
@@ -1661,7 +1782,11 @@
             <span>场景预设：<strong id="activePromptPresetLabel">通用 · 本地知识检索整理助手</strong></span>
             <span class="meta-tag" id="aiScopeSummary">范围：全部已入库文档</span>
           </div>
-          <div style="display:flex;gap:6px">
+          <div style="display:flex;gap:6px;align-items:center">
+            <select class="field-select" id="aiPipelineSelect" style="width:auto;height:26px;padding:0 8px;font-size:11.5px" title="选择单模型直出或两段式本地提炼+强模型成稿">
+              <option value="single">⚡ 单模型整理</option>
+              <option value="local_then_cloud">🔀 本地提炼 → 强模型成稿</option>
+            </select>
             <button type="button" class="btn btn-xs" id="btnNewChat">＋ 新对话</button>
             <button type="button" class="btn btn-xs" id="btnClearHistory">清空历史</button>
           </div>
@@ -1786,78 +1911,144 @@
     <button type="button" class="ctx-item" data-action="ai_only">✨ AI 整理此文档</button>
   </div>
 
-  <!-- 模型与隐私设置 Modal -->
+  <!-- 模型与隐私 / MCP / 知识源 设置 Modal (3 Tab) -->
   <div class="modal-backdrop" id="settingsModal">
-    <div class="modal">
+    <div class="modal" style="max-width:650px">
       <div class="modal-head">
-        <h2>模型适配与数据边界设置</h2>
+        <h2>设置中心 · 模型档位 / MCP 接入 / 系统</h2>
         <button type="button" class="icon-btn" data-close-modal="settingsModal">✕</button>
       </div>
-      <div class="modal-body">
-        <div class="form-group">
-          <span class="form-label">模型运行模式 <span class="form-hint">直搜始终纯本地，AI 整理按此模式调用</span></span>
-          <div class="seg-3" id="modeSegGroup">
-            <button type="button" class="seg-btn" data-mode-val="local">🟢 本地小模型</button>
-            <button type="button" class="seg-btn" data-mode-val="cloud_cn">🔵 国产云端</button>
-            <button type="button" class="seg-btn" data-mode-val="cloud_global">🟠 海外/其他云端</button>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="cfgProvider">常用服务预设</label>
-          <select class="field-select" id="cfgProvider"></select>
-          <span class="form-hint" id="cfgProviderNote"></span>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="cfgApiBase">接口地址 (API Base URL) <span class="form-hint">自动规范化 /v1 与 /chat/completions</span></label>
-          <input type="text" class="field-input" id="cfgApiBase" placeholder="http://127.0.0.1:11434/v1">
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="cfgApiKey">
-            <span>API Key</span>
-            <span class="form-hint" id="cfgKeyHint">本地模式可留空</span>
-          </label>
-          <div style="display:flex;gap:6px">
-            <input type="password" class="field-input" id="cfgApiKey" placeholder="留空表示保持原有密钥或无密钥">
-            <button type="button" class="btn btn-sm" id="btnToggleKeyVis">显示</button>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="cfgModelName">
-            <span>模型名称</span>
-            <button type="button" class="link-btn" id="btnDiscoverLocal">🔍 探测本机模型 (/v1/models)</button>
-          </label>
-          <input type="text" class="field-input" id="cfgModelName" placeholder="如 qwen2.5:7b / deepseek-chat">
-          <div class="discover-chips" id="discoverModelChips"></div>
-        </div>
-
-        <div class="switch-row">
-          <div>
-            <div style="font-size:13px;font-weight:650">🛡️ 严格离线防出境模式 (strict_offline)</div>
-            <div class="form-hint">开启后，后端代码层硬拦截一切非本机回环地址的模型请求，彻底杜绝数据外发。</div>
-          </div>
-          <input type="checkbox" class="switch-input" id="cfgStrictOffline">
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="cfgPromptPreset">AI 整理场景提示词预设</label>
-          <select class="field-select" id="cfgPromptPreset"></select>
-        </div>
-
-        <div class="form-group" id="customPromptGroup" style="display:none">
-          <label class="form-label" for="cfgCustomPrompt">自定义系统提示词</label>
-          <textarea class="field-textarea" id="cfgCustomPrompt" rows="3" placeholder="输入你希望 AI 遵守的角色与输出格式..."></textarea>
-        </div>
-
-        <div class="test-result-box" id="testResultBox"></div>
+      <div class="settings-tabs" role="tablist">
+        <button type="button" class="settings-tab active" data-settings-tab="models" id="settingsTabModels">🤖 模型与档位</button>
+        <button type="button" class="settings-tab" data-settings-tab="mcp" id="settingsTabMcp">🔌 MCP 接入</button>
+        <button type="button" class="settings-tab" data-settings-tab="system" id="settingsTabSystem">📁 知识源与系统</button>
       </div>
-      <div class="modal-foot">
+      <div class="modal-body">
+        <!-- Tab 1: 模型与档位 -->
+        <div class="settings-pane active" id="settingsPaneModels">
+          <div class="form-group">
+            <div class="form-label">
+              <span>已保存模型档位（支持一键切换与多档位协作）</span>
+              <button type="button" class="link-btn" id="btnNewProfile">＋ 新建档位</button>
+            </div>
+            <div class="profile-list" id="settingsProfileList"></div>
+          </div>
+
+          <input type="hidden" id="cfgProfileId">
+
+          <div class="form-group">
+            <div class="form-label">
+              <span>本机轻量模型一键探测（Ollama / LM Studio / llama-server）</span>
+              <button type="button" class="btn btn-xs" id="btnDiscoverLocal">🔍 一键探测本机模型</button>
+            </div>
+            <div id="discoverModelChips" style="display:flex;flex-direction:column;gap:6px"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="cfgProfileName">档位显示名称</label>
+            <input type="text" class="field-input" id="cfgProfileName" placeholder="如：本机 Qwen2.5-3B 轻量档 / DeepSeek 强模型档">
+          </div>
+
+          <div class="form-group">
+            <span class="form-label">模型运行模式 <span class="form-hint">直搜始终纯本地，AI 整理按此模式调用</span></span>
+            <div class="seg-3" id="modeSegGroup">
+              <button type="button" class="seg-btn" data-mode-val="local">🟢 本地小模型</button>
+              <button type="button" class="seg-btn" data-mode-val="cloud_cn">🔵 国产云端</button>
+              <button type="button" class="seg-btn" data-mode-val="cloud_global">🟠 海外/聚合网关</button>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="form-group">
+              <label class="form-label" for="cfgProvider">服务预设（含开放聚合网关）</label>
+              <select class="field-select" id="cfgProvider"></select>
+              <span class="form-hint" id="cfgProviderNote"></span>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="cfgContextProfile">上下文策略</label>
+              <select class="field-select" id="cfgContextProfile"></select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="cfgApiBase">接口地址 (API Base URL) <span class="form-hint">自动规范化 /v1 与 /chat/completions</span></label>
+            <input type="text" class="field-input" id="cfgApiBase" placeholder="http://127.0.0.1:11434/v1">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="cfgApiKey">
+              <span>API Key</span>
+              <span class="form-hint" id="cfgKeyHint">本地模式可留空</span>
+            </label>
+            <div style="display:flex;gap:6px">
+              <input type="password" class="field-input" id="cfgApiKey" placeholder="留空表示保持原有密钥或无密钥">
+              <button type="button" class="btn btn-sm" id="btnToggleKeyVis">显示</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="cfgModelName">模型名称</label>
+            <input type="text" class="field-input" id="cfgModelName" placeholder="如 qwen2.5:3b / deepseek-chat / openai/gpt-4o-mini">
+          </div>
+
+          <div class="switch-row">
+            <div>
+              <div style="font-size:13px;font-weight:650">🛡️ 严格离线防出境模式 (strict_offline)</div>
+              <div class="form-hint">开启后，后端代码层硬拦截单模型与协作路由中一切非本机回环请求，彻底杜绝数据外发。</div>
+            </div>
+            <input type="checkbox" class="switch-input" id="cfgStrictOffline">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="cfgPromptPreset">AI 整理场景提示词预设</label>
+            <select class="field-select" id="cfgPromptPreset"></select>
+          </div>
+
+          <div class="form-group" id="customPromptGroup" style="display:none">
+            <label class="form-label" for="cfgCustomPrompt">自定义系统提示词</label>
+            <textarea class="field-textarea" id="cfgCustomPrompt" rows="3" placeholder="输入你希望 AI 遵守的角色与输出格式..."></textarea>
+          </div>
+
+          <div class="test-result-box" id="testResultBox"></div>
+        </div>
+
+        <!-- Tab 2: MCP 接入 -->
+        <div class="settings-pane" id="settingsPaneMcp">
+          <div style="font-size:13px;color:var(--ink-secondary);line-height:1.6">
+            通过标准本地 <strong>MCP (JSON-RPC 2.0 over stdio)</strong>，可将星空知识大脑的本地检索与 SQLite 便签贴安全接入 Antigravity、Claude Desktop、Cursor、Codex 等外部 AI 宿主。<strong>严格只读已入库索引与便签，绝不暴露任何 API Key。</strong>
+          </div>
+          <div class="form-group">
+            <div class="form-label">
+              <span>标准 MCP 客户端配置 JSON（可直接复制）</span>
+              <button type="button" class="btn btn-primary btn-xs" id="btnCopyMcpConfig">📋 一键复制 JSON</button>
+            </div>
+            <pre class="mcp-code-box" id="mcpConfigCode">加载中...</pre>
+          </div>
+          <div class="form-group">
+            <span class="form-label">对外暴露的 5 个安全本地工具</span>
+            <div id="mcpToolsList" style="display:flex;flex-direction:column;gap:6px"></div>
+          </div>
+        </div>
+
+        <!-- Tab 3: 知识源与系统 -->
+        <div class="settings-pane" id="settingsPaneSystem">
+          <div class="discover-service-box" id="settingsSystemSummary">加载系统信息中...</div>
+          <div class="form-group">
+            <div class="form-label">
+              <span>已关联知识库目录</span>
+              <div style="display:flex;gap:6px">
+                <button type="button" class="btn btn-xs" id="btnSettingsPickFolder">📂 选择文件夹</button>
+                <button type="button" class="btn btn-primary btn-xs" id="btnSettingsScanNow">🔄 立即扫描</button>
+              </div>
+            </div>
+            <div id="settingsSourcesList" style="display:flex;flex-direction:column;gap:6px"></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot" id="settingsModalFoot">
         <button type="button" class="btn" id="btnTestModel">测试连接</button>
-        <button type="button" class="btn" data-close-modal="settingsModal">取消</button>
-        <button type="button" class="btn btn-primary" id="btnSaveModelCfg">保存配置</button>
+        <button type="button" class="btn" data-close-modal="settingsModal">关闭</button>
+        <button type="button" class="btn btn-primary" id="btnSaveModelCfg">保存档位并应用</button>
       </div>
     </div>
   </div>
@@ -2060,6 +2251,9 @@
         preFocusLayout: { left: false, right: false },
         systemInfo: null,
         modelConfig: null,
+        modelProfiles: [],
+        mcpConfigData: null,
+        settingsTab: "models",
         catalog: { folders: [], total_files: 0, total_chunks: 0 },
         catalogExtFilter: "",
         scopePaths: new Set(),       // 勾选的目录/文件路径；空集合表示全部
@@ -3442,6 +3636,13 @@
             " · 引用 " + ((turn.citations && turn.citations.length) || 0) + " 条";
           aCard.appendChild(meta);
 
+          if (turn.stageLabel) {
+            const st = document.createElement("div");
+            st.className = "stage-pill";
+            st.textContent = turn.stageLabel;
+            aCard.appendChild(st);
+          }
+
           if (turn.thinking) {
             const det = document.createElement("details");
             det.className = "thinking-box";
@@ -3592,7 +3793,8 @@
 
         const reqBody = {
           query: q,
-          scope_paths: Array.from(state.scopePaths)
+          scope_paths: Array.from(state.scopePaths),
+          pipeline_mode: $("aiPipelineSelect") ? $("aiPipelineSelect").value : "single"
         };
         if (state.aiSelectedChunks.length) {
           reqBody.selected_chunks = state.aiSelectedChunks;
@@ -3628,6 +3830,8 @@
                 turn.citations = ev.citations || [];
                 turn.boundary = ev.boundary || turn.boundary;
                 turn.model_name = ev.model_name || turn.model_name;
+              } else if (ev.type === "stage") {
+                turn.stageLabel = ev.label || "";
               } else if (ev.type === "thinking") {
                 turn.thinking += ev.content || "";
               } else if (ev.type === "token") {
@@ -3648,7 +3852,263 @@
         }
       }
 
-      // --- 模型与隐私设置 Modal ---
+      // --- 多档位模型池、快捷下拉切换与 3-Tab 设置中心 ---
+      async function refreshModelProfiles() {
+        try {
+          const data = await apiJson("/api/model_profiles");
+          state.modelProfiles = data.profiles || [];
+          renderTopbarModelDropdown();
+          renderSettingsProfileList();
+        } catch (_) {}
+      }
+
+      async function activateProfileById(profileId) {
+        try {
+          const res = await apiJson("/api/model_profiles/" + encodeURIComponent(profileId) + "/activate", {
+            method: "POST"
+          });
+          $("modelSwitcherDropdown").classList.remove("visible");
+          showToast(res.message || "已切换模型档位", "success");
+          await Promise.all([refreshSystemInfo(), refreshModelProfiles()]);
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      }
+
+      function renderTopbarModelDropdown() {
+        const dd = $("modelSwitcherDropdown");
+        dd.textContent = "";
+        state.modelProfiles.forEach((p) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "model-dd-item" + (p.is_active ? " active" : "");
+
+          const left = document.createElement("div");
+          left.style.display = "flex";
+          left.style.alignItems = "center";
+          left.style.gap = "8px";
+          left.style.minWidth = "0";
+
+          const dot = document.createElement("span");
+          dot.className = "dot-sm " + ((p.boundary && p.boundary.color) || "green");
+
+          const txt = document.createElement("div");
+          txt.style.overflow = "hidden";
+          const title = document.createElement("span");
+          title.textContent = p.name || p.model_name;
+          const sub = document.createElement("span");
+          sub.className = "model-dd-sub";
+          sub.textContent = p.model_name + " · " + ((p.boundary && p.boundary.short_label) || p.mode);
+          txt.appendChild(title);
+          txt.appendChild(sub);
+
+          left.appendChild(dot);
+          left.appendChild(txt);
+          btn.appendChild(left);
+
+          if (p.is_active) {
+            const chk = document.createElement("span");
+            chk.textContent = "✓";
+            btn.appendChild(chk);
+          }
+
+          btn.addEventListener("click", () => activateProfileById(p.id));
+          dd.appendChild(btn);
+        });
+
+        const sep = document.createElement("div");
+        sep.className = "ctx-sep";
+        dd.appendChild(sep);
+
+        const manageBtn = document.createElement("button");
+        manageBtn.type = "button";
+        manageBtn.className = "model-dd-item";
+        manageBtn.textContent = "⚙️ 管理模型档位 / 探测本机 / MCP";
+        manageBtn.addEventListener("click", () => {
+          dd.classList.remove("visible");
+          openSettingsModal("models");
+        });
+        dd.appendChild(manageBtn);
+      }
+
+      function populateProfileForm(profile, cfg) {
+        state.keyTouched = false;
+        $("cfgProfileId").value = (profile && profile.id) || "";
+        $("cfgProfileName").value = (profile && profile.name) || "";
+        const mode = (profile && profile.mode) || (cfg && cfg.mode) || "local";
+        const provider = (profile && profile.provider) || (cfg && cfg.provider) || "ollama";
+        document.querySelectorAll("#modeSegGroup .seg-btn").forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-mode-val") === mode);
+        });
+        populateProviderSelect(mode, provider);
+        $("cfgApiBase").value = (profile && profile.api_base) || (cfg && cfg.api_base) || "";
+        $("cfgModelName").value = (profile && profile.model_name) || (cfg && cfg.model_name) || "";
+        $("cfgContextProfile").value = (profile && profile.context_profile) || (cfg && cfg.context_profile) || "auto";
+        $("cfgApiKey").value = "";
+        $("cfgApiKey").type = "password";
+        $("btnToggleKeyVis").textContent = "显示";
+        const hasKey = profile ? profile.has_api_key : (cfg && cfg.has_api_key);
+        const masked = profile ? profile.api_key_masked : (cfg && cfg.api_key_masked);
+        $("cfgApiKey").placeholder = hasKey
+          ? "已保存密钥 (" + masked + ")，留空保持不变"
+          : (mode === "local" ? "本地模式可留空" : "请输入 API Key");
+      }
+
+      function renderSettingsProfileList() {
+        const list = $("settingsProfileList");
+        if (!list) return;
+        list.textContent = "";
+        if (!state.modelProfiles.length) {
+          const d = document.createElement("div");
+          d.className = "form-hint";
+          d.textContent = "暂无已保存档位，填写下方表单后点击「保存档位并应用」即可创建。";
+          list.appendChild(d);
+          return;
+        }
+        state.modelProfiles.forEach((p) => {
+          const row = document.createElement("div");
+          row.className = "profile-row" + (p.is_active ? " active" : "");
+
+          const left = document.createElement("div");
+          left.style.display = "flex";
+          left.style.alignItems = "center";
+          left.style.gap = "8px";
+          left.style.minWidth = "0";
+
+          const dot = document.createElement("span");
+          dot.className = "dot-sm " + ((p.boundary && p.boundary.color) || "green");
+
+          const info = document.createElement("div");
+          info.style.overflow = "hidden";
+          const nm = document.createElement("div");
+          nm.style.fontWeight = "650";
+          nm.textContent = (p.is_active ? "● " : "") + p.name;
+          const sub = document.createElement("div");
+          sub.className = "form-hint";
+          sub.textContent = p.model_name + " · " + p.context_profile + " · " + ((p.boundary && p.boundary.short_label) || p.mode);
+          info.appendChild(nm);
+          info.appendChild(sub);
+          left.appendChild(dot);
+          left.appendChild(info);
+
+          const btns = document.createElement("div");
+          btns.style.display = "flex";
+          btns.style.gap = "4px";
+          btns.style.flexShrink = "0";
+
+          if (!p.is_active) {
+            const actBtn = document.createElement("button");
+            actBtn.type = "button";
+            actBtn.className = "btn btn-xs";
+            actBtn.textContent = "启用";
+            actBtn.addEventListener("click", () => activateProfileById(p.id));
+            btns.appendChild(actBtn);
+          }
+
+          const editBtn = document.createElement("button");
+          editBtn.type = "button";
+          editBtn.className = "btn btn-xs";
+          editBtn.textContent = "编辑";
+          editBtn.addEventListener("click", () => populateProfileForm(p, state.modelConfig));
+          btns.appendChild(editBtn);
+
+          if (state.modelProfiles.length > 1) {
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "btn btn-xs";
+            delBtn.textContent = "✕";
+            delBtn.addEventListener("click", async () => {
+              await apiJson("/api/model_profiles/" + encodeURIComponent(p.id), { method: "DELETE" });
+              showToast("已删除模型档位");
+              await Promise.all([refreshModelProfiles(), refreshSystemInfo()]);
+            });
+            btns.appendChild(delBtn);
+          }
+
+          row.appendChild(left);
+          row.appendChild(btns);
+          list.appendChild(row);
+        });
+      }
+
+      function setSettingsTab(tab) {
+        const active = tab === "mcp" ? "mcp" : (tab === "system" ? "system" : "models");
+        state.settingsTab = active;
+        $("settingsTabModels").classList.toggle("active", active === "models");
+        $("settingsTabMcp").classList.toggle("active", active === "mcp");
+        $("settingsTabSystem").classList.toggle("active", active === "system");
+        $("settingsPaneModels").classList.toggle("active", active === "models");
+        $("settingsPaneMcp").classList.toggle("active", active === "mcp");
+        $("settingsPaneSystem").classList.toggle("active", active === "system");
+        $("btnTestModel").style.display = active === "models" ? "inline-flex" : "none";
+        $("btnSaveModelCfg").style.display = active === "models" ? "inline-flex" : "none";
+        if (active === "mcp") loadMcpConfigTab();
+        if (active === "system") renderSettingsSystemTab();
+      }
+
+      async function loadMcpConfigTab() {
+        try {
+          const data = await apiJson("/api/mcp/config");
+          state.mcpConfigData = data;
+          $("mcpConfigCode").textContent = data.client_config_json || "";
+          const list = $("mcpToolsList");
+          list.textContent = "";
+          (data.tools || []).forEach((t) => {
+            const card = document.createElement("div");
+            card.className = "mcp-tool-card";
+            const code = document.createElement("code");
+            code.textContent = t.name;
+            const desc = document.createElement("div");
+            desc.style.marginTop = "3px";
+            desc.style.color = "var(--ink-secondary)";
+            desc.textContent = t.description;
+            card.appendChild(code);
+            card.appendChild(desc);
+            list.appendChild(card);
+          });
+        } catch (err) {
+          $("mcpConfigCode").textContent = "加载 MCP 配置失败：" + err.message;
+        }
+      }
+
+      function renderSettingsSystemTab() {
+        const info = state.systemInfo || {};
+        const box = $("settingsSystemSummary");
+        box.textContent = "";
+        const rows = [
+          "用户数据目录：" + (info.data_dir || "-"),
+          "服务端口：127.0.0.1:" + (info.port || 8000),
+          "索引状态：已收录 " + (info.total_files || 0) + " 份文档 / " + (info.total_chunks || 0) + " 条切片",
+          "向量引擎：" + ((info.vector_engine && info.vector_engine.type) || "本地 SQLite FTS5")
+        ];
+        rows.forEach((txt) => {
+          const div = document.createElement("div");
+          div.textContent = txt;
+          box.appendChild(div);
+        });
+
+        const srcBox = $("settingsSourcesList");
+        srcBox.textContent = "";
+        const sources = info.knowledge_sources || [];
+        if (!sources.length) {
+          const empty = document.createElement("div");
+          empty.className = "form-hint";
+          empty.textContent = "尚未关联任何本地知识目录。";
+          srcBox.appendChild(empty);
+          return;
+        }
+        sources.forEach((s) => {
+          const row = document.createElement("div");
+          row.className = "profile-row";
+          const txt = document.createElement("span");
+          txt.style.overflow = "hidden";
+          txt.style.textOverflow = "ellipsis";
+          txt.textContent = (s.exists ? "📁 " : "⚠️ ") + s.path + " (" + s.doc_count + " 份)";
+          row.appendChild(txt);
+          srcBox.appendChild(row);
+        });
+      }
+
       function populateProviderSelect(mode, selectedProvider) {
         const sel = $("cfgProvider");
         sel.textContent = "";
@@ -3673,8 +4133,7 @@
         const p = presets.find((x) => x.id === $("cfgProvider").value);
         $("cfgProviderNote").textContent = p ? p.note : "";
         const isLocal = p && p.mode === "local";
-        $("cfgKeyHint").textContent = isLocal ? "本地模式可留空" : "云端模式必填（仅保存于本机 config.ini）";
-        $("btnDiscoverLocal").style.display = isLocal ? "inline" : "none";
+        $("cfgKeyHint").textContent = isLocal ? "本地模式可留空" : "云端模式必填（仅保存于本机，绝不通过 MCP 暴露）";
       }
 
       function setSettingsModeUI(mode, applyPresetDefaults) {
@@ -3692,25 +4151,23 @@
         }
       }
 
-      async function openSettingsModal() {
+      async function openSettingsModal(initialTab) {
         try {
-          const cfg = await apiJson("/api/config/model");
+          const [cfg, profData] = await Promise.all([apiJson("/api/config/model"), apiJson("/api/model_profiles")]);
           state.modelConfig = cfg;
-          state.keyTouched = false;
+          state.modelProfiles = profData.profiles || [];
           $("testResultBox").className = "test-result-box";
           $("testResultBox").textContent = "";
           $("discoverModelChips").textContent = "";
 
-          setSettingsModeUI(cfg.mode || "local", false);
-          $("cfgApiBase").value = cfg.api_base || "";
-          $("cfgModelName").value = cfg.model_name || "";
-          $("cfgApiKey").value = "";
-          $("cfgApiKey").type = "password";
-          $("btnToggleKeyVis").textContent = "显示";
-          $("cfgApiKey").placeholder = cfg.has_api_key
-            ? "已保存密钥 (" + cfg.api_key_masked + ")，留空保持不变"
-            : (cfg.mode === "local" ? "本地模式可留空" : "请输入 API Key");
-          $("cfgStrictOffline").checked = Boolean(cfg.strict_offline);
+          const cSel = $("cfgContextProfile");
+          cSel.textContent = "";
+          (cfg.context_profiles || []).forEach((cp) => {
+            const opt = document.createElement("option");
+            opt.value = cp.id;
+            opt.textContent = cp.name;
+            cSel.appendChild(opt);
+          });
 
           const pSel = $("cfgPromptPreset");
           pSel.textContent = "";
@@ -3723,10 +4180,15 @@
           pSel.value = cfg.prompt_preset || "general";
           $("cfgCustomPrompt").value = cfg.custom_system_prompt || "";
           $("customPromptGroup").style.display = pSel.value === "custom" ? "flex" : "none";
+          $("cfgStrictOffline").checked = Boolean(cfg.strict_offline);
 
+          const activeProf = profData.active_profile || state.modelProfiles[0] || null;
+          populateProfileForm(activeProf, cfg);
+          renderSettingsProfileList();
+          setSettingsTab(typeof initialTab === "string" ? initialTab : "models");
           openModal("settingsModal");
         } catch (err) {
-          showToast("加载模型配置失败：" + err.message, "error");
+          showToast("加载设置中心失败：" + err.message, "error");
         }
       }
 
@@ -3735,14 +4197,18 @@
         const mode = activeSeg ? activeSeg.getAttribute("data-mode-val") : "local";
         const keyVal = $("cfgApiKey").value.trim();
         return {
+          id: $("cfgProfileId").value.trim(),
+          name: $("cfgProfileName").value.trim(),
           mode,
           provider: $("cfgProvider").value,
           api_base: $("cfgApiBase").value.trim(),
           model_name: $("cfgModelName").value.trim(),
+          context_profile: $("cfgContextProfile").value || "auto",
           api_key: state.keyTouched ? keyVal : "__KEEP__",
           strict_offline: $("cfgStrictOffline").checked,
           prompt_preset: $("cfgPromptPreset").value,
-          custom_system_prompt: $("cfgCustomPrompt").value.trim()
+          custom_system_prompt: $("cfgCustomPrompt").value.trim(),
+          activate: true
         };
       }
 
@@ -4005,9 +4471,17 @@
           });
         });
 
-        $("btnOpenSettings").addEventListener("click", openSettingsModal);
-        $("btnBoundaryBadge").addEventListener("click", openSettingsModal);
-        $("btnModelPill").addEventListener("click", openSettingsModal);
+        $("btnOpenSettings").addEventListener("click", () => openSettingsModal("models"));
+        $("btnBoundaryBadge").addEventListener("click", () => openSettingsModal("models"));
+        $("btnModelPill").addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          $("modelSwitcherDropdown").classList.toggle("visible");
+        });
+        document.addEventListener("click", (ev) => {
+          if (!ev.target.closest(".model-switcher-wrap")) {
+            $("modelSwitcherDropdown").classList.remove("visible");
+          }
+        });
 
         $("btnShutdown").addEventListener("click", () => {
           askConfirm("停止本地服务", "确定要优雅关闭星空本地知识大脑后台服务吗？关闭后需重新启动才能继续访问。", async () => {
@@ -4305,7 +4779,26 @@
           }, true);
         });
 
-        // 设置 Modal 交互
+        // 设置 Modal 3-Tab 与档位交互
+        document.querySelectorAll(".settings-tab").forEach((tabBtn) => {
+          tabBtn.addEventListener("click", () => setSettingsTab(tabBtn.getAttribute("data-settings-tab")));
+        });
+        $("btnNewProfile").addEventListener("click", () => {
+          populateProfileForm({ id: "", name: "", mode: "local", provider: "ollama", api_base: "http://127.0.0.1:11434/v1", model_name: "qwen2.5:3b", context_profile: "compact", has_api_key: false }, state.modelConfig);
+          $("cfgProfileName").focus();
+        });
+        $("btnCopyMcpConfig").addEventListener("click", async () => {
+          const text = (state.mcpConfigData && state.mcpConfigData.client_config_json) || $("mcpConfigCode").textContent;
+          try {
+            await navigator.clipboard.writeText(text);
+            showToast("已复制标准 MCP 客户端配置 JSON", "success");
+          } catch (_) {
+            showToast("复制失败，请手动选中上方 JSON 复制", "error");
+          }
+        });
+        $("btnSettingsPickFolder").addEventListener("click", () => $("btnPickFolder").click());
+        $("btnSettingsScanNow").addEventListener("click", () => { closeModal("settingsModal"); triggerScan(); });
+
         $("modeSegGroup").addEventListener("click", (ev) => {
           const btn = ev.target.closest(".seg-btn");
           if (!btn) return;
@@ -4333,30 +4826,60 @@
 
         $("btnDiscoverLocal").addEventListener("click", async () => {
           const chips = $("discoverModelChips");
-          chips.textContent = "正在探测本机模型列表...";
+          chips.textContent = "正在并发探测本机 Ollama / LM Studio / llama-server ...";
           try {
             const res = await apiJson("/api/models/local_discover", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
-                api_base: $("cfgApiBase").value.trim(),
+                scan_all: true,
                 strict_offline: $("cfgStrictOffline").checked
               })
             });
             chips.textContent = "";
-            if (res.ok && res.models && res.models.length) {
-              res.models.forEach((m) => {
-                const b = document.createElement("button");
-                b.type = "button";
-                b.className = "discover-chip";
-                b.textContent = m;
-                b.addEventListener("click", () => { $("cfgModelName").value = m; });
-                chips.appendChild(b);
-              });
-              showToast(res.message, "success");
-            } else {
-              chips.textContent = res.message || "未探测到本机模型";
-            }
+            const services = res.services || [];
+            services.forEach((svc) => {
+              const box = document.createElement("div");
+              box.className = "discover-service-box";
+              const head = document.createElement("div");
+              head.style.display = "flex";
+              head.style.justifyContent = "space-between";
+              head.textContent = (svc.available ? "🟢 " : "⚪ ") + svc.name + " (" + svc.api_base + ") · " + (svc.available ? ("在线 " + svc.latency_ms + " ms") : "未运行");
+              box.appendChild(head);
+
+              if (svc.available && svc.models_detail && svc.models_detail.length) {
+                const row = document.createElement("div");
+                row.className = "discover-chips";
+                svc.models_detail.forEach((m) => {
+                  const b = document.createElement("button");
+                  b.type = "button";
+                  b.className = "discover-chip";
+                  b.textContent = m.id;
+                  if (m.recommended_lightweight) {
+                    const tag = document.createElement("span");
+                    tag.className = "lightweight-tag";
+                    tag.textContent = m.badge || "轻量检索推荐";
+                    b.appendChild(tag);
+                  }
+                  b.addEventListener("click", () => {
+                    setSettingsModeUI("local", false);
+                    $("cfgProvider").value = svc.provider in { ollama: 1, lmstudio: 1, llama_server: 1 } ? svc.provider : "local_custom";
+                    $("cfgApiBase").value = svc.api_base;
+                    $("cfgModelName").value = m.id;
+                    $("cfgContextProfile").value = m.suggested_context_profile || "compact";
+                    if (!$("cfgProfileName").value.trim()) {
+                      $("cfgProfileName").value = svc.name + " · " + m.id;
+                    }
+                    updateProviderNote();
+                    showToast("已一键填入本机模型：" + m.id, "success");
+                  });
+                  row.appendChild(b);
+                });
+                box.appendChild(row);
+              }
+              chips.appendChild(box);
+            });
+            showToast(res.message || "探测完成", res.ok ? "success" : "");
           } catch (err) {
             chips.textContent = err.message;
           }
@@ -4382,14 +4905,14 @@
 
         $("btnSaveModelCfg").addEventListener("click", async () => {
           try {
-            await apiJson("/api/config/model", {
+            const res = await apiJson("/api/model_profiles", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify(gatherSettingsForm())
             });
             closeModal("settingsModal");
-            showToast("模型与隐私设置已保存到本机 config.ini", "success");
-            await refreshSystemInfo();
+            showToast(res.message || "模型档位与隐私设置已保存", "success");
+            await Promise.all([refreshSystemInfo(), refreshModelProfiles()]);
           } catch (err) {
             showToast(err.message, "error");
           }
@@ -4447,7 +4970,7 @@
         applyRightDrawerState(state.rightCollapsed, false);
         bindEvents();
         await migrateLegacyLocalStorageNotes();
-        await Promise.all([refreshSystemInfo(), refreshCatalog(), refreshNotes(), refreshSearchHistory(), loadHistory()]);
+        await Promise.all([refreshSystemInfo(), refreshModelProfiles(), refreshCatalog(), refreshNotes(), refreshSearchHistory(), loadHistory()]);
       }
 
       boot();

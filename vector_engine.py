@@ -516,13 +516,21 @@ class KnowledgeEngine:
         top_k: Optional[int] = None,
         scope_paths: Optional[List[str]] = None,
         selected_chunks: Optional[List[Dict[str, Any]]] = None,
+        pipeline_mode: str = "single",
+        local_profile_id: Optional[str] = None,
+        cloud_profile_id: Optional[str] = None,
         client=None,
     ) -> Generator[str, None, None]:
-        """流式 AI 整理：检索或消费勾选切片 -> 输出 meta -> 流式输出 thinking / token / error / done。"""
+        """流式 AI 整理：支持 context_profile 自适应裁剪，以及可选两段式协作路由 (local_then_cloud)。"""
+        import notes_store
+
         self.config = load_config()
         settings = model_adapter.load_model_settings(self.config)
         boundary = model_adapter.compute_data_boundary(settings)
-        cfg_top_k = top_k if top_k is not None else self.config.getint("SYSTEM", "top_k", fallback=8)
+        policy = model_adapter.resolve_context_policy(settings)
+        effective_top_k = top_k if top_k is not None else policy["top_k"]
+        max_ctx_chars = policy["max_context_chars"]
+        p_mode = "local_then_cloud" if str(pipeline_mode or "").lower() == "local_then_cloud" else "single"
 
         if selected_chunks:
             results = []
@@ -542,7 +550,7 @@ class KnowledgeEngine:
             search_ms = 0.0
             search_mode = "selected_chunks"
         else:
-            search_out = self.search_local(query=query, top_k=cfg_top_k, scope_paths=scope_paths)
+            search_out = self.search_local(query=query, top_k=effective_top_k, scope_paths=scope_paths)
             results = search_out["results"]
             search_ms = search_out["search_ms"]
             search_mode = search_out["mode"]
@@ -558,7 +566,7 @@ class KnowledgeEngine:
                 "snippet": r.get("snippet", ""),
                 "content": r.get("content", ""),
             }
-            for i, r in enumerate(results[:8], 1)
+            for i, r in enumerate(results[:effective_top_k], 1)
         ]
 
         yield (
@@ -570,6 +578,8 @@ class KnowledgeEngine:
                     "citations": citations,
                     "boundary": boundary,
                     "model_name": settings.get("model_name", ""),
+                    "context_policy": policy,
+                    "pipeline_mode": p_mode,
                 },
                 ensure_ascii=False,
             )
@@ -590,15 +600,21 @@ class KnowledgeEngine:
             yield json.dumps({"type": "done"}, ensure_ascii=False) + "\n"
             return
 
-        c_parts = []
-        for i, r in enumerate(results[:8], 1):
-            c_parts.append(
-                f"[{i}] 文件：{r.get('file_name', '')} | 位置：{r.get('location', '正文')} | 目录：{r.get('category', '')}\n"
-                f"{r.get('content', '')}"
-            )
-        ctx = "\n\n---\n\n".join(c_parts)
+        ctx = model_adapter.build_context_text(results[:effective_top_k], max_context_chars=max_ctx_chars)
 
-        system_prompt = model_adapter.get_effective_system_prompt(settings)
+        if p_mode == "local_then_cloud":
+            yield from self._run_local_then_cloud_pipeline(
+                query=query,
+                ctx=ctx,
+                base_settings=settings,
+                local_profile_id=local_profile_id,
+                cloud_profile_id=cloud_profile_id,
+                client=client,
+                notes_store_mod=notes_store,
+            )
+            return
+
+        system_prompt = model_adapter.get_effective_system_prompt(settings, compact=policy["compact_prompt"])
         user_prompt = (
             f"用户问题：{query}\n\n"
             f"【本地匹配参考资料】：\n{ctx}\n\n"
@@ -610,4 +626,106 @@ class KnowledgeEngine:
         ]
 
         for ev in model_adapter.stream_chat(settings, messages, temperature=0.3, client=client):
+            yield json.dumps(ev, ensure_ascii=False) + "\n"
+
+    def _run_local_then_cloud_pipeline(
+        self,
+        query: str,
+        ctx: str,
+        base_settings: Dict[str, Any],
+        local_profile_id: Optional[str],
+        cloud_profile_id: Optional[str],
+        client,
+        notes_store_mod,
+    ) -> Generator[str, None, None]:
+        """两段式协作路由：阶段 1 本地轻量提炼/脱敏 -> 阶段 2 强模型深度成稿；全程严格遵守 strict_offline。"""
+        strict_offline = bool(base_settings.get("strict_offline", False))
+        profiles = notes_store_mod.list_model_profiles(include_secret=True, strict_offline=strict_offline)
+
+        local_prof = None
+        cloud_prof = None
+        if local_profile_id:
+            local_prof = next((p for p in profiles if p["id"] == local_profile_id), None)
+        if not local_prof:
+            local_prof = next((p for p in profiles if p["mode"] == "local"), None)
+
+        if cloud_profile_id:
+            cloud_prof = next((p for p in profiles if p["id"] == cloud_profile_id), None)
+        if not cloud_prof:
+            cloud_prof = next((p for p in profiles if p["mode"] != "local"), None)
+
+        if not local_prof:
+            yield json.dumps({"type": "error", "message": "未找到可用的本地模型档位，请先在「模型与档位」中新增本机 Ollama / LM Studio 档位。"}, ensure_ascii=False) + "\n"
+            return
+        if not cloud_prof:
+            yield json.dumps({"type": "error", "message": "未找到可用的第二阶段强模型档位，请先在「模型与档位」中配置云端或强模型档位。"}, ensure_ascii=False) + "\n"
+            return
+
+        # 在发起任何外发前，强制校验两段目标的 strict_offline 合规护栏
+        stage1_settings = {**base_settings, **local_prof, "strict_offline": strict_offline}
+        stage2_settings = {**base_settings, **cloud_prof, "strict_offline": strict_offline}
+        try:
+            model_adapter.validate_for_request(stage1_settings)
+            model_adapter.validate_for_request(stage2_settings)
+        except (model_adapter.StrictOfflineBlockedError, model_adapter.ModelConfigError) as e:
+            yield json.dumps({"type": "error", "stage": "guard", "message": str(e)}, ensure_ascii=False) + "\n"
+            return
+
+        # 阶段 1：本地轻量模型要点提炼
+        yield json.dumps(
+            {
+                "type": "stage",
+                "stage": "local_extract",
+                "label": f"阶段 1/2 · 本地模型提炼要点 ({stage1_settings['model_name']})",
+                "model_name": stage1_settings["model_name"],
+            },
+            ensure_ascii=False,
+        ) + "\n"
+
+        compact_ctx = ctx[:2400]
+        s1_messages = [
+            {
+                "role": "system",
+                "content": "你是本机要点提炼助手。请从参考资料中提取与问题相关的关键事实、指标与引用编号 [1][2]，输出简洁要点摘要并隐去无关敏感细节。",
+            },
+            {"role": "user", "content": f"问题：{query}\n\n本地原文片段：\n{compact_ctx}"},
+        ]
+
+        distilled_parts: List[str] = []
+        for ev in model_adapter.stream_chat(stage1_settings, s1_messages, temperature=0.2, client=client):
+            et = ev.get("type")
+            if et == "error":
+                yield json.dumps({"type": "error", "stage": "local_extract", "message": f"本地提炼阶段失败：{ev.get('message')}"}, ensure_ascii=False) + "\n"
+                return
+            if et == "token":
+                txt = ev.get("content") or ""
+                distilled_parts.append(txt)
+                yield json.dumps({"type": "thinking", "content": txt}, ensure_ascii=False) + "\n"
+
+        distilled = "".join(distilled_parts).strip() or compact_ctx
+
+        # 阶段 2：强模型深度成稿
+        yield json.dumps(
+            {
+                "type": "stage",
+                "stage": "cloud_synthesis",
+                "label": f"阶段 2/2 · 强模型深度成稿 ({stage2_settings['model_name']})",
+                "model_name": stage2_settings["model_name"],
+            },
+            ensure_ascii=False,
+        ) + "\n"
+
+        s2_system = model_adapter.get_effective_system_prompt(stage2_settings, compact=False)
+        s2_messages = [
+            {"role": "system", "content": s2_system},
+            {
+                "role": "user",
+                "content": (
+                    f"用户问题：{query}\n\n"
+                    f"【由本机模型预先提炼的脱敏要点摘要】：\n{distilled}\n\n"
+                    "请基于以上要点深度整合，输出结构清晰的最终方案，并保留原始引用编号 [1][2]。"
+                ),
+            },
+        ]
+        for ev in model_adapter.stream_chat(stage2_settings, s2_messages, temperature=0.3, client=client):
             yield json.dumps(ev, ensure_ascii=False) + "\n"
