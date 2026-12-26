@@ -1,0 +1,2348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>星空跨境知识大脑 · 实战操盘助手</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.ico">
+    <script src="/marked.min.js"></script>
+    <script>
+        window.marked = window.marked || { parse: function (t) {
+            return String(t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
+        }};
+    </script>
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --sidebar-bg: #070a12;
+            --panel-bg: #131b2e;
+            --accent-color: #38bdf8;
+            --accent-hover: #0284c7;
+            --text-main: #f1f5f9;
+            --text-sub: #94a3b8;
+            --border-color: #1e293b;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* 自定义精美滚动条 */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #38bdf8;
+        }
+
+        /* 侧边栏 */
+        .sidebar {
+            width: 320px;
+            background: var(--sidebar-bg);
+            border-right: 1px solid var(--border-color);
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+        .btn-new-chat {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            padding: 11px;
+            background: #1e293b;
+            color: #fff;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 13.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-new-chat:hover {
+            background: #273549;
+            border-color: var(--accent-color);
+            color: var(--accent-color);
+        }
+        .sidebar h2 { font-size: 15px; color: var(--accent-color); display: flex; align-items: center; gap: 8px; }
+        
+        .stat-card {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            padding: 10px 12px;
+            border-radius: 8px;
+        }
+        .stat-card strong { color: #4ade80; font-size: 16px; }
+        .stat-card span { font-size: 11px; color: var(--text-sub); display: block; margin-top: 2px; }
+        
+        /* 侧边栏 Tab 切换组件 */
+        .sidebar-tabs {
+            display: flex;
+            background: #111827;
+            border-radius: 8px;
+            padding: 3px;
+            gap: 4px;
+            border: 1px solid var(--border-color);
+        }
+        .tab-btn {
+            flex: 1;
+            padding: 8px 6px;
+            font-size: 12px;
+            font-weight: 600;
+            border: none;
+            background: transparent;
+            color: var(--text-sub);
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+        }
+        .tab-btn.active {
+            background: var(--panel-bg);
+            color: var(--accent-color);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+
+        /* 历史会话面板 */
+        .section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 11.5px;
+            color: #64748b;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        .btn-clear-history {
+            font-size: 11px;
+            color: #94a3b8;
+            cursor: pointer;
+            padding: 2px 6px;
+            border-radius: 4px;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            font-weight: normal;
+        }
+        .btn-clear-history:hover {
+            background: rgba(239, 68, 68, 0.15);
+            color: #ef4444;
+        }
+        .history-list {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .history-item {
+            font-size: 12.5px;
+            padding: 9px 12px;
+            border-radius: 6px;
+            color: var(--text-sub);
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid transparent;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            position: relative;
+        }
+        .history-item:hover {
+            background: #131d31;
+            color: var(--accent-color);
+            border-color: #223456;
+        }
+        .history-item.active {
+            background: #1e293b;
+            color: #fff;
+            border-color: var(--accent-color);
+            font-weight: 500;
+        }
+        .history-item-title {
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .btn-del-session {
+            opacity: 0;
+            color: #64748b;
+            font-size: 14px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+        .history-item:hover .btn-del-session {
+            opacity: 1;
+        }
+        .btn-del-session:hover {
+            color: #ef4444;
+            background: rgba(239, 68, 68, 0.2);
+        }
+
+        /* 知识目录树视图容器 */
+        .catalog-container {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            flex: 1;
+            overflow: hidden;
+            min-height: 0;
+        }
+        .catalog-search-wrap {
+            position: relative;
+        }
+        .catalog-search-input {
+            width: 100%;
+            padding: 8px 10px 8px 28px;
+            background: #111827;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-main);
+            font-size: 12px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .catalog-search-input:focus {
+            border-color: var(--accent-color);
+        }
+        .catalog-search-icon {
+            position: absolute;
+            left: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 12px;
+            color: #64748b;
+        }
+
+        /* 快捷工具栏: 全部展开 / 全部折叠 / 全景大盘 */
+        .tree-toolbar {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-tool {
+            flex: 1;
+            padding: 5px 6px;
+            background: #1e293b;
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            color: #94a3b8;
+            font-size: 11px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s;
+            text-align: center;
+            white-space: nowrap;
+        }
+        .btn-tool:hover {
+            background: #273549;
+            color: var(--accent-color);
+            border-color: var(--accent-color);
+        }
+        .btn-tool-modal {
+            background: rgba(56, 189, 248, 0.12);
+            color: #38bdf8;
+            border-color: rgba(56, 189, 248, 0.3);
+            font-weight: 600;
+        }
+        .btn-tool-modal:hover {
+            background: #0284c7;
+            color: #ffffff;
+        }
+
+        .catalog-stats-row {
+            display: flex;
+            gap: 4px;
+            flex-wrap: wrap;
+            font-size: 10.5px;
+        }
+        .cat-pill {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid var(--border-color);
+            padding: 2px 5px;
+            border-radius: 4px;
+            color: var(--text-sub);
+        }
+        .cat-pill b {
+            color: var(--accent-color);
+        }
+
+        /* 目录树节点样式 */
+        .catalog-tree {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding-right: 2px;
+            min-height: 0;
+            scroll-behavior: smooth;
+        }
+        .tree-category {
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            background: rgba(19, 27, 46, 0.5);
+            overflow: hidden;
+        }
+        .tree-cat-header {
+            padding: 8px 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #38bdf8;
+            cursor: pointer;
+            user-select: none;
+            background: rgba(56, 189, 248, 0.04);
+            transition: background 0.15s;
+        }
+        .tree-cat-header:hover {
+            background: rgba(56, 189, 248, 0.1);
+        }
+        .tree-arrow {
+            display: inline-block;
+            font-size: 9px;
+            width: 12px;
+            transition: transform 0.2s ease;
+            color: #64748b;
+        }
+        .tree-arrow.expanded {
+            transform: rotate(90deg);
+            color: var(--accent-color);
+        }
+        .tree-cat-body {
+            padding: 4px 8px 8px 8px;
+            display: none; /* 默认折叠，极速开屏 */
+            flex-direction: column;
+            gap: 4px;
+        }
+        .tree-folder {
+            margin-left: 6px;
+            border-left: 1px dashed #334155;
+            padding-left: 8px;
+        }
+        .tree-folder-header {
+            font-size: 11.5px;
+            color: #94a3b8;
+            padding: 4px 0;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            user-select: none;
+        }
+        .tree-folder-header:hover {
+            color: #cbd5e1;
+        }
+        .tree-folder-body {
+            display: none; /* 默认折叠 */
+            flex-direction: column;
+            gap: 3px;
+            padding: 2px 0 4px 4px;
+        }
+        .tree-file-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 4px 6px;
+            border-radius: 4px;
+            font-size: 11.5px;
+            color: #cbd5e1;
+            cursor: pointer;
+            transition: all 0.15s;
+            gap: 6px;
+        }
+        .tree-file-item:hover {
+            background: rgba(56, 189, 248, 0.15);
+            color: #ffffff;
+        }
+        .tree-file-title {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex: 1;
+        }
+        .tree-file-chunk {
+            font-size: 10px;
+            background: rgba(148, 163, 184, 0.15);
+            color: #94a3b8;
+            padding: 1px 5px;
+            border-radius: 3px;
+            white-space: nowrap;
+        }
+        .btn-tree-ask {
+            font-size: 10.5px;
+            padding: 1px 6px;
+            border-radius: 3px;
+            background: #0284c7;
+            color: #ffffff;
+            border: none;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.15s;
+        }
+        .tree-file-item:hover .btn-tree-ask {
+            opacity: 1;
+        }
+
+        .export-box {
+            display: flex;
+            gap: 8px;
+        }
+        .btn-export {
+            flex: 1;
+            padding: 8px;
+            background: #111827;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-size: 11.5px;
+            color: var(--text-sub);
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.2s;
+        }
+        .btn-export:hover {
+            background: #1e293b;
+            color: var(--text-main);
+            border-color: var(--accent-color);
+        }
+
+        /* 主对话区 */
+        .chat-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: var(--bg-color);
+            position: relative;
+        }
+        .chat-box {
+            flex: 1;
+            overflow-y: auto;
+            padding: 30px 40px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            scroll-behavior: smooth;
+        }
+        .msg-group {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            scroll-margin-top: 24px;
+        }
+        .msg {
+            max-width: 88%;
+            padding: 18px 22px;
+            border-radius: 12px;
+            line-height: 1.7;
+            font-size: 14.5px;
+            word-break: break-word;
+            position: relative;
+        }
+        .msg.user {
+            align-self: flex-end;
+            background: #1d4ed8;
+            color: #fff;
+            border-bottom-right-radius: 4px;
+        }
+        .msg.ai {
+            align-self: flex-start;
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            border-bottom-left-radius: 4px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            transition: border-color 0.4s, box-shadow 0.4s;
+        }
+
+        /* Markdown 样式 */
+        .msg.ai h1, .msg.ai h2, .msg.ai h3 { color: var(--accent-color); margin: 16px 0 8px 0; }
+        .msg.ai h1 { font-size: 18px; border-bottom: 1px solid var(--border-color); padding-bottom: 6px; }
+        .msg.ai h2 { font-size: 16px; }
+        .msg.ai h3 { font-size: 14.5px; }
+        .msg.ai p { margin-bottom: 10px; }
+        .msg.ai ul, .msg.ai ol { margin: 8px 0 12px 20px; }
+        .msg.ai li { margin-bottom: 4px; }
+        .msg.ai table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13px; }
+        .msg.ai th, .msg.ai td { border: 1px solid var(--border-color); padding: 8px 12px; text-align: left; }
+        .msg.ai th { background: #1a233a; color: var(--accent-color); font-weight: bold; }
+        .msg.ai blockquote { border-left: 3px solid var(--accent-color); padding-left: 12px; color: var(--text-sub); margin: 10px 0; }
+        .msg.ai hr { border: none; border-top: 1px solid var(--border-color); margin: 16px 0; }
+        .msg.ai strong { color: #facc15; }
+        
+        .citation-box {
+            margin-top: 14px;
+            padding: 10px 14px;
+            background: #0b1120;
+            border: 1px dashed #22324f;
+            border-radius: 8px;
+            font-size: 12px;
+            color: var(--text-sub);
+        }
+        .citation-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 5px;
+        }
+        .tag {
+            background: #1e3a8a;
+            color: #93c5fd;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 500;
+        }
+        .cursor {
+            display: inline-block;
+            width: 7px;
+            height: 15px;
+            background: #38bdf8;
+            margin-left: 4px;
+            vertical-align: middle;
+            animation: blink 0.8s infinite;
+        }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+        /* 输入栏 */
+        .input-bar {
+            padding: 20px 40px;
+            background: var(--sidebar-bg);
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            gap: 12px;
+        }
+        input[type="text"] {
+            flex: 1;
+            background: #111827;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 14px 18px;
+            color: #fff;
+            font-size: 14px;
+            outline: none;
+            transition: all 0.2s;
+        }
+        input[type="text"]:focus {
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+        }
+        button#sendBtn {
+            background: var(--accent-color);
+            color: #0b0f19;
+            border: none;
+            border-radius: 8px;
+            padding: 0 24px;
+            font-weight: bold;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        button#sendBtn:hover {
+            background: var(--accent-hover);
+        }
+        button#sendBtn:disabled {
+            background: #334155;
+            color: #64748b;
+            cursor: not-allowed;
+        }
+
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #0284c7;
+            color: #fff;
+            padding: 8px 18px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            display: none;
+            z-index: 999;
+        }
+
+        /* 全景大视图 Modal 弹窗 */
+        .catalog-modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(7, 10, 18, 0.75);
+            backdrop-filter: blur(6px);
+            z-index: 10000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+        .catalog-modal {
+            width: 92vw;
+            max-width: 1200px;
+            height: 85vh;
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+        }
+        .modal-header {
+            padding: 16px 24px;
+            background: #131d31;
+            border-bottom: 1px solid #1e293b;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .modal-header h3 {
+            font-size: 17px;
+            color: #38bdf8;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .btn-close-modal {
+            background: transparent;
+            border: none;
+            color: #94a3b8;
+            font-size: 22px;
+            cursor: pointer;
+            padding: 0 6px;
+            border-radius: 4px;
+        }
+        .btn-close-modal:hover {
+            color: #ef4444;
+            background: rgba(239,68,68,0.1);
+        }
+        .modal-body {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+        .modal-left-cats {
+            width: 320px;
+            border-right: 1px solid #1e293b;
+            background: #0b1120;
+            overflow-y: auto;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .modal-cat-btn {
+            padding: 10px 14px;
+            border-radius: 8px;
+            background: transparent;
+            border: 1px solid transparent;
+            color: #cbd5e1;
+            font-size: 13px;
+            text-align: left;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: all 0.15s;
+        }
+        .modal-cat-btn:hover {
+            background: #1e293b;
+            color: #38bdf8;
+        }
+        .modal-cat-btn.active {
+            background: #1e3a8a;
+            color: #ffffff;
+            border-color: #3b82f6;
+            font-weight: 600;
+        }
+        .modal-right-files {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #0f172a;
+            overflow: hidden;
+            padding: 20px 24px;
+            gap: 16px;
+        }
+        .modal-search-bar {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+        .modal-search-input {
+            flex: 1;
+            padding: 10px 14px;
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            color: #ffffff;
+            font-size: 13px;
+            outline: none;
+        }
+        .modal-search-input:focus {
+            border-color: #38bdf8;
+        }
+        .modal-file-scroll {
+            flex: 1;
+            overflow-y: auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 12px;
+            align-content: start;
+            padding-right: 6px;
+        }
+        .modal-file-card {
+            background: #131d31;
+            border: 1px solid #22324f;
+            border-radius: 8px;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .modal-file-card:hover {
+            border-color: #38bdf8;
+            background: #17243c;
+            transform: translateY(-1px);
+        }
+        .modal-file-card-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #f1f5f9;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            line-height: 1.4;
+            word-break: break-all;
+        }
+        .modal-file-card-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 11px;
+            color: #94a3b8;
+        }
+        .btn-modal-ask {
+            padding: 3px 10px;
+            background: #0284c7;
+            color: #ffffff;
+            border-radius: 4px;
+            border: none;
+            font-size: 11.5px;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .btn-modal-ask:hover {
+            background: #0369a1;
+        }
+    
+        /* === 增强模型标签与扫描控制 === */
+        .model-badge-box {
+            background: rgba(15, 23, 42, 0.7);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            border-radius: 8px;
+            padding: 8px 10px;
+            margin: 10px 0 12px 0;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .model-badge-box:hover {
+            border-color: #38bdf8;
+            background: rgba(15, 23, 42, 0.95);
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.2);
+        }
+        .model-badge-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 11px;
+            margin-bottom: 4px;
+        }
+        .model-badge-row:last-child { margin-bottom: 0; }
+        .badge-tag {
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: 600;
+            font-size: 10px;
+        }
+        .badge-tag.cloud { background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.4); }
+        .badge-tag.local { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); }
+        .badge-val { color: #cbd5e1; font-family: monospace; font-size: 11px; font-weight: 500; }
+
+        .btn-scan-action {
+            width: 100%;
+            background: linear-gradient(135deg, #0284c7, #0369a1);
+            color: #fff;
+            border: none;
+            border-radius: 7px;
+            padding: 8px 12px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            margin: 8px 0;
+            box-shadow: 0 2px 6px rgba(2, 132, 199, 0.3);
+            transition: all 0.2s ease;
+        }
+        .btn-scan-action:hover {
+            background: linear-gradient(135deg, #0369a1, #075985);
+            box-shadow: 0 4px 12px rgba(2, 132, 199, 0.4);
+            transform: translateY(-1px);
+        }
+        .btn-scan-action:active { transform: translateY(0); }
+
+        /* 扫描进度弹窗样式 */
+        .scan-modal-backdrop {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(4px);
+            z-index: 9999;
+            align-items: center;
+            justify-content: center;
+        }
+        .scan-modal-backdrop.active { display: flex; }
+        .scan-modal-card {
+            background: #0f172a;
+            border: 1px solid #38bdf8;
+            border-radius: 14px;
+            width: 580px;
+            max-width: 90vw;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 25px rgba(56, 189, 248, 0.2);
+            padding: 24px;
+            color: #f8fafc;
+            animation: modalFadeIn 0.25s ease-out;
+        }
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .scan-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        .scan-header h3 { margin: 0; font-size: 17px; color: #38bdf8; display: flex; align-items: center; gap: 8px; }
+        .scan-progress-bar-bg {
+            background: #1e293b;
+            border-radius: 999px;
+            height: 12px;
+            overflow: hidden;
+            margin-bottom: 12px;
+            border: 1px solid #334155;
+        }
+        .scan-progress-bar-fill {
+            background: linear-gradient(90deg, #38bdf8, #60a5fa, #34d399);
+            height: 100%;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+        .scan-status-text {
+            font-size: 13px;
+            color: #94a3b8;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+        }
+        .scan-log-box {
+            background: #020617;
+            border: 1px solid #1e293b;
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 12px;
+            color: #a7f3d0;
+            height: 160px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            margin-bottom: 16px;
+            line-height: 1.5;
+        }
+        .scan-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+        .btn-modal-close {
+            background: #334155;
+            color: #f8fafc;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 16px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-modal-close:hover { background: #475569; }
+        .btn-modal-primary {
+            background: #0284c7;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 16px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-modal-primary:hover { background: #0369a1; }
+
+        /* 配置详情弹窗 */
+        .config-row {
+            margin-bottom: 12px;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+        .config-row label {
+            color: #94a3b8;
+            font-weight: 600;
+            display: block;
+            margin-bottom: 4px;
+        }
+        .source-pill-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-top: 6px;
+        }
+        .source-pill {
+            background: #1e293b;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-family: monospace;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid #334155;
+        }
+        .source-pill.valid { border-color: rgba(16, 185, 129, 0.4); color: #34d399; }
+        .source-pill.invalid { border-color: rgba(239, 68, 68, 0.4); color: #f87171; }
+
+    
+        /* === 知识库文件与目录管理交互区域 === */
+        .knowledge-mgr-card {
+            background: rgba(15, 23, 42, 0.75);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            border-radius: 10px;
+            padding: 10px 12px;
+            margin: 10px 0 12px 0;
+        }
+        .mgr-title-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            font-weight: 600;
+            color: #38bdf8;
+            margin-bottom: 8px;
+        }
+        .mgr-badge {
+            background: rgba(56, 189, 248, 0.15);
+            color: #38bdf8;
+            border-radius: 4px;
+            padding: 1px 6px;
+            font-size: 10px;
+            font-family: monospace;
+        }
+        .upload-dropzone {
+            background: rgba(2, 6, 23, 0.6);
+            border: 1px dashed #38bdf8;
+            border-radius: 7px;
+            padding: 10px 8px;
+            text-align: center;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 8px;
+            transition: all 0.2s ease;
+        }
+        .upload-dropzone:hover, .upload-dropzone.dragover {
+            background: rgba(56, 189, 248, 0.12);
+            border-color: #60a5fa;
+            transform: scale(1.01);
+        }
+        .quick-add-folder-row {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+        .quick-add-folder-row input {
+            flex: 1;
+            background: #020617;
+            border: 1px solid #334155;
+            border-radius: 6px;
+            padding: 5px 8px;
+            font-size: 11px;
+            color: #f8fafc;
+            outline: none;
+        }
+        .quick-add-folder-row input:focus { border-color: #38bdf8; }
+        .btn-quick-add {
+            background: #1e293b;
+            border: 1px solid #38bdf8;
+            color: #38bdf8;
+            border-radius: 6px;
+            padding: 5px 9px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.2s;
+        }
+        .btn-quick-add:hover { background: #38bdf8; color: #0f172a; }
+        .quick-sources-list {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            max-height: 90px;
+            overflow-y: auto;
+            margin-bottom: 8px;
+        }
+        .quick-source-item {
+            background: #1e293b;
+            border-radius: 5px;
+            padding: 4px 6px;
+            font-size: 10.5px;
+            color: #cbd5e1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-family: monospace;
+            border: 1px solid #334155;
+        }
+        .quick-source-item .btn-del-src {
+            color: #f87171;
+            cursor: pointer;
+            font-size: 11px;
+            margin-left: 6px;
+            opacity: 0.7;
+        }
+        .quick-source-item .btn-del-src:hover { opacity: 1; font-weight: bold; }
+
+    </style>
+</head>
+<body>
+    <div class="toast" id="toast">已成功复制到剪贴板！</div>
+
+    <div class="sidebar">
+        <button class="btn-new-chat" onclick="startNewChat()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+            开启新对话
+        </button>
+
+        
+        <h2>⚡ 星空实战大脑</h2>
+
+        <!-- 模型运行架构状态卡 -->
+        <div class="model-badge-box" onclick="openSystemModal()" title="点击查看与管理系统模型及知识库目录配置">
+            <div class="model-badge-row">
+                <span class="badge-tag cloud">云端大模型</span>
+                <span class="badge-val" id="topModelName">deepseek-flash</span>
+            </div>
+            <div class="model-badge-row">
+                <span class="badge-tag local">本地向量</span>
+                <span class="badge-val" id="topEmbedName">BAAI-bge (离线512维)</span>
+            </div>
+        </div>
+
+        <!-- 📂 知识库文件与目录管理区 -->
+        <div class="knowledge-mgr-card">
+            <div class="mgr-title-row">
+                <span>📂 添加本地知识</span>
+                <span class="mgr-badge" id="lblFolderCount">0 个目录</span>
+            </div>
+
+            <!-- 拖拽/上传文件输入 -->
+            <div class="upload-dropzone" onclick="document.getElementById('fileUploadInput').click()" id="uploadDropZone" title="支持选择或直接拖拽多份文件至此处">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+                <div style="text-align:left;">
+                    <div style="font-weight:600;color:#f8fafc;font-size:11px;">点击或拖拽文件到此上传</div>
+                    <div style="font-size:9.5px;color:#94a3b8;">支持 PDF / Word / Excel / TXT / MD</div>
+                </div>
+            </div>
+            <input type="file" id="fileUploadInput" multiple style="display:none" onchange="handleFileUpload(this.files)">
+
+            <!-- 关联本地文件夹路径 -->
+            <div class="quick-add-folder-row">
+                <input type="text" id="quickFolderInput" placeholder="输入文件夹绝对路径 (如 E:\店铺数据)" onkeydown="if(event.key==='Enter') handleQuickAddFolder()">
+                <button class="btn-quick-add" onclick="handleQuickAddFolder()">关联</button>
+            </div>
+
+            <!-- 当前已绑定的文件夹列表 -->
+            <div class="quick-sources-list" id="quickSourcesList"></div>
+
+            <!-- 核心一键扫描入库按钮 -->
+            <button class="btn-scan-action" id="btnScanAction" onclick="startScanProcess()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+                🚀 立即全盘扫描入库
+            </button>
+        </div>
+
+
+        <div class="stat-card">
+            <strong id="sideTotalChunks">0</strong>
+            <span>已索引实操知识切片</span>
+        </div>
+        <div class="stat-card">
+            <strong style="color:#38bdf8;">~5.4 ms</strong>
+            <span>本地向量检索用时</span>
+        </div>
+
+        <!-- Tab 切换 -->
+        <div class="sidebar-tabs">
+            <button class="tab-btn active" id="tabChatBtn" onclick="switchSidebarTab('chat')">💬 历史会话</button>
+            <button class="tab-btn" id="tabCatalogBtn" onclick="switchSidebarTab('catalog')">📚 知识全景树 (<span id="catFilesCount">0</span>)</button>
+        </div>
+
+        <!-- 对话历史面板 -->
+        <div id="panelChat" style="display: flex; flex-direction: column; flex: 1; overflow: hidden; gap: 10px;">
+            <div class="section-header">
+                <span>会话列表</span>
+                <span class="btn-clear-history" onclick="confirmClearAll()" title="清空全部历史会话">
+                    🗑️ 清空
+                </span>
+            </div>
+            <div class="history-list" id="historyList"></div>
+        </div>
+
+        <!-- 知识全景树面板 -->
+        <div id="panelCatalog" class="catalog-container" style="display: none;">
+            <div class="catalog-search-wrap">
+                <span class="catalog-search-icon">🔍</span>
+                <input type="text" class="catalog-search-input" id="catalogSearchInput" placeholder="实时过滤本地文档 (如: 广告 / 选品)..." oninput="filterCatalogTree()">
+            </div>
+
+            <!-- 快捷工具栏: 折叠/展开/大视图 -->
+            <div class="tree-toolbar">
+                <button class="btn-tool" onclick="toggleAllTree(true)" title="一键展开所有分类和子目录">📂 全部展开</button>
+                <button class="btn-tool" onclick="toggleAllTree(false)" title="一键收起所有分类">📁 全部折叠</button>
+                <button class="btn-tool btn-tool-modal" onclick="openCatalogModal()" title="打开全屏知识大盘浏览">⛶ 全景大盘</button>
+            </div>
+
+            <div class="catalog-stats-row" id="catalogStatsRow">
+                <span class="cat-pill">共 <b id="statTotalFiles">0</b> 篇</span>
+                <span class="cat-pill">切片 <b id="statTotalChunks">0</b></span>
+                <span class="cat-pill">📄 <b id="statPdf">20745</b></span>
+                <span class="cat-pill">📊 <b id="statXls">13176</b></span>
+                <span class="cat-pill">📝 <b id="statDocx">4058</b></span>
+            </div>
+
+            <div class="catalog-tree" id="catalogTree">
+                <div style="font-size:12px; color:#64748b; text-align:center; padding: 20px;">正在载入全盘知识目录...</div>
+            </div>
+        </div>
+
+        <div class="export-box">
+            <button class="btn-export" onclick="exportFullChat('html')" title="导出当前会话为精美HTML，可直接发微信/邮件分享">
+                🌐 导出为HTML
+            </button>
+            <button class="btn-export" onclick="exportFullChat('md')" title="导出当前会话为Markdown文档，导入Obsidian/飞书">
+                📄 导出为Markdown
+            </button>
+        </div>
+
+        <div style="font-size:11px; color:#475569; line-height: 1.4;">
+            本地私有知识库 · 支持 PDF / Word / Excel / Markdown / 纯文本
+        </div>
+    </div>
+
+    <div class="chat-container">
+        <div class="chat-box" id="chatBox">
+            <div class="msg ai" id="welcomeMsg">
+                👋 你好！我是你的星空本地私有知识大脑。<br><br>
+                <div style="background:rgba(56,189,248,0.06);border:1px solid rgba(56,189,248,0.25);border-radius:10px;padding:14px;line-height:1.7;">
+                    <strong style="color:#38bdf8;font-size:14px;">🚀 欢迎开启您的专属私有知识库！</strong><br>
+                    <span style="color:#94a3b8;font-size:12px;">当前本地知识库尚未构建索引（已收录切片: 0 条）。您可以选择以下方式导入文档：</span><br><br>
+                    <strong>【两种极速添加方式】：</strong><br>
+                    1️⃣ <strong>上传或拖拽文件</strong>：直接在左侧边栏【点击或拖拽文件到此上传】；<br>
+                    2️⃣ <strong>关联已有文件夹</strong>：在左侧输入框粘贴您的资料文件夹绝对路径（如 <code>E:\店铺数据</code>）并点击【关联】；<br><br>
+                    添加完成后，点击左侧醒目的 <strong>【🚀 立即全盘扫描入库】</strong> 按钮，即可自动解析并生成私有向量库！
+                </div>
+            </div>
+            </div>
+
+        <div class="input-bar">
+            <input type="text" id="userInput" placeholder="输入你想咨询的亚马逊实操问题 (按回车发送)..." onkeydown="if(event.key==='Enter') sendQuestion()">
+            <button onclick="sendQuestion()" id="sendBtn">发送提问</button>
+        </div>
+    </div>
+
+    <!-- 全景大视图 Modal 弹窗 -->
+    <div class="catalog-modal-overlay" id="catalogModalOverlay" onclick="closeCatalogModal(event)">
+        <div class="catalog-modal" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h3>📚 星空知识大脑 · 全盘知识全景大盘 (本地知识大盘)</h3>
+                <button class="btn-close-modal" onclick="closeCatalogModal()">×</button>
+            </div>
+            <div class="modal-body">
+                <!-- 左侧分类列表 -->
+                <div class="modal-left-cats" id="modalCatList"></div>
+                <!-- 右侧文档网格 -->
+                <div class="modal-right-files">
+                    <div class="modal-search-bar">
+                        <input type="text" class="modal-search-input" id="modalSearchInput" placeholder="在当前分类中快速搜索文档名称..." oninput="filterModalFiles()">
+                        <span id="modalCurrentCatInfo" style="font-size:13px; color:#38bdf8; font-weight:600;"></span>
+                    </div>
+                    <div class="modal-file-scroll" id="modalFileList"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'starsky_brain_chat_sessions_v2';
+        const OLD_STORAGE_KEY = 'starsky_brain_chat_history';
+        let isGenerating = false;
+
+        const chatBox = document.getElementById('chatBox');
+        const userInput = document.getElementById('userInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const historyList = document.getElementById('historyList');
+        const toast = document.getElementById('toast');
+
+        // 会话列表，每个会话包含: { id, title, createdAt, records: [...] }
+        let sessions = [];
+        let currentSessionId = null;
+
+        function showToast(text) {
+            toast.innerText = text;
+            toast.style.display = 'block';
+            setTimeout(() => { toast.style.display = 'none'; }, 2200);
+        }
+
+        // 获取当前激活的会话对象
+        function getCurrentSession() {
+            return sessions.find(s => s.id === currentSessionId);
+        }
+
+        // 持久化保存会话列表（LocalStorage + 本地文件双备份）
+        function persistSessions() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions));
+            } catch (e) {
+                console.warn('LocalStorage 写入失败:', e);
+            }
+            try {
+                fetch('/api/history', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(sessions)
+                }).catch(() => {});
+            } catch (e) {}
+        }
+
+        // 渲染左侧会话历史列表
+        function renderSidebar() {
+            historyList.innerHTML = '';
+            sessions.forEach(s => {
+                const item = document.createElement('div');
+                item.className = 'history-item' + (s.id === currentSessionId ? ' active' : '');
+                item.innerHTML = `
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                    <span class="history-item-title" title="${s.title}">${s.title}</span>
+                    <span class="btn-del-session" onclick="deleteSession(event, '${s.id}')" title="删除此会话">×</span>
+                `;
+                item.onclick = () => switchSession(s.id);
+                historyList.appendChild(item);
+            });
+        }
+
+        // 切换会话
+        function switchSession(sessionId) {
+            if (isGenerating || currentSessionId === sessionId) return;
+            currentSessionId = sessionId;
+            renderSidebar();
+            renderCurrentSessionChat();
+            userInput.focus();
+        }
+
+        // 渲染单组问答卡片到聊天区
+        function renderQaCard(record) {
+            const groupEl = document.createElement('div');
+            groupEl.className = 'msg-group';
+            groupEl.id = record.id;
+
+            // 用户消息
+            const userMsg = document.createElement('div');
+            userMsg.className = 'msg user';
+            userMsg.innerText = record.question;
+            groupEl.appendChild(userMsg);
+
+            // AI 消息卡片
+            const aiMsg = document.createElement('div');
+            aiMsg.className = 'msg ai';
+
+            let finalHtml = marked.parse(record.answer);
+            if (record.citations && record.citations.length > 0) {
+                finalHtml += '<div class="citation-box"><strong>📚 检索命中核心出处：</strong>';
+                record.citations.forEach((c) => {
+                    finalHtml += '<div class="citation-item"><span class="tag">' + c.category + '</span> ' + c.file_name + ' (匹配度: ' + c.score + ')</div>';
+                });
+                finalHtml += '</div>';
+            }
+            aiMsg.innerHTML = finalHtml;
+            groupEl.appendChild(aiMsg);
+
+            chatBox.appendChild(groupEl);
+        }
+
+        // 渲染当前会话的所有对话消息
+        function renderCurrentSessionChat() {
+            const session = getCurrentSession();
+            chatBox.innerHTML = '';
+
+            if (!session || session.records.length === 0) {
+                chatBox.innerHTML = `
+                    <div class="msg ai" id="welcomeMsg">
+                        👋 你好！我是你的星空亚马逊实操知识大脑。<br><br>
+                        
+                        你可以随时向我咨询：<br>
+                        • <strong>广告策略</strong>（新品冷启动、非标品打法、ACOS 压制、否定词逻辑）<br>
+                        • <strong>运营诊断</strong>（老品流量下滑、断货重推、Review 差评对策）<br>
+                        • <strong>选品调研</strong>（包装尺寸优化、材质工艺避坑、供应链筛选门槛）
+                    </div>
+                `;
+                return;
+            }
+
+            session.records.forEach(r => renderQaCard(r));
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        // 点击开启新对话（保留之前的所有会话历史！）
+        function startNewChat() {
+            if (isGenerating) return;
+
+            const curr = getCurrentSession();
+            if (curr && curr.records.length === 0) {
+                userInput.value = '';
+                userInput.focus();
+                return;
+            }
+
+            const newSession = {
+                id: 'session_' + Date.now(),
+                title: '新对话',
+                createdAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+                records: []
+            };
+
+            sessions.unshift(newSession);
+            currentSessionId = newSession.id;
+
+            persistSessions();
+            renderSidebar();
+            renderCurrentSessionChat();
+
+            userInput.value = '';
+            userInput.focus();
+            showToast('✨ 已开启新对话（历史会话已保留在左侧）');
+        }
+
+        // 删除单个会话
+        function deleteSession(e, sessionId) {
+            e.stopPropagation();
+            if (isGenerating) return;
+
+            const idx = sessions.findIndex(s => s.id === sessionId);
+            if (idx === -1) return;
+
+            const targetTitle = sessions[idx].title;
+            if (!confirm(`确定删除会话「${targetTitle}」吗？`)) return;
+
+            sessions.splice(idx, 1);
+
+            if (sessions.length === 0) {
+                sessions = [{
+                    id: 'session_' + Date.now(),
+                    title: '新对话',
+                    createdAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+                    records: []
+                }];
+                currentSessionId = sessions[0].id;
+            } else if (currentSessionId === sessionId) {
+                currentSessionId = sessions[0].id;
+            }
+
+            persistSessions();
+            renderSidebar();
+            renderCurrentSessionChat();
+            showToast('🗑️ 会话已删除');
+        }
+
+        // 清空全部历史会话
+        function confirmClearAll() {
+            if (isGenerating) return;
+            if (confirm('确定要清空全部历史会话记录吗？(此操作不可撤销)')) {
+                sessions = [{
+                    id: 'session_' + Date.now(),
+                    title: '新对话',
+                    createdAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+                    records: []
+                }];
+                currentSessionId = sessions[0].id;
+                persistSessions();
+                fetch('/api/history', { method: 'DELETE' }).catch(() => {});
+                renderSidebar();
+                renderCurrentSessionChat();
+                showToast('🧹 全部会话已清空');
+            }
+        }
+
+        // 初始化载入历史会话
+        async function loadSavedHistory() {
+            let loaded = false;
+            try {
+                const res = await fetch('/api/history');
+                const serverData = await res.json();
+                if (Array.isArray(serverData) && serverData.length > 0) {
+                    sessions = serverData;
+                    loaded = true;
+                }
+            } catch (e) {}
+
+            if (!loaded) {
+                const localData = localStorage.getItem(STORAGE_KEY);
+                if (localData) {
+                    try {
+                        const parsed = JSON.parse(localData);
+                        if (Array.isArray(parsed) && parsed.length > 0) {
+                            sessions = parsed;
+                            loaded = true;
+                        }
+                    } catch (e) {}
+                }
+            }
+
+            if (!loaded) {
+                sessions = [{
+                    id: 'session_' + Date.now(),
+                    title: '新对话',
+                    createdAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+                    records: []
+                }];
+            }
+
+            currentSessionId = sessions[0].id;
+            persistSessions();
+            renderSidebar();
+            renderCurrentSessionChat();
+        }
+
+        // 下载辅助函数
+        function downloadFile(content, fileName, mimeType) {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('💾 已导出: ' + fileName);
+        }
+
+        // 导出当前会话完整对话 (支持 HTML 和 Markdown)
+        function exportFullChat(format) {
+            const curr = getCurrentSession();
+            if (!curr || curr.records.length === 0) {
+                alert('当前会话暂无问答记录可导出！');
+                return;
+            }
+
+            const now = new Date().toISOString().slice(0, 10);
+            let cleanTitle = curr.title.replace(/[\\/:*?"<>|\r\n]/g, '').trim() || '实战问答';
+            if (cleanTitle.length > 25) cleanTitle = cleanTitle.slice(0, 25);
+            
+            const fileName = now + '_' + cleanTitle + '.' + (format === 'md' ? 'md' : 'html');
+
+            if (format === 'md') {
+                let md = '# 星空跨境实战知识大脑 · ' + cleanTitle + ' (' + now + ')\n\n';
+                curr.records.forEach((r, idx) => {
+                    md += '## [问答 ' + (idx+1) + '] ' + r.question + '\n\n' + r.answer + '\n\n';
+                    if (r.citations && r.citations.length > 0) {
+                        md += '**引用出处**：\n';
+                        r.citations.forEach(c => {
+                            md += '- [' + c.category + '] ' + c.file_name + ' (匹配度: ' + c.score + ')\n';
+                        });
+                        md += '\n';
+                    }
+                    md += '---\n\n';
+                });
+                downloadFile(md, fileName, 'text/markdown');
+            } else if (format === 'html') {
+                let chatHtml = '';
+                curr.records.forEach((r) => {
+                    chatHtml += `
+                        <div style="margin-bottom:30px; border-bottom:1px solid #e2e8f0; padding-bottom:20px;">
+                            <div style="font-size:16px; font-weight:bold; color:#1d4ed8; margin-bottom:12px;">👤 问：` + r.question + `</div>
+                            <div style="font-size:14.5px; line-height:1.7; color:#1e293b; background:#f8fafc; padding:18px; border-radius:8px; border:1px solid #e2e8f0;">
+                                ` + marked.parse(r.answer) + `
+                            </div>
+                        </div>
+                    `;
+                });
+                const fullHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${cleanTitle}</title><style>body{font-family:sans-serif;max-width:850px;margin:30px auto;padding:20px;line-height:1.7;color:#0f172a;}h1{color:#1e40af;border-bottom:2px solid #e2e8f0;padding-bottom:12px;}.q-box{background:#f8fafc;border-left:4px solid #3b82f6;padding:12px 16px;margin:24px 0 12px 0;font-weight:bold;color:#1e3a8a;border-radius:0 6px 6px 0;}.a-box{background:#fff;border:1px solid #e2e8f0;padding:16px;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,0.05);}.source-tag{font-size:12px;color:#059669;background:#ecfdf5;padding:2px 6px;border-radius:4px;display:inline-block;margin-top:8px;}code{background:#f1f5f9;padding:2px 4px;border-radius:3px;font-size:13px;}pre{background:#0f172a;color:#f8fafc;padding:12px;border-radius:6px;overflow-x:auto;}table{border-collapse:collapse;width:100%;margin:12px 0;}th,td{border:1px solid #cbd5e1;padding:8px 12px;text-align:left;}th{background:#f1f5f9;}</style></head><body><h1 style="color:#1d4ed8;border-bottom:2px solid #e2e8f0;padding-bottom:10px;">星空跨境实战知识大脑 · ${cleanTitle}</h1><div style="font-size:13px;color:#64748b;margin-bottom:24px;">导出日期：${now}</div>${chatHtml}</body></html>`;
+                downloadFile(fullHtml, fileName, 'text/html');
+            }
+        }
+
+        // 发送提问
+        async function sendQuestion() {
+            const q = userInput.value.trim();
+            if (!q || isGenerating) return;
+
+            let session = getCurrentSession();
+            if (!session) {
+                session = {
+                    id: 'session_' + Date.now(),
+                    title: q.slice(0, 24),
+                    createdAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+                    records: []
+                };
+                sessions.unshift(session);
+                currentSessionId = session.id;
+            } else if (session.records.length === 0 || session.title === '新对话') {
+                session.title = q.slice(0, 24);
+            }
+
+            renderSidebar();
+            isGenerating = true;
+            sendBtn.disabled = true;
+
+            const recordId = 'qa_' + Date.now();
+
+            // 移除欢迎语
+            const welcome = document.getElementById('welcomeMsg');
+            if (welcome) welcome.remove();
+
+            // 创建消息组合卡片容器
+            const groupEl = document.createElement('div');
+            groupEl.className = 'msg-group';
+            groupEl.id = recordId;
+
+            // 用户消息
+            const userMsg = document.createElement('div');
+            userMsg.className = 'msg user';
+            userMsg.innerText = q;
+            groupEl.appendChild(userMsg);
+
+            // AI 消息卡片
+            const aiMsg = document.createElement('div');
+            aiMsg.className = 'msg ai';
+            aiMsg.innerHTML = '🔍 正在本地毫秒级语义检索知识切片...';
+            groupEl.appendChild(aiMsg);
+
+            chatBox.appendChild(groupEl);
+            userInput.value = '';
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            let rawText = '';
+            let metaInfo = null;
+
+            try {
+                const response = await fetch('/api/ask_stream', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ query: q })
+                });
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder('utf-8');
+                let buffer = '';
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop();
+
+                    for (const line of lines) {
+                        if (!line.trim()) continue;
+                        try {
+                            const data = JSON.parse(line);
+                            if (data.type === 'meta') {
+                                metaInfo = data;
+                                aiMsg.innerHTML = '<span class="cursor"></span>';
+                            } else if (data.type === 'token') {
+                                rawText += data.content;
+                                aiMsg.innerHTML = marked.parse(rawText) + '<span class="cursor"></span>';
+                                chatBox.scrollTop = chatBox.scrollHeight;
+                            } else if (data.type === 'done') {
+                                let finalHtml = marked.parse(rawText);
+                                if (metaInfo && metaInfo.citations && metaInfo.citations.length > 0) {
+                                    finalHtml += '<div class="citation-box"><strong>📚 检索命中核心出处 (耗时 ' + metaInfo.search_ms + 'ms)：</strong>';
+                                    metaInfo.citations.forEach((c) => {
+                                        finalHtml += '<div class="citation-item"><span class="tag">' + c.category + '</span> ' + c.file_name + ' (匹配度: ' + c.score + ')</div>';
+                                    });
+                                    finalHtml += '</div>';
+                                }
+
+                                aiMsg.innerHTML = finalHtml;
+
+                                session.records.push({
+                                    id: recordId,
+                                    question: q,
+                                    answer: rawText,
+                                    citations: metaInfo ? metaInfo.citations : []
+                                });
+                                persistSessions();
+                                renderSidebar();
+                            }
+                        } catch (e) {}
+                    }
+                }
+            } catch (err) {
+                aiMsg.innerHTML = '❌ 发生异常: ' + err;
+            } finally {
+                isGenerating = false;
+                sendBtn.disabled = false;
+                chatBox.scrollTop = chatBox.scrollHeight;
+                userInput.focus();
+            }
+        }
+
+        // ==========================================
+        // 知识全景目录树 (Catalog Explorer 优化版)
+        // ==========================================
+        let catalogData = null;
+        let activeModalCatIndex = 0;
+
+        function switchSidebarTab(tabName) {
+            const chatBtn = document.getElementById('tabChatBtn');
+            const catBtn = document.getElementById('tabCatalogBtn');
+            const panelChat = document.getElementById('panelChat');
+            const panelCatalog = document.getElementById('panelCatalog');
+
+            if (tabName === 'chat') {
+                chatBtn.classList.add('active');
+                catBtn.classList.remove('active');
+                panelChat.style.display = 'flex';
+                panelCatalog.style.display = 'none';
+            } else {
+                chatBtn.classList.remove('active');
+                catBtn.classList.add('active');
+                panelChat.style.display = 'none';
+                panelCatalog.style.display = 'flex';
+                if (!catalogData) {
+                    loadCatalogData();
+                }
+            }
+        }
+
+        async function loadCatalogData() {
+            const treeEl = document.getElementById('catalogTree');
+            try {
+                const res = await fetch('/api/catalog');
+                catalogData = await res.json();
+                
+                const totalF = (catalogData.total_files !== undefined) ? catalogData.total_files : 0;
+                const totalC = (catalogData.total_chunks !== undefined) ? catalogData.total_chunks : 0;
+
+                const searchInput = document.getElementById('catalogSearchInput');
+                if (searchInput) {
+                    searchInput.placeholder = totalF > 0 ? `实时过滤 ${totalF.toLocaleString()} 份文档 (如: 广告 / 选品)...` : '知识库尚未建库，请先关联目录或上传文件后扫描入库';
+                }
+
+                const welcomeEl = document.getElementById('welcomeMsg');
+                if (welcomeEl) {
+                    if (totalF > 0) {
+                        welcomeEl.innerHTML = `👋 你好！我是你的星空本地私有知识大脑。<br><br>
+我已经完整吸收了您在本地知识库的 <strong>${totalF.toLocaleString()} 份文档、共计 ${totalC.toLocaleString()} 条私域实操经验与知识切片</strong>。<br>
+您可以随时向我咨询：<br>
+• <strong>广告策略</strong>（新品冷启动、非标品打法、ACOS 压制、否定词逻辑）<br>
+• <strong>运营诊断</strong>（老品流量下滑、断货重推、Review 差评对策）<br>
+• <strong>选品调研</strong>（包装尺寸优化、材质工艺避坑、供应链筛选门槛）`;
+                    } else {
+                        welcomeEl.innerHTML = `👋 你好！我是你的星空本地私有知识大脑。<br><br>
+<div style="background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.25);border-radius:10px;padding:14px;line-height:1.7;">
+<strong style="color:#38bdf8;font-size:15px;">🚀 欢迎开启您的本地私有知识库！</strong><br>
+当前本地向量索引库尚未构建（切片数显示为 0，属首次使用正常状态）。<br><br>
+<strong>【如何添加本地知识库】：</strong><br>
+1️⃣ 在左侧输入框粘贴资料文件夹路径并点【关联】，或直接把 PDF / Word / Excel / TXT 拖进虚线框；<br>
+2️⃣ 点击【立即全盘扫描入库】。第一次建库如尚未预下载模型，需要联网下载约 90MB 到本目录的 models 文件夹；<br>
+3️⃣ 建库完成后即可提问。也可用【3-一键扫描建库.bat】做同样的事。
+</div>`;
+                    }
+                }
+
+                const catFilesEl = document.getElementById('catFilesCount');
+                if (catFilesEl) catFilesEl.innerText = totalF;
+
+                const statFilesEl = document.getElementById('statTotalFiles');
+                if (statFilesEl) statFilesEl.innerText = totalF;
+
+                const statChunksEl = document.getElementById('statTotalChunks');
+                if (statChunksEl) statChunksEl.innerText = totalC;
+
+                const sideTotalEl = document.getElementById('sideTotalChunks');
+                if (sideTotalEl) sideTotalEl.innerText = totalC.toLocaleString();
+
+                const exts = catalogData.ext_stats || {};
+                const statPdfEl = document.getElementById('statPdf');
+                if (statPdfEl) statPdfEl.innerText = exts.pdf || 0;
+
+                const statDocxEl = document.getElementById('statDocx');
+                if (statDocxEl) statDocxEl.innerText = (exts.docx || 0) + (exts.doc || 0);
+
+                const xlsEl = document.getElementById('statXls');
+                if (xlsEl) xlsEl.innerText = (exts.xlsx || 0) + (exts.xls || 0);
+
+                // 默认折叠渲染 (只渲染 12 个分类，毫秒级即时呈现，杜绝卡顿)
+                renderCatalogTree(catalogData.categories || [], '', false);
+            } catch (err) {
+                treeEl.innerHTML = `<div style="font-size:12px; color:#ef4444; padding:12px;">加载目录树失败: ${err.message}</div>`;
+            }
+        }
+
+        function getFileIcon(ext) {
+            ext = (ext || '').toLowerCase();
+            if (ext === 'pdf') return '📄';
+            if (ext === 'docx' || ext === 'doc') return '📝';
+            if (ext === 'xlsx' || ext === 'xls') return '📊';
+            if (ext === 'md') return '📋';
+            if (ext === 'txt') return '📃';
+            if (ext === 'py') return '🐍';
+            return '📄';
+        }
+
+        // 渲染目录树 (forceExpand: 是否强制全部展开)
+        function renderCatalogTree(categories, keyword = '', forceExpand = false) {
+            const treeEl = document.getElementById('catalogTree');
+            treeEl.innerHTML = '';
+            const kw = (keyword || '').trim().toLowerCase();
+
+            if (!categories || categories.length === 0) {
+                treeEl.innerHTML = '<div style="font-size:12px; color:#64748b; padding:12px;">知识库中暂无可索引的文档</div>';
+                return;
+            }
+
+            // 如果有搜索词，默认自动展开匹配的项
+            const shouldExpand = kw ? true : forceExpand;
+            let matchCount = 0;
+
+            categories.forEach((cat, catIdx) => {
+                let catMatches = false;
+                const foldersHtml = [];
+
+                cat.folders.forEach((fld, fldIdx) => {
+                    const matchedFiles = fld.files.filter(f => {
+                        if (!kw) return true;
+                        return f.name.toLowerCase().includes(kw) || fld.folder_name.toLowerCase().includes(kw) || cat.category_name.toLowerCase().includes(kw);
+                    });
+
+                    if (matchedFiles.length > 0) {
+                        catMatches = true;
+                        matchCount += matchedFiles.length;
+
+                        // 限制单个目录前 60 个文件，如果超过提供快捷展开，避免 DOM 爆炸
+                        const limit = (shouldExpand && matchedFiles.length > 60 && !kw) ? 60 : matchedFiles.length;
+                        const displayFiles = matchedFiles.slice(0, limit);
+
+                        const filesListHtml = displayFiles.map(f => {
+                            const icon = getFileIcon(f.ext);
+                            const cleanName = f.name.replace(/["']/g, '');
+                            return `
+                                <div class="tree-file-item" onclick="onTreeFileClick('${cleanName}')" title="点击将《${cleanName}》填入提问框">
+                                    <div class="tree-file-title">
+                                        <span>${icon}</span>
+                                        <span style="overflow:hidden; text-overflow:ellipsis;">${f.name}</span>
+                                    </div>
+                                    <span class="tree-file-chunk">${f.chunks}切片</span>
+                                    <button class="btn-tree-ask" onclick="event.stopPropagation(); askAboutTreeFile('${cleanName}')">✨解读</button>
+                                </div>
+                            `;
+                        }).join('');
+
+                        const extraTip = (matchedFiles.length > limit) ? 
+                            `<div style="font-size:11px; color:#38bdf8; text-align:center; padding:4px; cursor:pointer;" onclick="openCatalogModalWithCat(${catIdx})">还有 ${matchedFiles.length - limit} 篇... 点击打开全景大盘查看全部 ➔</div>` : '';
+
+                        const folderBodyStyle = shouldExpand ? 'display: flex;' : 'display: none;';
+                        const folderArrowClass = shouldExpand ? 'tree-arrow expanded' : 'tree-arrow';
+
+                        foldersHtml.push(`
+                            <div class="tree-folder">
+                                <div class="tree-folder-header" onclick="toggleFolderNode(this)">
+                                    <span class="${folderArrowClass}">▶</span>
+                                    <span>📂</span> <b>${fld.folder_name}</b> <span style="font-size:10px; color:#64748b;">(${matchedFiles.length})</span>
+                                </div>
+                                <div class="tree-folder-body" style="${folderBodyStyle}">
+                                    ${filesListHtml}
+                                    ${extraTip}
+                                </div>
+                            </div>
+                        `);
+                    }
+                });
+
+                if (catMatches) {
+                    const catBox = document.createElement('div');
+                    catBox.className = 'tree-category';
+                    const catBodyStyle = shouldExpand ? 'display: flex;' : 'display: none;';
+                    const catArrowClass = shouldExpand ? 'tree-arrow expanded' : 'tree-arrow';
+
+                    catBox.innerHTML = `
+                        <div class="tree-cat-header" onclick="toggleCatNode(this)">
+                            <div style="display:flex; align-items:center; gap:6px;">
+                                <span class="${catArrowClass}">▶</span>
+                                <span>📁</span> <span>${cat.category_name}</span>
+                            </div>
+                            <span style="font-size:10.5px; background:rgba(56,189,248,0.15); color:#38bdf8; padding:2px 6px; border-radius:4px; font-weight:normal;">
+                                ${cat.chunks_count} 条切片
+                            </span>
+                        </div>
+                        <div class="tree-cat-body" style="${catBodyStyle}">
+                            ${foldersHtml.join('')}
+                        </div>
+                    `;
+                    treeEl.appendChild(catBox);
+                }
+            });
+
+            if (kw && matchCount === 0) {
+                treeEl.innerHTML = `<div style="font-size:12px; color:#94a3b8; text-align:center; padding:20px;">未找到与 "${keyword}" 相关的文档</div>`;
+            }
+        }
+
+        // 一键全部展开 / 一键全部折叠
+        function toggleAllTree(expand) {
+            if (catalogData && catalogData.categories) {
+                renderCatalogTree(catalogData.categories, '', expand);
+            }
+        }
+
+        function filterCatalogTree() {
+            const kw = document.getElementById('catalogSearchInput').value;
+            if (catalogData && catalogData.categories) {
+                renderCatalogTree(catalogData.categories, kw, false);
+            }
+        }
+
+        function toggleCatNode(headerEl) {
+            const arrow = headerEl.querySelector('.tree-arrow');
+            const body = headerEl.nextElementSibling;
+            if (body) {
+                const isHidden = (body.style.display === 'none' || !body.style.display);
+                body.style.display = isHidden ? 'flex' : 'none';
+                if (arrow) {
+                    if (isHidden) arrow.classList.add('expanded');
+                    else arrow.classList.remove('expanded');
+                }
+            }
+        }
+
+        function toggleFolderNode(headerEl) {
+            const arrow = headerEl.querySelector('.tree-arrow');
+            const body = headerEl.nextElementSibling;
+            if (body) {
+                const isHidden = (body.style.display === 'none' || !body.style.display);
+                body.style.display = isHidden ? 'flex' : 'none';
+                if (arrow) {
+                    if (isHidden) arrow.classList.add('expanded');
+                    else arrow.classList.remove('expanded');
+                }
+            }
+        }
+
+        function onTreeFileClick(fileName) {
+            userInput.value = `请结合本地知识库中的《${fileName}》这份资料，详细总结其核心观点、关键实战结论与落地打法步骤：`;
+            userInput.focus();
+            showToast(`已选中《${fileName}》，回车即可立即发起提问！`);
+        }
+
+        function askAboutTreeFile(fileName) {
+            userInput.value = `请结合本地知识库中的《${fileName}》这份资料，详细总结其核心观点、关键实战结论与落地打法步骤：`;
+            switchSidebarTab('chat');
+            sendQuestion();
+        }
+
+        // ==========================================
+        // 全景大视图 Modal 弹窗逻辑 (双栏大盘浏览)
+        // ==========================================
+        function openCatalogModal() {
+            const overlay = document.getElementById('catalogModalOverlay');
+            overlay.style.display = 'flex';
+            renderModalCats();
+            renderModalFiles();
+        }
+
+        function openCatalogModalWithCat(catIdx) {
+            activeModalCatIndex = catIdx;
+            openCatalogModal();
+        }
+
+        function closeCatalogModal(e) {
+            if (e && e.target !== e.currentTarget && !e.target.classList.contains('btn-close-modal')) return;
+            document.getElementById('catalogModalOverlay').style.display = 'none';
+        }
+
+        function renderModalCats() {
+            const catListEl = document.getElementById('modalCatList');
+            catListEl.innerHTML = '';
+            if (!catalogData || !catalogData.categories) return;
+
+            catalogData.categories.forEach((c, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'modal-cat-btn' + (idx === activeModalCatIndex ? ' active' : '');
+                btn.innerHTML = `
+                    <span>📁 ${c.category_name}</span>
+                    <span style="font-size:11px; opacity:0.8;">${c.files_count}篇</span>
+                `;
+                btn.onclick = () => {
+                    activeModalCatIndex = idx;
+                    document.querySelectorAll('.modal-cat-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    renderModalFiles();
+                };
+                catListEl.appendChild(btn);
+            });
+        }
+
+        function renderModalFiles(kw = '') {
+            const fileListEl = document.getElementById('modalFileList');
+            const infoEl = document.getElementById('modalCurrentCatInfo');
+            fileListEl.innerHTML = '';
+
+            if (!catalogData || !catalogData.categories || !catalogData.categories[activeModalCatIndex]) return;
+
+            const cat = catalogData.categories[activeModalCatIndex];
+            infoEl.innerText = `📂 ${cat.category_name} (共 ${cat.files_count} 篇文档 / ${cat.chunks_count} 条切片)`;
+
+            let allFiles = [];
+            cat.folders.forEach(fld => {
+                fld.files.forEach(f => {
+                    allFiles.push({ ...f, folder: fld.folder_name });
+                });
+            });
+
+            if (kw) {
+                allFiles = allFiles.filter(f => f.name.toLowerCase().includes(kw.toLowerCase()) || f.folder.toLowerCase().includes(kw.toLowerCase()));
+            }
+
+            if (allFiles.length === 0) {
+                fileListEl.innerHTML = '<div style="grid-column:1/-1; color:#94a3b8; text-align:center; padding:40px;">未找到匹配文档</div>';
+                return;
+            }
+
+            allFiles.forEach(f => {
+                const icon = getFileIcon(f.ext);
+                const card = document.createElement('div');
+                card.className = 'modal-file-card';
+                card.innerHTML = `
+                    <div class="modal-file-card-title">
+                        <span>${icon}</span>
+                        <span>${f.name}</span>
+                    </div>
+                    <div class="modal-file-card-meta">
+                        <span>📂 ${f.folder} · <b style="color:#38bdf8;">${f.chunks} 切片</b></span>
+                        <button class="btn-modal-ask" onclick="event.stopPropagation(); askAboutModalFile('${f.name}')">✨ 解读此文档</button>
+                    </div>
+                `;
+                card.onclick = () => {
+                    onTreeFileClick(f.name);
+                    closeCatalogModal();
+                };
+                fileListEl.appendChild(card);
+            });
+        }
+
+        function filterModalFiles() {
+            const kw = document.getElementById('modalSearchInput').value;
+            renderModalFiles(kw);
+        }
+
+        function askAboutModalFile(fileName) {
+            closeCatalogModal();
+            askAboutTreeFile(fileName);
+        }
+
+        // 页面初始化时载入历史会话并立即载入全景目录树
+        
+        // === 增强控制逻辑：系统信息、一键扫描建库与弹窗交互 ===
+        let scanTimer = null;
+
+        // === 拖拽上传与文件管理交互逻辑 ===
+        async function handleFileUpload(files) {
+            if (!files || files.length === 0) return;
+            const formData = new FormData();
+            for (let i = 0; i < files.length; i++) {
+                formData.append('files', files[i]);
+            }
+            try {
+                const res = await fetch('/api/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await res.json();
+                if (data.status === 'ok') {
+                    await loadSystemInfo();
+                    if (confirm(`${data.message}\n\n是否立即开始全盘扫描建库？`)) {
+                        startScanProcess();
+                    }
+                } else {
+                    alert('上传失败: ' + data.message);
+                }
+            } catch(e) {
+                alert('上传请求异常: ' + e);
+            }
+        }
+
+        async function handleQuickAddFolder() {
+            const input = document.getElementById('quickFolderInput');
+            const btn = document.querySelector('.btn-quick-add');
+            const p = input.value.trim();
+            if (!p) { alert('请输入有效的文件夹绝对路径（例如 E:\亚马逊资料汇总）'); return; }
+            if (btn) btn.innerText = '关联中...';
+            try {
+                const res = await fetch('/api/config/sources', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ path: p })
+                });
+                const data = await res.json();
+                if (data.status === 'ok') {
+                    input.value = '';
+                    await loadSystemInfo();
+                    if (confirm(`${data.message}\n\n是否立即启动全盘扫描入库？`)) {
+                        startScanProcess();
+                    }
+                } else {
+                    alert('关联失败: ' + data.message);
+                }
+            } catch(e) {
+                alert('请求异常: ' + e);
+            } finally {
+                if (btn) btn.innerText = '关联';
+            }
+        }
+
+        async function deleteSourceDir(p) {
+            if (!confirm(`确定要从知识库中移除该目录吗？\n${p}`)) return;
+            try {
+                const res = await fetch('/api/delete_source', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ path: p })
+                });
+                const data = await res.json();
+                if (data.status === 'ok') {
+                    await loadSystemInfo();
+                } else {
+                    alert('移除失败: ' + data.message);
+                }
+            } catch(e) {
+                alert('请求异常: ' + e);
+            }
+        }
+
+        function setupDragAndDrop() {
+            const dropzone = document.getElementById('uploadDropZone');
+            if (!dropzone) return;
+
+            ['dragenter', 'dragover'].forEach(name => {
+                dropzone.addEventListener(name, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropzone.classList.add('dragover');
+                });
+            });
+
+            ['dragleave', 'drop'].forEach(name => {
+                dropzone.addEventListener(name, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropzone.classList.remove('dragover');
+                });
+            });
+
+            dropzone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropzone.classList.remove('dragover');
+                const dt = e.dataTransfer;
+                if (dt && dt.files && dt.files.length > 0) {
+                    handleFileUpload(dt.files);
+                }
+            });
+        }
+
+        async function loadSystemInfo() {
+            try {
+                const res = await fetch('/api/system_info');
+                const info = await res.json();
+
+                const topM = document.getElementById('topModelName');
+                if (topM) topM.innerText = info.ai_model?.model_name || 'deepseek-flash';
+
+                const modalM = document.getElementById('modalModelName');
+                if (modalM) modalM.innerText = info.ai_model?.model_name || 'deepseek-flash';
+
+                const modalB = document.getElementById('modalApiBase');
+                if (modalB) modalB.innerText = info.ai_model?.api_base || 'https://api.deepseek.com';
+
+                const modalK = document.getElementById('modalApiKey');
+                if (modalK) modalK.innerText = info.ai_model?.api_key_masked || '未配置';
+
+                const srcList = document.getElementById('modalSourceList');
+                const quickList = document.getElementById('quickSourcesList');
+                const lblCount = document.getElementById('lblFolderCount');
+
+                if (info.knowledge_sources) {
+                    if (lblCount) lblCount.innerText = info.knowledge_sources.length + ' 个目录';
+
+                    if (quickList) {
+                        quickList.innerHTML = info.knowledge_sources.map(s => {
+                            const name = s.path.replace(/\\/g, '/').split('/').pop() || s.path;
+                            const enc = encodeURIComponent(s.path);
+                            return `
+                                <div class="quick-source-item" title="${s.path}">
+                                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:145px;">📁 ${name} (${s.doc_count || 0}篇)</span>
+                                    <span class="btn-del-src" data-path="${enc}" onclick="deleteSourceDir(decodeURIComponent(this.dataset.path))" title="移除该目录">×</span>
+                                </div>
+                            `;
+                        }).join('');
+                    }
+
+                    if (srcList) {
+                        srcList.innerHTML = info.knowledge_sources.map(s => {
+                            const enc = encodeURIComponent(s.path);
+                            return `
+                                <div class="source-pill ${s.exists ? 'valid' : 'invalid'}">
+                                    <span>📁 ${s.path} (${s.doc_count || 0} 篇可用文档)</span>
+                                    <div>
+                                        <span style="font-size:11px;margin-right:8px;">${s.exists ? '✓ 路径正常' : '⚠️ 路径不存在'}</span>
+                                        <span class="btn-del-src" style="color:#f87171;cursor:pointer;" data-path="${enc}" onclick="deleteSourceDir(decodeURIComponent(this.dataset.path))" title="移除目录">×</span>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('');
+                    }
+                }
+
+                // 如果后台正在执行扫描建库，自动拉起进度弹窗
+                if (info.is_indexing) {
+                    const backdrop = document.getElementById('scanModalBackdrop');
+                    if (backdrop && !backdrop.classList.contains('active')) {
+                        backdrop.classList.add('active');
+                    }
+                    if (!scanTimer) {
+                        scanTimer = setInterval(pollScanProgress, 800);
+                    }
+                }
+            } catch(e) {
+                console.error('loadSystemInfo error:', e);
+            }
+        }
+
+        function openSystemModal() {
+            loadSystemInfo();
+            document.getElementById('systemModalBackdrop').classList.add('active');
+        }
+
+        function closeSystemModal() {
+            document.getElementById('systemModalBackdrop').classList.remove('active');
+        }
+
+        async function addNewSourceDir() {
+            const input = document.getElementById('newSourceInput');
+            const p = input.value.trim();
+            if (!p) { alert('请输入有效的文件夹路径'); return; }
+            try {
+                const res = await fetch('/api/config/sources', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ path: p })
+                });
+                const data = await res.json();
+                if (data.status === 'ok') {
+                    input.value = '';
+                    await loadSystemInfo();
+                    alert(data.message + '！即将为您启动一键建库。');
+                    closeSystemModal();
+                    startScanProcess();
+                } else {
+                    alert('添加失败: ' + data.message);
+                }
+            } catch(e) {
+                alert('请求异常: ' + e);
+            }
+        }
+
+        async function startScanProcess() {
+            const backdrop = document.getElementById('scanModalBackdrop');
+            if (backdrop) backdrop.classList.add('active');
+            const logBox = document.getElementById('scanLogBox');
+            if (logBox) logBox.innerText = '正在启动或同步后台扫描建库任务...\n';
+            if (!scanTimer) {
+                scanTimer = setInterval(pollScanProgress, 800);
+            }
+            try {
+                const res = await fetch('/api/scan', { method: 'POST' });
+                const data = await res.json();
+                if (logBox && data.message) {
+                    logBox.innerText += data.message + '\n';
+                }
+            } catch(e) {
+                if (logBox) logBox.innerText += '请求后台异常: ' + e + '\n';
+            }
+        }
+
+        async function pollScanProgress() {
+            try {
+                const res = await fetch('/api/scan/progress');
+                const data = await res.json();
+                const prog = data.progress || {};
+                const pct = prog.percent || 0;
+
+                const pBar = document.getElementById('scanProgressBar');
+                if (pBar) pBar.style.width = pct + '%';
+
+                const pBadge = document.getElementById('scanPercentBadge');
+                if (pBadge) pBadge.innerText = pct + '%';
+
+                const sMsg = document.getElementById('scanStatusMsg');
+                if (sMsg) sMsg.innerText = prog.message || '正在处理中...';
+
+                const logBox = document.getElementById('scanLogBox');
+                if (logBox && data.logs) {
+                    logBox.innerText = data.logs.join('\n');
+                    logBox.scrollTop = logBox.scrollHeight;
+                }
+
+                if (!data.is_indexing && pct >= 100) {
+                    clearInterval(scanTimer);
+                    scanTimer = null;
+                    document.getElementById('btnScanClose').innerText = '🎉 建库完毕 (点击关闭)';
+                    loadCatalogData();
+                    loadSystemInfo();
+                } else if (!data.is_indexing && prog.status === 'error') {
+                    clearInterval(scanTimer);
+                    scanTimer = null;
+                    document.getElementById('btnScanClose').innerText = '❌ 发生异常 (点击关闭)';
+                }
+            } catch(e) {
+                console.error('pollScanProgress error:', e);
+            }
+        }
+
+        function closeScanModal() {
+            document.getElementById('scanModalBackdrop').classList.remove('active');
+        }
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            loadSystemInfo();
+            setupDragAndDrop();
+            await loadSavedHistory();
+            await loadCatalogData();
+            if (!sessions || sessions.length === 0) {
+                switchSidebarTab('catalog');
+            }
+        });
+    </script>
+
+    <!-- 扫描进度与建库弹窗 -->
+    <div class="scan-modal-backdrop" id="scanModalBackdrop">
+        <div class="scan-modal-card">
+            <div class="scan-header">
+                <h3>🚀 本地知识大脑 · 正在扫描建库</h3>
+                <span id="scanPercentBadge" style="font-family:monospace;color:#38bdf8;font-weight:700;font-size:15px;">0%</span>
+            </div>
+            <div class="scan-progress-bar-bg">
+                <div class="scan-progress-bar-fill" id="scanProgressBar"></div>
+            </div>
+            <div class="scan-status-text">
+                <span id="scanStatusMsg">正在初始化扫描引擎...</span>
+            </div>
+            <div class="scan-log-box" id="scanLogBox"></div>
+            <div class="scan-footer">
+                <button class="btn-modal-close" id="btnScanClose" onclick="closeScanModal()">后台运行</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 系统模型与知识源配置弹窗 -->
+    <div class="scan-modal-backdrop" id="systemModalBackdrop">
+        <div class="scan-modal-card">
+            <div class="scan-header">
+                <h3>⚙️ 系统模型与知识源配置状态</h3>
+                <button class="btn-modal-close" style="padding:4px 10px;" onclick="closeSystemModal()">×</button>
+            </div>
+            <div class="config-row">
+                <label>🧠 推理大脑架构 (云端大模型 API):</label>
+                <div style="background:#1e293b;padding:8px 12px;border-radius:6px;font-family:monospace;font-size:12px;line-height:1.7;">
+                    • 模型名称：<b id="modalModelName" style="color:#60a5fa;">deepseek-flash</b><br>
+                    • API 接口：<span id="modalApiBase" style="color:#94a3b8;">https://api.deepseek.com</span><br>
+                    • 密钥状态：<span id="modalApiKey" style="color:#34d399;">已配置 (安全脱敏保护)</span>
+                </div>
+            </div>
+            <div class="config-row">
+                <label>⚡ 语义检索架构 (100% 本地离线运行):</label>
+                <div style="background:#1e293b;padding:8px 12px;border-radius:6px;font-family:monospace;font-size:12px;line-height:1.7;">
+                    • 嵌入模型：<b style="color:#34d399;">BAAI/bge-small-zh-v1.5</b> (512维密集向量)<br>
+                    • 推理加速：ONNX Runtime 本地 CPU 极速运算，毫秒级响应<br>
+                    • 隐私机制：文档切片检索完全在您电脑本地完成，文件零外传！
+                </div>
+            </div>
+            <div class="config-row">
+                <label>📂 已绑定的本地知识文件夹路径 (config.ini):</label>
+                <div class="source-pill-list" id="modalSourceList">
+                    <!-- 动态渲染 -->
+                </div>
+            </div>
+            <div class="config-row" style="margin-top:14px;">
+                <label>➕ 添加新的知识文件夹路径：</label>
+                <div style="display:flex;gap:8px;">
+                    <input type="text" id="newSourceInput" placeholder="输入 Windows 绝对路径 (如 D:\资料库)" style="flex:1;background:#020617;border:1px solid #334155;border-radius:6px;padding:8px 10px;color:#f8fafc;font-size:12px;">
+                    <button class="btn-modal-primary" onclick="addNewSourceDir()">添加并扫描</button>
+                </div>
+            </div>
+            <div class="scan-footer" style="margin-top:16px;">
+                <button class="btn-modal-close" onclick="closeSystemModal()">关闭</button>
+                <button class="btn-modal-primary" onclick="closeSystemModal(); startScanProcess();">🚀 立即重新建库</button>
+            </div>
+        </div>
+    </div>
+
+</body>
+</html>
