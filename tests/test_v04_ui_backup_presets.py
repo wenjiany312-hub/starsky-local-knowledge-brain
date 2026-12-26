@@ -368,6 +368,95 @@ def test_edited_report_export_uses_human_text_and_preserves_citations(isolated_v
 
 
 # ==============================================================================
+# 5b. 出版级离线 HTML 渲染器 + 3 套主题 + H1 标题提取 + XSS 防护 + 商业报告美化预设
+# ==============================================================================
+
+
+def test_publication_grade_html_export_three_themes_markdown_and_xss(isolated_v04_env):
+    realistic_md = (
+        "# 亚马逊 AMC 实操步骤深度版：从人群创建到实验验收\n\n"
+        "> **核心结论：**先用 14 天加购未购人群做小预算对照实验 [1]，单均成本控制在 **9 美元** 以内。\n\n"
+        "## 一、核心指标对比表\n\n"
+        "| 阶段 | 建议预算 | 验收阈值 |\n"
+        "| :--- | :---: | ---: |\n"
+        "| 冷启动对照 | $30/天 | CTR >= 0.85% [1] |\n"
+        "| 放量扩展 | $120/天 | ACOS <= 18% [2] |\n\n"
+        "> **💡 AI 延伸补充：**建议同步监控自然位与品牌新客占比变化。\n\n"
+        "## 二、落地检查清单\n\n"
+        "- [x] 核对商品与履约可变成本（广告前贡献：**12 元 / 单**）\n"
+        "- [ ] 配置 AMC 人群 SQL 并启动 14 天对照 <script>alert(1)</script>\n\n"
+        "```sql\nSELECT user_id FROM amc_cart_abandoners LIMIT 100;\n```\n"
+    )
+    payload = {
+        "kind": "qa",
+        "title": "请把上面方案继续扩写实操步骤",
+        "query": "请把上面方案继续扩写实操步骤",
+        "answer": realistic_md,
+        "model_name": "deepseek-chat",
+        "boundary_label": "国内云端",
+        "edited": True,
+        "citations": [
+            {
+                "file_name": "AMC实操手册.pdf",
+                "category": "广告与投放",
+                "location": "第 6 页",
+                "score": 0.96,
+                "source": "/mock/ads/AMC实操手册.pdf",
+                "content": "加购未购 14 天人群对照实验操作指南。",
+            },
+            {
+                "file_name": "预算阈值表.xlsx",
+                "category": "财务与数据",
+                "location": "Sheet: 广告预算",
+                "score": 0.90,
+                "source": "/mock/fin/预算阈值表.xlsx",
+                "content": "放量阶段目标 ACOS 控制在 18% 以内。",
+            },
+        ],
+    }
+
+    client = TestClient(web_app.app)
+    for theme_id in ("business_tabler", "notion_paper", "print_clean"):
+        resp = client.post("/api/export/html", json={**payload, "theme": theme_id})
+        assert resp.status_code == 200
+        html_text = resp.content.decode("utf-8")
+
+        # 主题标记与真实 H1 标题提取（不再把追问指令当主标题）
+        assert f'data-export-theme="{theme_id}"' in html_text
+        assert "<title>亚马逊 AMC 实操步骤深度版：从人群创建到实验验收</title>" in html_text
+        assert "<h1>亚马逊 AMC 实操步骤深度版：从人群创建到实验验收</h1>" in html_text
+
+        # 完整渲染结构标签 + 章节目录 + 跳转引用脚标 + 底部来源表
+        assert '<aside class="toc-sidebar"' in html_text
+        assert '<table class="md-table">' in html_text
+        assert "<blockquote class=\"callout" in html_text
+        assert '<ul class="task-list">' in html_text
+        assert '<pre class="code-block">' in html_text
+        assert "<strong>9 美元</strong>" in html_text
+        assert "<strong>12 元 / 单</strong>" in html_text
+        assert "<strong>💡 AI 延伸补充：</strong>" in html_text
+        assert 'href="#cite-1"' in html_text
+        assert 'id="cite-1"' in html_text
+        assert "AMC实操手册.pdf" in html_text and "第 6 页" in html_text
+        assert "Sheet: 广告预算" in html_text
+        assert "@media print" in html_text
+
+        # 零原始 Markdown 语法泄露
+        assert "| :--- |" not in html_text
+        assert "## 一、核心指标对比表" not in html_text
+        assert "- [ ] 配置 AMC" not in html_text
+        assert "```sql" not in html_text
+
+        # 严格 XSS 防护
+        assert "<script>alert(1)</script>" not in html_text
+        assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html_text
+
+    # 内置商业报告排版美化预设存在
+    assert "report_beautify" in model_adapter.PROMPT_PRESETS
+    assert "商业报告" in model_adapter.PROMPT_PRESETS["report_beautify"]["name"]
+
+
+# ==============================================================================
 # 6. Markdown 中文冒号+数字加粗边界测试 (sanitizer.js)
 # ==============================================================================
 

@@ -4271,6 +4271,17 @@
           <label class="form-label" for="exportTitleInput">导出文件标题</label>
           <input type="text" class="field-input" id="exportTitleInput" value="星空本地知识大脑导出">
         </div>
+        <div class="form-group">
+          <div class="form-label">
+            <span>HTML / PDF 报告排版主题</span>
+            <span class="form-hint">100% 离线单文件渲染，含章节目录、表格与引用跳转</span>
+          </div>
+          <div class="export-mode-tabs" id="exportThemeGroup">
+            <button type="button" class="export-mode-btn active" data-export-theme="business_tabler">商业报告版（默认）</button>
+            <button type="button" class="export-mode-btn" data-export-theme="notion_paper">Notion 纸白版</button>
+            <button type="button" class="export-mode-btn" data-export-theme="print_clean">极简打印版</button>
+          </div>
+        </div>
         <div class="export-grid">
           <button type="button" class="export-option" data-export-fmt="md">
             <strong>Markdown (.md)</strong>
@@ -4538,6 +4549,7 @@
         contextTargetFile: null,
         exportPayload: null,
         exportSaveMode: localStorage.getItem("starsky_export_save_mode") || "local",
+        exportHtmlTheme: localStorage.getItem("starsky_export_html_theme") || "business_tabler",
         exportTargetDir: "",
         exportDefaultDirs: [],
         lastExportedPath: "",
@@ -4839,6 +4851,8 @@
             query: turn.query || "",
             answer: content,
             thinking: turn.thinking || "",
+            model_name: turn.model_name || "",
+            boundary_label: (turn.boundary && turn.boundary.short_label) || "",
             edited: Boolean(turn.edited || state.readerDirty),
             citations: turn.citations || []
           };
@@ -7121,6 +7135,10 @@
         {
           label: "精简成执行摘要",
           prompt: "请把上述完整方案提炼成一页纸高管执行摘要：3 条核心判断 + 5 项本周立即执行动作。"
+        },
+        {
+          label: "精排为可导出商业报告",
+          prompt: "请将上述内容按「商业报告排版美化助理」标准精排：开头给一个清晰有力的 # 一级报告标题 + > 核心结论 引用块，核心数据整理成 Markdown 对比表格，行动步骤输出为 - [ ] 可勾选任务清单，并完整保留 [1][2] 引用脚标，方便我直接导出为精美 HTML/PDF。"
         }
       ];
 
@@ -7365,6 +7383,8 @@
               query: turn.query,
               answer: turn.answer,
               thinking: turn.thinking || "",
+              model_name: turn.model_name || "",
+              boundary_label: (turn.boundary && turn.boundary.short_label) || "",
               edited: Boolean(turn.edited),
               citations: turn.citations || []
             }));
@@ -8939,6 +8959,9 @@
           b.classList.toggle("active", b.getAttribute("data-export-save-mode") === (isLocal ? "local" : "browser"));
         });
         $("exportLocalPathBox").style.display = isLocal ? "flex" : "none";
+        document.querySelectorAll("#exportThemeGroup .export-mode-btn").forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-export-theme") === state.exportHtmlTheme);
+        });
       }
 
       function renderExportQuickDirs() {
@@ -9136,7 +9159,10 @@
         const titleStr = modalVisible
           ? ($("exportTitleInput").value.trim() || basePayload.title || "星空本地知识大脑导出")
           : (basePayload.title || "星空本地知识大脑导出");
-        const payload = Object.assign({}, basePayload, { title: titleStr });
+        const payload = Object.assign({}, basePayload, {
+          title: titleStr,
+          theme: basePayload.theme || state.exportHtmlTheme || "business_tabler"
+        });
 
         if (fmt === "pdf") {
           closeModal("exportModal");
@@ -9999,6 +10025,13 @@
           if (!btn) return;
           state.exportSaveMode = btn.getAttribute("data-export-save-mode") === "browser" ? "browser" : "local";
           localStorage.setItem("starsky_export_save_mode", state.exportSaveMode);
+          syncExportSaveModeUI();
+        });
+        $("exportThemeGroup").addEventListener("click", (ev) => {
+          const btn = ev.target.closest(".export-mode-btn[data-export-theme]");
+          if (!btn) return;
+          state.exportHtmlTheme = btn.getAttribute("data-export-theme") || "business_tabler";
+          localStorage.setItem("starsky_export_html_theme", state.exportHtmlTheme);
           syncExportSaveModeUI();
         });
         $("exportTargetDirInput").addEventListener("input", () => {

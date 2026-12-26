@@ -1813,7 +1813,11 @@ async def save_export_local_api(req: Request):
     fmt = str(body.get("format") or "md").strip().lower()
     target_dir = str(body.get("target_dir") or "").strip()
     png_base64 = body.get("png_base64")
-    payload = body.get("payload") if isinstance(body.get("payload"), dict) else body
+    payload = dict(body.get("payload")) if isinstance(body.get("payload"), dict) else dict(body)
+    if "theme" in body and "theme" not in payload:
+        payload["theme"] = body["theme"]
+    if "template" in body and "template" not in payload and "theme" not in payload:
+        payload["template"] = body["template"]
 
     if not target_dir:
         cfg = config_io.load_config(ensure_config_exists())

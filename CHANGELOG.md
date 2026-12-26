@@ -17,7 +17,7 @@
   - 修复选择官方预设后残留 `localhost:53872/v1` 的顽疾：选中任意具名官方预设立即自动填入官方地址与建议模型，并展示「已自动填入官方接口地址，直接粘贴 API Key 即可」确认提示；重载已保存通道或自定义预设时保留原地址；新增云端外发与计费说明。
 - **全屏沉浸报告 + 人工核对编辑 + 底部交互追问 (`index.html` + `exporter.py`)**：
   - 每张 AI 报告卡片右上角新增「全屏沟通与编辑」与「核对/编辑」快捷按钮；全屏工作台整合预览/编辑切换、保存修改（写回实时会话并持久化历史）、MD/HTML/PDF打印/PNG/表格快捷导出、贴入便签、复制与底部固定多轮追问 Dock。
-  - 全部导出格式（MD / HTML / PDF / PNG / CSV / XLSX，其中 XLSX 自动附带「AI整理正文」工作表）均严格采用人工编辑后的最新正文，并完整保留全部源文件与页码出处。
+  - 全部导出格式（MD / HTML / PDF / PNG / CSV / XLSX，其中 XLSX 自动附带「AI整理正文」工作表）均严格采用人工编辑后的最新正文，并完整保留全部源文件与页码出处；HTML 导出升级为 100% 离线安全 Markdown-to-HTML 出版级渲染引擎（支持真实 H1 标题自动提取、吸顶章节目录 TOC、GFM 表格、语义引用块、任务清单、代码块、CJK 加粗与 `[n]` 脚标锚点跳转），内置 3 套主题（`business_tabler` 商业报告版 / `notion_paper` Notion 纸白版 / `print_clean` 极简打印版）与「商业报告排版美化助理」场景预设。
 - **安全本地备份与回滚保护恢复 (`backup_restore.py` + `web_app.py` + `index.html`)**：
   - 使用标准库 `sqlite3` 在线备份 API 打包 `index.sqlite` / `workspace.db` / `documents.json` / `chat_history.json` 与 `manifest.json`，**默认 `include_config=False` 排除 `config.ini` 零密钥泄露**（显式开启时附安全警告）。
   - 恢复前强制校验 Zip-Slip / 绝对路径 / 符号链接 / 白名单文件与 SQLite `PRAGMA quick_check`，自动保存 `pre_restore_rollback_<timestamp>.zip` 回滚快照后原子替换并热重载检索引擎；新增 `/api/backup/create`、`/api/backup/list`、`/api/backup/restore` 与设置中心「知识源与系统」UI 入口。
