@@ -4219,7 +4219,7 @@
           <ul class="update-commits-list" id="updateCommitsList"></ul>
 
           <div class="wizard-safety-banner">
-            <strong>安全更新承诺：</strong>仅在干净 Git 工作区执行快进更新（<code>git pull --ff-only</code>），绝不触碰您的独立数据目录（配置 / 索引 / 便签）；若依赖同步失败将自动回退原版本，确保软件永不被更新坏。
+            <strong>安全更新承诺：</strong>仅在干净 Git 工作区执行严格快进合并（<code>--ff-only</code>），绝不绕过 TLS 校验或修改系统 Git 配置，绝不触碰您的独立数据目录（配置 / 索引 / 便签）；若依赖同步失败将自动回退原版本。
           </div>
         </div>
       </div>
@@ -9357,9 +9357,15 @@
             return;
           }
           if (res.has_update) {
-            $("updateBadgeDot").classList.add("visible");
-            applyBtn.style.display = "inline-flex";
-            setUpdateBanner("connected", "✨", res.message || ("发现 " + res.behind_count + " 个新更新！"));
+            if (res.diverged || res.dirty) {
+              $("updateBadgeDot").classList.remove("visible");
+              applyBtn.style.display = "none";
+              setUpdateBanner("partial", "⚠️", res.message || "本地分支与远端存在分叉，无法直接快进更新。");
+            } else {
+              $("updateBadgeDot").classList.add("visible");
+              applyBtn.style.display = "inline-flex";
+              setUpdateBanner("connected", "✨", res.message || ("发现 " + res.behind_count + " 个新更新！"));
+            }
             const commits = Array.isArray(res.commits) ? res.commits : [];
             if (commits.length) {
               commits.forEach((line) => {
@@ -9369,7 +9375,9 @@
               });
               listEl.classList.add("visible");
             }
-            showToast("发现 " + res.behind_count + " 个新版本更新", "success");
+            if (!res.diverged && !res.dirty) {
+              showToast("发现 " + res.behind_count + " 个新版本更新", "success");
+            }
           } else {
             $("updateBadgeDot").classList.remove("visible");
             applyBtn.style.display = "none";
@@ -9423,8 +9431,8 @@
         const checkBtn = $("btnCheckUpdate");
         applyBtn.disabled = true;
         checkBtn.disabled = true;
-        applyBtn.textContent = "⏳ 正在拉取更新与同步依赖...";
-        setUpdateBanner("checking", "⏳", "正在执行 git pull --ff-only 并按需同步依赖，请勿关闭窗口...");
+        applyBtn.textContent = "⏳ 正在应用更新与同步依赖...";
+        setUpdateBanner("checking", "⏳", "正在校验来源并执行严格快进合并（--ff-only）与依赖同步，请勿关闭窗口...");
 
         try {
           const pending = tasks.filter(t => t.timer || t.writing);
@@ -9432,7 +9440,12 @@
             setUpdateBanner("failed", "⚠️", "有任务未保存，请检查连接后再更新。");
             return;
           }
-          const res = await apiJson("/api/update/apply", { method: "POST" });
+          const expectedCommit = (state.updateCheckResult && state.updateCheckResult.remote_full_commit) || "";
+          const res = await apiJson("/api/update/apply", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ expected_commit: expectedCommit }),
+          });
           if (!res.ok) {
             setUpdateBanner("failed", "🔴", res.message || "更新失败");
             showToast(res.message || "更新失败", "error");

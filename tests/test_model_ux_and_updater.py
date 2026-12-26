@@ -24,6 +24,8 @@ import web_app
 
 @pytest.fixture()
 def isolated_env(tmp_path, monkeypatch):
+    bare = tmp_path / "origin.git"
+    monkeypatch.setattr(updater, "_ALLOWED_ORIGINS", updater._ALLOWED_ORIGINS | {str(bare), bare.as_posix()})
     data_dir = tmp_path / "ux_updater_data"
     data_dir.mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("STARSKY_DATA_DIR", str(data_dir))
@@ -546,3 +548,258 @@ def test_update_web_api_strict_offline_and_restart_simulation(isolated_env):
     assert rst["ok"] is True
     assert rst["restarting"] is True
     assert rst["simulated"] is True
+
+
+def test_updater_no_duplicate_fetch_and_origin_binding(isolated_env, tmp_path, monkeypatch):
+    """检查更新后立即点击应用更新：复用已校验远端提交，绝不重复拉取且绝不调用 git pull；修改 origin 立即失效。"""
+    bare, seed, work = _create_bare_and_clone_repo(tmp_path)
+    (seed / "v061.txt").write_text("linear ahead 1\n", encoding="utf-8")
+    _git(seed, "add", "v061.txt")
+    _git(seed, "commit", "-m", "fix: linear update")
+    _git(seed, "push", "origin", "main")
+
+    git_calls: List[List[str]] = []
+    real_run_git = updater._run_git
+
+    def _spy_run_git(args, repo_dir, timeout=15.0):
+        git_calls.append(list(args))
+        return real_run_git(args, repo_dir, timeout=timeout)
+
+    monkeypatch.setattr(updater, "_run_git", _spy_run_git)
+
+    chk = updater.check_for_updates(strict_offline=False, repo_dir=work)
+    assert chk["ok"] is True
+    assert chk["has_update"] is True
+    assert chk["can_fast_forward"] is True
+    assert chk["diverged"] is False
+    assert chk["behind_count"] == 1
+    assert chk["ahead_count"] == 0
+    assert sum(1 for c in git_calls if c and c[0] == "fetch") == 1
+
+    # 即使检查完成后立刻出现脏文件或严格离线，依然严格拦截，绝不绕过安全检查
+    dirty = work / "uncommitted.txt"
+    dirty.write_text("keep me", encoding="utf-8")
+    res_dirty = updater.apply_update(strict_offline=False, repo_dir=work, expected_commit=chk["remote_full_commit"])
+    assert res_dirty["ok"] is False
+    assert res_dirty["dirty"] is True
+    assert res_dirty["error_type"] == "dirty"
+    dirty.unlink()
+
+    res_off = updater.apply_update(strict_offline=True, repo_dir=work, expected_commit=chk["remote_full_commit"])
+    assert res_off["ok"] is False
+    assert res_off["blocked_offline"] is True
+    assert res_off["error_type"] == "offline"
+
+    # 模拟检查更新之后远端突然断连（移走 bare 仓库）：已验证的缓存提交仍可安全本地快进，零额外联网
+    bare_moved = tmp_path / "origin_offline.git"
+    bare.rename(bare_moved)
+    try:
+        git_calls.clear()
+        res_apply = updater.apply_update(
+            strict_offline=False,
+            repo_dir=work,
+            run_sync=False,
+            expected_commit=chk["remote_full_commit"],
+        )
+        assert res_apply["ok"] is True
+        assert res_apply["updated"] is True
+        assert res_apply["used_cached_fetch"] is True
+        assert res_apply["fetch_attempts"] == 0
+        assert (work / "v061.txt").read_text(encoding="utf-8") == "linear ahead 1\n"
+        assert not any(c and c[0] == "fetch" for c in git_calls)
+        assert not any(c and c[0] == "pull" for c in git_calls)
+        assert any(c[:2] == ["merge", "--ff-only"] for c in git_calls)
+    finally:
+        bare_moved.rename(bare)
+
+    # 新提交到来后，若 origin 地址被篡改，缓存不复用且危险地址被安全拦截
+    (seed / "v062.txt").write_text("next\n", encoding="utf-8")
+    _git(seed, "add", "v062.txt")
+    _git(seed, "commit", "-m", "feat: next commit")
+    _git(seed, "push", "origin", "main")
+    chk2 = updater.check_for_updates(strict_offline=False, repo_dir=work)
+    assert chk2["ok"] is True and chk2["has_update"] is True
+
+    _git(work, "remote", "set-url", "origin", "ext::sh -c echo_evil")
+    res_bad_origin = updater.apply_update(
+        strict_offline=False,
+        repo_dir=work,
+        run_sync=False,
+        expected_commit=chk2["remote_full_commit"],
+    )
+    assert res_bad_origin["ok"] is False
+    assert res_bad_origin["error_type"] == "remote_invalid"
+    assert not (work / "v062.txt").exists()
+
+
+def test_updater_transient_and_persistent_tls_errors_never_misreport_divergence(isolated_env, tmp_path, monkeypatch):
+    """验证 Windows Schannel TLS 瞬断自动恢复一次、持续断连准确归类为 TLS/网络错误（绝不误报分支分叉），且不绕过 TLS 或改 Git 配置。"""
+    _, seed, work = _create_bare_and_clone_repo(tmp_path)
+    (seed / "tls_fix.txt").write_text("ok\n", encoding="utf-8")
+    _git(seed, "add", "tls_fix.txt")
+    _git(seed, "commit", "-m", "fix: tls resilience")
+    _git(seed, "push", "origin", "main")
+    before_head = _git(work, "rev-parse", "HEAD")
+
+    monkeypatch.setattr(updater.time, "sleep", lambda _: None)
+    real_run_git = updater._run_git
+    fake_tok = "ghp_syntheticTlsLeakCheck1234567890"
+    schannel_err = (
+        f"fatal: unable to access 'https://{fake_tok}@github.com/example/repo.git/': "
+        "schannel: failed to receive handshake, SSL/TLS connection failed"
+    )
+
+    # 1) 持续 TLS 握手失败：明确报告 TLS/网络异常，绝不误报分支分叉，脱敏 token，不修改 HEAD，不改 git config/sslVerify
+    seen_args: List[List[str]] = []
+
+    def _always_tls_fail(args, repo_dir, timeout=15.0):
+        seen_args.append(list(args))
+        if args and args[0] == "fetch":
+            return 128, "", schannel_err
+        return real_run_git(args, repo_dir, timeout=timeout)
+
+    monkeypatch.setattr(updater, "_run_git", _always_tls_fail)
+    res_fail = updater.apply_update(strict_offline=False, repo_dir=work, run_sync=False)
+    assert res_fail["ok"] is False
+    assert res_fail["updated"] is False
+    assert res_fail["error_type"] == "tls"
+    assert res_fail["fetch_attempts"] == 2
+    assert "TLS/SSL" in res_fail["message"]
+    assert "非分支分叉" in res_fail["message"]
+    assert "可能存在分支分叉" not in res_fail["message"]
+    assert fake_tok not in res_fail["message"]
+    assert _git(work, "rev-parse", "HEAD") == before_head
+    for call in seen_args:
+        joined = " ".join(call).lower()
+        assert "sslverify" not in joined
+        assert call[0] != "config" or call == ["config", "--get-all", "remote.origin.url"]
+        assert call[0] != "pull"
+
+    # 2) 单次 TLS 瞬断后第二次握手成功：仅拉取重试一次即完成本地快进更新
+    fetch_count = {"n": 0}
+
+    def _transient_tls_once(args, repo_dir, timeout=15.0):
+        if args and args[0] == "fetch":
+            fetch_count["n"] += 1
+            if fetch_count["n"] == 1:
+                return 128, "", schannel_err
+        return real_run_git(args, repo_dir, timeout=timeout)
+
+    monkeypatch.setattr(updater, "_run_git", _transient_tls_once)
+    res_recover = updater.apply_update(strict_offline=False, repo_dir=work, run_sync=False)
+    assert res_recover["ok"] is True
+    assert res_recover["updated"] is True
+    assert res_recover["fetch_attempts"] == 2
+    assert (work / "tls_fix.txt").read_text(encoding="utf-8") == "ok\n"
+
+    # 3) 超时与认证失败不重试且准确归类
+    timeout_calls = {"n": 0}
+
+    def _timeout_fetch(args, repo_dir, timeout=15.0):
+        if args and args[0] == "fetch":
+            timeout_calls["n"] += 1
+            return 124, "", "Git 命令执行超时（>15 秒），请检查网络连接或代理配置"
+        return real_run_git(args, repo_dir, timeout=timeout)
+
+    monkeypatch.setattr(updater, "_run_git", _timeout_fetch)
+    res_to = updater.check_for_updates(strict_offline=False, repo_dir=work)
+    assert res_to["ok"] is False
+    assert res_to["error_type"] == "timeout"
+    assert timeout_calls["n"] == 1
+
+
+def test_updater_true_divergence_and_rollback_recovery(isolated_env, tmp_path):
+    """验证真实分支分叉准确拦截，以及依赖同步失败回退后重试可无损恢复升级。"""
+    _, seed, work = _create_bare_and_clone_repo(tmp_path)
+
+    # 构造真实分支分叉：远端领先 1 个提交 + 本地未推送提交 1 个
+    (seed / "remote_change.txt").write_text("remote\n", encoding="utf-8")
+    _git(seed, "add", "remote_change.txt")
+    _git(seed, "commit", "-m", "feat: remote commit")
+    _git(seed, "push", "origin", "main")
+
+    (work / "local_only.txt").write_text("local\n", encoding="utf-8")
+    _git(work, "add", "local_only.txt")
+    _git(work, "commit", "-m", "chore: local diverged commit")
+    diverged_head = _git(work, "rev-parse", "HEAD")
+
+    chk_div = updater.check_for_updates(strict_offline=False, repo_dir=work)
+    assert chk_div["ok"] is True
+    assert chk_div["has_update"] is True
+    assert chk_div["diverged"] is True
+    assert chk_div["can_fast_forward"] is False
+    assert chk_div["ahead_count"] == 1
+    assert chk_div["behind_count"] == 1
+
+    res_div = updater.apply_update(strict_offline=False, repo_dir=work, run_sync=False)
+    assert res_div["ok"] is False
+    assert res_div["updated"] is False
+    assert res_div["diverged"] is True
+    assert res_div["error_type"] == "diverged"
+    assert "分叉" in res_div["message"]
+    assert _git(work, "rev-parse", "HEAD") == diverged_head
+
+    # 清理本地分叉提交恢复线性历史，再测试依赖同步失败回退 + 重试恢复
+    _git(work, "reset", "--hard", "HEAD~1")
+    (seed / "pyproject.toml").write_text('[project]\nname = "demo"\nversion = "0.6.1"\n', encoding="utf-8")
+    _git(seed, "add", "pyproject.toml")
+    _git(seed, "commit", "-m", "chore: bump 0.6.1")
+    _git(seed, "push", "origin", "main")
+    clean_before = _git(work, "rev-parse", "HEAD")
+
+    res_rb = updater.apply_update(
+        strict_offline=False,
+        repo_dir=work,
+        run_sync=True,
+        sync_runner=lambda _r: (False, "simulated uv failure"),
+    )
+    assert res_rb["ok"] is False
+    assert res_rb["rolled_back"] is True
+    assert res_rb["error_type"] == "sync_failed"
+    assert _git(work, "rev-parse", "HEAD") == clean_before
+
+    # 修复依赖同步后再次更新应成功恢复到最新版本
+    res_ok = updater.apply_update(
+        strict_offline=False,
+        repo_dir=work,
+        run_sync=True,
+        sync_runner=lambda _r: (True, "offline frozen sync ok"),
+    )
+    assert res_ok["ok"] is True
+    assert res_ok["updated"] is True
+    assert res_ok["rolled_back"] is False
+    assert 'version = "0.6.1"' in (work / "pyproject.toml").read_text(encoding="utf-8")
+
+
+def test_exact_update_binding(isolated_env, tmp_path, monkeypatch):
+    bare, seed, work = _create_bare_and_clone_repo(tmp_path)
+    base = _git(work, "rev-parse", "HEAD")
+    _git(seed, "commit", "--allow-empty", "-m", "new")
+    _git(seed, "push", "origin", "main")
+    sha = updater.check_for_updates(repo_dir=work)["remote_full_commit"]
+    assert sha == _git(seed, "rev-parse", "HEAD")
+    assert updater.apply_update(repo_dir=work, expected_commit=sha[:10])["error_type"] == "commit_mismatch"
+    for url in ["https://github.com/" + updater._REPO + ".git.evil",
+                "https://github.com.evil/" + updater._REPO,
+                "https://example.org/github.com/" + updater._REPO]:
+        _git(work, "remote", "set-url", "origin", url)
+        assert updater.apply_update(repo_dir=work, expected_commit=sha)["error_type"] == "remote_invalid"
+    _git(work, "remote", "set-url", "origin", str(bare))
+    updater.check_for_updates(repo_dir=work)
+    _git(work, "checkout", "-b", "other")
+    assert updater.apply_update(repo_dir=work, expected_commit=sha)["error_type"] == "branch_invalid"
+    _git(work, "checkout", "main")
+    _git(work, "update-ref", "refs/remotes/origin/main", base)
+    _git(seed, "commit", "--allow-empty", "-m", "replacement")
+    _git(seed, "push", "origin", "main")
+    assert updater.apply_update(repo_dir=work, expected_commit=sha)["error_type"] == "commit_mismatch"
+    assert _git(work, "rev-parse", "HEAD") == base
+    real = updater._run_git
+
+    def unavailable(args, *a, **kw):
+        if args[0] == "status":
+            return 1, "", "unavailable"
+        return real(args, *a, **kw)
+
+    monkeypatch.setattr(updater, "_run_git", unavailable)
+    assert updater.apply_update(repo_dir=work)["dirty"]

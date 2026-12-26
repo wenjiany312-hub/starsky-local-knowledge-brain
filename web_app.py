@@ -2126,12 +2126,21 @@ def check_update_api():
 
 
 @app.post("/api/update/apply")
-def apply_update_api():
+def apply_update_api(payload: Optional[dict] = Body(default=None)):
     """安全快进拉取更新、同步依赖、失败自动回退。"""
     cfg = config_io.load_config(ensure_config_exists())
     settings = model_adapter.load_model_settings(cfg)
     strict_offline = bool(settings.get("strict_offline", False))
-    res = updater.apply_update(strict_offline=strict_offline, run_sync=True)
+    expected_commit = ""
+    if isinstance(payload, dict):
+        expected_commit = str(payload.get("expected_commit") or "").strip()
+    if not strict_offline and not expected_commit:
+        return JSONResponse({"ok": False, "message": "请重新检查更新后再应用。"}, status_code=409)
+    res = updater.apply_update(
+        strict_offline=strict_offline,
+        run_sync=True,
+        expected_commit=expected_commit or None,
+    )
     if res.get("blocked_offline"):
         return JSONResponse(res, status_code=403)
     if res.get("dirty"):
