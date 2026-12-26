@@ -21,7 +21,7 @@ def command(root, *args):
 def test_external_rescue(tmp_path, patch, monkeypatch):
     if not (ROOT / ".git").exists() or command(ROOT, "git", "rev-parse", "--is-shallow-repository") == "true":
         pytest.skip("Requires full repository history")
-    install = tmp_path / "Starsky App"
+    install = tmp_path / "Starsky 大脑"
     package = tmp_path / "rescue"
     shutil.copytree(ROOT / "scripts/recovery", package)
     helper = package / "recover.py"
@@ -64,7 +64,7 @@ def test_external_rescue(tmp_path, patch, monkeypatch):
         assert len(calls) == 2
         assert git("rev-parse", "HEAD") == old
     args = ["cmd.exe", "/d", "/c", "Recover.cmd"] if os.name == "nt" else [sys.executable, "-I", "recover.py"]
-    subprocess.run(args, cwd=package, input=str(install) + "\n\n", text=True, check=True, timeout=180)
+    subprocess.run(args, cwd=package, input=str(install) + "\n\n", encoding="utf-8", check=True, timeout=180)
     assert git("rev-parse", "HEAD") == target
     assert git("symbolic-ref", "HEAD") == "refs/heads/main"
     assert not git("status", "--porcelain")
