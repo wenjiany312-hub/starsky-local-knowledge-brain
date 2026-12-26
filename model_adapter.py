@@ -2,7 +2,7 @@
 
 支持三类清晰模式：
 - local: 本地小模型（Ollama / LM Studio / llama-server / 自定义本机端点，允许空 api_key）
-- cloud_cn: 国产云端 API（DeepSeek / 阿里云百炼 / Kimi / 智谱 / MiniMax / 硅基流动）
+- cloud_cn: 国产云端 API（DeepSeek / 阿里云百炼 / Kimi / 智谱 / MiniMax / 小米 MiMo / 硅基流动 / 自定义国产接口）
 - cloud_global: 海外/开放式聚合网关 API（OpenAI / Gemini OpenAI-compat / 开放式聚合网关 / 自定义端点）
 """
 from __future__ import annotations
@@ -59,6 +59,7 @@ MODEL_PRESETS: List[Dict[str, Any]] = [
         "default_model": "local-model",
         "models_hint": ["local-model"],
         "requires_key": False,
+        "is_custom": True,
         "note": "适用于 vLLM / LocalAI / MLX Server 等本机服务",
     },
     # --- 国产云端 API (cloud_cn) ---
@@ -70,7 +71,8 @@ MODEL_PRESETS: List[Dict[str, Any]] = [
         "default_model": "deepseek-chat",
         "models_hint": ["deepseek-chat", "deepseek-reasoner"],
         "requires_key": True,
-        "note": "国内云端推理（仅在启用 AI 整理时发送命中片段）",
+        "is_custom": False,
+        "note": "DeepSeek 官方 OpenAI 兼容接口（仅在启用 AI 整理时发送命中片段）",
     },
     {
         "id": "dashscope",
@@ -80,17 +82,19 @@ MODEL_PRESETS: List[Dict[str, Any]] = [
         "default_model": "qwen-plus",
         "models_hint": ["qwen-plus", "qwen-turbo", "qwen-max", "qwq-plus"],
         "requires_key": True,
-        "note": "阿里云通义千问 OpenAI 兼容接口",
+        "is_custom": False,
+        "note": "阿里云通义千问官方 OpenAI 兼容接口",
     },
     {
         "id": "moonshot",
         "mode": "cloud_cn",
-        "name": "Kimi (Moonshot)",
+        "name": "Kimi / 月之暗面 (Moonshot)",
         "api_base": "https://api.moonshot.cn/v1",
         "default_model": "moonshot-v1-8k",
         "models_hint": ["moonshot-v1-8k", "moonshot-v1-32k", "kimi-k2-0711-preview"],
         "requires_key": True,
-        "note": "月之暗面长文本模型",
+        "is_custom": False,
+        "note": "月之暗面 Kimi 官方接口",
     },
     {
         "id": "zhipu",
@@ -100,17 +104,31 @@ MODEL_PRESETS: List[Dict[str, Any]] = [
         "default_model": "glm-4-flash",
         "models_hint": ["glm-4-flash", "glm-4-plus", "glm-z1-flash"],
         "requires_key": True,
-        "note": "智谱清言开放平台 v4 接口",
+        "is_custom": False,
+        "note": "智谱清言开放平台官方 v4 接口",
     },
     {
         "id": "minimax",
         "mode": "cloud_cn",
-        "name": "MiniMax",
-        "api_base": "https://api.minimax.chat/v1",
-        "default_model": "MiniMax-Text-01",
-        "models_hint": ["MiniMax-Text-01", "abab6.5s-chat"],
+        "name": "MiniMax 开放平台",
+        "api_base": "https://api.minimaxi.com/v1",
+        "default_model": "MiniMax-M4",
+        "models_hint": ["MiniMax-M4", "MiniMax-M2.5", "MiniMax-Text-01"],
         "requires_key": True,
-        "note": "MiniMax 开放平台 OpenAI 兼容接口",
+        "is_custom": False,
+        "note": "MiniMax 开放平台官方 OpenAI 兼容接口",
+    },
+    {
+        "id": "xiaomi_mimo",
+        "mode": "cloud_cn",
+        "name": "小米 MiMo",
+        "api_base": "https://api.xiaomimimo.com/v1",
+        "default_model": "mimo-v2.6-flash",
+        "models_hint": ["mimo-v2.6-flash", "mimo-v2-pro", "mimo-v2-flash"],
+        "requires_key": True,
+        "is_custom": False,
+        "token_plan_url": "https://token-plan-cn.xiaomimimo.com/v1",
+        "note": "小米 MiMo 官方接口（Token Plan 订阅可改用 https://token-plan-cn.xiaomimimo.com/v1）",
     },
     {
         "id": "siliconflow",
@@ -120,7 +138,19 @@ MODEL_PRESETS: List[Dict[str, Any]] = [
         "default_model": "Qwen/Qwen2.5-7B-Instruct",
         "models_hint": ["Qwen/Qwen2.5-7B-Instruct", "deepseek-ai/DeepSeek-V3", "deepseek-ai/DeepSeek-R1"],
         "requires_key": True,
-        "note": "国内多开源模型聚合平台",
+        "is_custom": False,
+        "note": "硅基流动官方接口（国内多开源模型聚合平台）",
+    },
+    {
+        "id": "custom_cn",
+        "mode": "cloud_cn",
+        "name": "自定义国产接口",
+        "api_base": "",
+        "default_model": "",
+        "models_hint": [],
+        "requires_key": True,
+        "is_custom": True,
+        "note": "保留您手动输入的国产 OpenAI 兼容端点地址",
     },
     # --- 海外 / 开放聚合网关 API (cloud_global) ---
     {
@@ -131,6 +161,7 @@ MODEL_PRESETS: List[Dict[str, Any]] = [
         "default_model": "gpt-6.2",
         "models_hint": ["gpt-6.2", "gpt-6.3", "gpt-5.3-codex", "claude-sonnet-4-5", "gemini-2.5-pro"],
         "requires_key": True,
+        "is_custom": True,
         "note": "经本机聚合网关转发上游云端（自动绕过系统代理，注意数据合规边界）",
     },
     {
@@ -141,6 +172,7 @@ MODEL_PRESETS: List[Dict[str, Any]] = [
         "default_model": "openai/gpt-4o-mini",
         "models_hint": ["openai/gpt-4o-mini", "anthropic/claude-3.7-sonnet", "google/gemini-2.5-flash"],
         "requires_key": True,
+        "is_custom": True,
         "note": "兼容 OpenRouter / OneAPI / NewAPI 等任意 OpenAI 协议聚合与中转网关",
     },
     {
@@ -151,6 +183,7 @@ MODEL_PRESETS: List[Dict[str, Any]] = [
         "default_model": "gpt-4o-mini",
         "models_hint": ["gpt-4o-mini", "gpt-4o", "o3-mini"],
         "requires_key": True,
+        "is_custom": False,
         "note": "海外云端接口（注意数据跨境边界）",
     },
     {
@@ -161,6 +194,7 @@ MODEL_PRESETS: List[Dict[str, Any]] = [
         "default_model": "gemini-2.5-flash",
         "models_hint": ["gemini-2.5-flash", "gemini-2.5-pro"],
         "requires_key": True,
+        "is_custom": False,
         "note": "Google Gemini OpenAI-compat 端点",
     },
     {
@@ -171,6 +205,7 @@ MODEL_PRESETS: List[Dict[str, Any]] = [
         "default_model": "gpt-4o-mini",
         "models_hint": [],
         "requires_key": True,
+        "is_custom": True,
         "note": "任意 OpenAI 协议兼容端点",
     },
 ]
@@ -583,7 +618,16 @@ def _infer_mode_and_provider(api_base: str, raw_mode: str = "", raw_provider: st
             mode = "local"
         elif any(
             d in (api_base or "").lower()
-            for d in ("deepseek.com", "aliyuncs.com", "moonshot.cn", "bigmodel.cn", "minimax.chat", "siliconflow.cn")
+            for d in (
+                "deepseek.com",
+                "aliyuncs.com",
+                "moonshot.cn",
+                "bigmodel.cn",
+                "minimaxi.com",
+                "minimax.chat",
+                "xiaomimimo.com",
+                "siliconflow.cn",
+            )
         ):
             mode = "cloud_cn"
         else:
@@ -607,8 +651,10 @@ def _infer_mode_and_provider(api_base: str, raw_mode: str = "", raw_provider: st
             provider = "moonshot"
         elif "bigmodel.cn" in lower_base:
             provider = "zhipu"
-        elif "minimax.chat" in lower_base:
+        elif "minimaxi.com" in lower_base or "minimax.chat" in lower_base:
             provider = "minimax"
+        elif "xiaomimimo.com" in lower_base:
+            provider = "xiaomi_mimo"
         elif "siliconflow.cn" in lower_base:
             provider = "siliconflow"
         elif "openrouter.ai" in lower_base:

@@ -158,28 +158,68 @@
       return "\uE000INL" + idx + "\uE001";
     });
 
-    // 3. 逐行修复 CommonMark 中文标点紧贴 ** / *** 无法闭合粗体的顽疾（跳过纯分隔线 ***）
+    // 3. 逐行修复 CommonMark 中文标点/冒号紧贴 ** / ***（如 贡献：**12 元 / 单**、**核心结论：**先用）与偶发异常星号
     const lines = working.split("\n");
     for (let i = 0; i < lines.length; i++) {
       let line = lines[i];
       if (!line || line.indexOf("**") === -1) continue;
       if (/^\s*(?:\*\s*){3,}$/.test(line)) continue;
 
-      // 先处理 ***粗斜体***
+      // 3a. 规范化偶发 4 个以上连续星号（如 ****12 元 / 单**）
+      line = line.replace(/\*{4,}(?=[^\s*])/g, "**").replace(/(?<=[^\s*])\*{4,}/g, "**");
+
+      // 3b. 先处理 ***粗斜体***
       line = line.replace(/(?<!\*)\*\*\*((?:(?!\*\*\*).)+?)\*\*\*(?!\*)/g, function (m, inner) {
         if (!inner || !inner.trim() || /^\*+$/.test(inner.trim())) return m;
         return "<strong><em>" + inner + "</em></strong>";
       });
 
-      // 再处理 **粗体**（支持 **核心结论：**先用、3. **不要...**、**“选品”**是 等）
+      // 3c. 处理成对 **粗体**（支持 **核心结论：**先用、贡献：**12 元 / 单**、**12 元 / 单** 等，含内部空格与紧贴标点）
       line = line.replace(/(?<!\*)\*\*((?:(?!\*\*).)+?)\*\*(?!\*)/g, function (m, inner) {
         if (!inner || !inner.trim() || /^\*+$/.test(inner.trim())) return m;
         return "<strong>" + inner + "</strong>";
       });
 
+      // 3d. 兼容末尾多打 1 个星号的 **文本*** 形态（避免 (?!\*) 导致整段不加粗）
+      line = line.replace(/(?<!\*)\*\*((?:(?!\*\*).)+?)\*\*\*/g, function (m, inner) {
+        if (!inner || !inner.trim() || /^\*+$/.test(inner.trim())) return m;
+        return "<strong>" + inner + "</strong>*";
+      });
+
       lines[i] = line;
     }
     working = lines.join("\n");
+
+    // 3e. 处理同段落跨单换行包裹的 **...**（不跨空行、不跨列表项/标题）
+    working = working.replace(/(?<!\*)\*\*((?:(?!\*\*|\n\s*\n|\n\s*(?:[-*+]\s|\d+\.\s|#)).)+?)\*\*(?!\*)/g, function (m, inner) {
+      if (!inner || !inner.trim() || /^\*+$/.test(inner.trim())) return m;
+      return "<strong>" + inner + "</strong>";
+    });
+
+    // 3f. 兜底清理行尾偶发未闭合的单边 **（如模型输出「广告前贡献：**12 元 / 单」漏写闭合 ** 或多写尾部 **）
+    const cleanedLines = working.split("\n");
+    for (let i = 0; i < cleanedLines.length; i++) {
+      let line = cleanedLines[i];
+      if (!line || line.indexOf("**") === -1) continue;
+      if (/^\s*(?:\*\s*){3,}$/.test(line)) continue;
+      // 冒号后紧跟未闭合的 **值（直至行尾）-> 自动闭合加粗，避免露出原始 **12
+      line = line.replace(/([：:]\s*)\*\*([^\n*]{1,80})$/, function (m, sep, val) {
+        if (!val || !val.trim()) return m;
+        return sep + "<strong>" + val.trim() + "</strong>";
+      });
+      // 若行内仍残留单个未配对的 ** 前缀（如 **12 元 / 单）且不含其他 **，温和闭合
+      const starMatches = line.match(/\*\*/g);
+      if (starMatches && starMatches.length === 1) {
+        line = line.replace(/(?<!\*)\*\*([^\n*]{1,80})$/, function (m, val) {
+          if (!val || !val.trim()) return "";
+          return "<strong>" + val.trim() + "</strong>";
+        });
+        // 若仍有孤立尾部 **（例如 **标题：**12 元 / 单** 产生的第 3 组尾部 **），剥离孤立 **
+        line = line.replace(/\*\*(?=\s*(?:$|[\）\)\]。，,；;]))/g, "");
+      }
+      cleanedLines[i] = line;
+    }
+    working = cleanedLines.join("\n");
 
     // 4. 还原行内代码与围栏代码块
     working = working.replace(/\uE000INL(\d+)\uE001/g, function (_, idx) {

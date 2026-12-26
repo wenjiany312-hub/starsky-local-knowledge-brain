@@ -1,12 +1,14 @@
-"""星空本地知识大脑 · 千篇级多格式合成脱敏语料性能压测脚本 (scripts/benchmark_scale.py)。
+"""星空本地知识大脑 · 多规模分层合成脱敏语料性能压测脚本 (scripts/benchmark_scale.py)。
 
-安全红线：
-- 仅在临时目录（默认 /tmp/starsky_bench_1000）生成 100% 合成脱敏文档，且独立隔离 STARSKY_DATA_DIR；
-- 绝不读取或扫描任何真实用户目录，压测完成后自动彻底清理临时目录，绝不污染真实应用数据目录。
+支持单规模 (`--count 1000`) 与多规模分层 (`--tiers 100,1000,10000`) 压测：
+- 仅在独立临时目录生成 100% 合成脱敏多格式文档，并隔离 STARSKY_DATA_DIR，测完自动彻底清理；
+- 分离报告：全量冷建库耗时与吞吐、增量更新耗时、Recall@5 检索准确度、多轮本地 FTS5 直搜 P50/P95/Max 延迟、
+  进程峰值 RSS 内存与 SQLite 磁盘占用；明确区分纯本地检索指标与 AI 生成/远端网络延迟；
+- 分层模式 (`--tiers`) 自动为每个规模拉起独立子进程，确保每档峰值 RSS (ru_maxrss) 互不污染。
 
 用法示例：
   .venv/bin/python scripts/benchmark_scale.py --count 1000
-  .venv/bin/python scripts/benchmark_scale.py --count 50 --json
+  .venv/bin/python scripts/benchmark_scale.py --tiers 100,1000,10000
 """
 from __future__ import annotations
 
@@ -358,6 +360,26 @@ def _write_synthetic_doc(folder: Path, fmt: str, payload: Dict[str, Any]) -> Pat
     return out_path
 
 
+def _build_recall_ground_truth(doc_count: int, sample_size: int = 20) -> List[Tuple[str, str]]:
+    """构造带已知标准答案文档 ID 的检索准确度 (Recall@5) 测试集。"""
+    n = max(1, int(doc_count))
+    step = max(1, n // max(1, sample_size))
+    pairs: List[Tuple[str, str]] = []
+    idx = 1
+    while idx <= n and len(pairs) < sample_size:
+        dept = DEPARTMENTS[idx % len(DEPARTMENTS)]
+        doc_id = f"DOC-{idx:04d}"
+        sku = f"SKU-{idx:04d}"
+        # 交替测试编号精准检索与「部门 + SKU」复合语义检索
+        if len(pairs) % 2 == 0:
+            q = f"{doc_id} {dept}"
+        else:
+            q = f"{sku} {dept}"
+        pairs.append((q, doc_id.lower()))
+        idx += step
+    return pairs
+
+
 def _build_50_benchmark_queries(doc_count: int) -> List[str]:
     base = [
         "库存周转",
@@ -445,6 +467,7 @@ def run_benchmark(
     keep_workdir: bool = False,
     enable_vector: bool = False,
     quiet: bool = False,
+    search_runs: int = 1,
 ) -> Dict[str, Any]:
     base_dir = Path(workdir).resolve()
     if base_dir.exists():
@@ -535,7 +558,7 @@ def run_benchmark(
             raise RuntimeError(f"增量扫描失败: {inc_msg}")
         inc_done = next((e[3] for e in reversed(inc_events) if e[0] == "done"), {})
 
-        # 4. SQLite FTS5 纯本地关键词直搜延迟（50 次真实 CN/EN/ID 查询）
+        # 4. SQLite FTS5 纯本地关键词直搜延迟（50 条真实 CN/EN/ID 查询 × 多轮）+ Recall@5 准确度
         eng = KnowledgeEngine(auto_load=True)
         # 校验增量文档与修改文档均可命中
         mod_hit = eng.search_local("BENCH_MODIFIED_TOKEN_9981", top_k=5, use_vector="off")
@@ -543,19 +566,33 @@ def run_benchmark(
         if not mod_hit["results"] or not add_hit["results"]:
             raise RuntimeError("增量更新验证失败：未能检索到修改或新增的文档锚点")
 
+        # 4a. Recall@5 检索准确度评估（针对已知标准答案文档）
+        gt_pairs = _build_recall_ground_truth(len(created_paths), sample_size=20)
+        recall_hits = 0
+        for gt_q, expected_doc_stem in gt_pairs:
+            gt_res = eng.search_local(gt_q, top_k=5, use_vector="off")
+            top5_names = [str(r.get("file_name") or "").lower() for r in gt_res.get("results", [])[:5]]
+            if any(expected_doc_stem in fn for fn in top5_names):
+                recall_hits += 1
+        recall_at_5_pct = round((recall_hits / max(1, len(gt_pairs))) * 100.0, 1)
+
+        # 4b. 多轮本地查询延迟统计 (P50 / P95 / Max)
         queries = _build_50_benchmark_queries(len(created_paths))
+        runs = max(1, int(search_runs))
         latencies_ms: List[float] = []
         hits_count = 0
         sample_export_results: List[Dict[str, Any]] = []
-        for q in queries:
-            t_q0 = time.perf_counter()
-            res = eng.search_local(q, top_k=20, use_vector="off")
-            dt_ms = (time.perf_counter() - t_q0) * 1000.0
-            latencies_ms.append(dt_ms)
-            if res["results"]:
-                hits_count += 1
-                if len(sample_export_results) < 50:
-                    sample_export_results.extend(res["results"])
+        for run_idx in range(runs):
+            for q in queries:
+                t_q0 = time.perf_counter()
+                res = eng.search_local(q, top_k=20, use_vector="off")
+                dt_ms = (time.perf_counter() - t_q0) * 1000.0
+                latencies_ms.append(dt_ms)
+                if res["results"]:
+                    if run_idx == 0:
+                        hits_count += 1
+                        if len(sample_export_results) < 50:
+                            sample_export_results.extend(res["results"])
 
         # 取 50 条真实命中结果用于大规模导出测速
         big_search = eng.search_local("库存周转 供应链", top_k=50, use_vector="off")
@@ -563,9 +600,15 @@ def run_benchmark(
 
         lat_sorted = sorted(latencies_ms)
         search_metrics = {
+            "unique_queries": len(queries),
+            "runs": runs,
             "query_count": len(queries),
+            "total_executions": len(latencies_ms),
             "hit_queries": hits_count,
             "hit_rate_pct": round((hits_count / max(1, len(queries))) * 100.0, 1),
+            "recall_at_5_queries": len(gt_pairs),
+            "recall_at_5_hits": recall_hits,
+            "recall_at_5_pct": recall_at_5_pct,
             "p50_ms": _percentile(lat_sorted, 50),
             "p95_ms": _percentile(lat_sorted, 95),
             "max_ms": round(max(lat_sorted) if lat_sorted else 0.0, 3),
@@ -601,6 +644,7 @@ def run_benchmark(
 
         return {
             "ok": True,
+            "scope_note": "所有耗时均为纯本地 SQLite FTS5 建库与检索实测，不包含 AI 大模型推理与远端云端网络延迟。",
             "hardware": _collect_hardware_info(),
             "corpus": {
                 "requested_docs": doc_count,
@@ -665,10 +709,79 @@ def render_markdown_report(report: Dict[str, Any]) -> str:
         "| :--- | :--- |",
         f"| **全量扫描建库** | `{fs['elapsed_sec']} s`（{fs['indexed_files']} 份文档 / {fs['indexed_chunks']} 条切片，吞吐 `{fs['docs_per_sec']} 篇/秒`、`{fs['chunks_per_sec']} 切片/秒`） |",
         f"| **增量更新（改 1 + 增 1）** | `{inc['elapsed_sec']} s`（新解析 `{inc['parsed_files']}` 份，指纹复用 `{inc['reused_files']}` 份） |",
-        f"| **FTS5 本地直搜延迟（{s['query_count']} 次查询）** | P50 `{s['p50_ms']} ms` · P95 `{s['p95_ms']} ms` · Max `{s['max_ms']} ms`（命中率 `{s['hit_rate_pct']}%`） |",
+        f"| **FTS5 本地直搜延迟（{s['unique_queries']} 词 × {s['runs']} 轮 = {s['total_executions']} 次）** | P50 `{s['p50_ms']} ms` · P95 `{s['p95_ms']} ms` · Max `{s['max_ms']} ms` |",
+        f"| **本地检索准确度** | Recall@5 `{s['recall_at_5_pct']}%`（{s['recall_at_5_hits']}/{s['recall_at_5_queries']}）· 通用查询命中率 `{s['hit_rate_pct']}%` |",
         f"| **内存与磁盘占用** | 进程峰值 RSS `{res['peak_rss_mb']} MB` · SQLite 索引 `{res['sqlite_index_mb']} MB`（含元数据总计 `{res['total_index_disk_mb']} MB`） |",
         f"| **大规模导出（{exp['md']['rows']} 条结果）** | MD `{exp['md']['elapsed_ms']} ms` · HTML `{exp['html']['elapsed_ms']} ms` · CSV `{exp['csv']['elapsed_ms']} ms` · XLSX `{exp['xlsx']['elapsed_ms']} ms` |",
+        "",
+        "> **指标边界说明**：以上全部数据均为纯本地索引与 FTS5 检索实测，**不含**云端或本地大模型的 AI 生成耗时及网络往返延迟。",
     ]
+    return "\n".join(lines)
+
+
+def run_layered_benchmark(
+    tiers: List[int],
+    workdir_prefix: str = "/tmp/starsky_bench_tier",
+    enable_vector: bool = False,
+    search_runs: int = 3,
+) -> Dict[str, Any]:
+    """分层运行多规模压测：每个规模使用独立子进程隔离测量真实峰值 RSS，并自动清理临时目录。"""
+    tier_reports: List[Dict[str, Any]] = []
+    for cnt in tiers:
+        wd = f"{workdir_prefix}_{cnt}"
+        cmd = [
+            sys.executable,
+            str(Path(__file__).resolve()),
+            "--count",
+            str(int(cnt)),
+            "--workdir",
+            wd,
+            "--runs",
+            str(int(search_runs)),
+            "--json",
+        ]
+        if enable_vector:
+            cmd.append("--with-vector")
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", check=True)
+        tier_reports.append(json.loads(proc.stdout))
+
+    return {
+        "ok": True,
+        "scope_note": "以下全部为纯本地冷建库、增量更新与 SQLite FTS5 检索实测（各档独立子进程隔离测量 RSS），不包含 AI 模型推理与远端网络延迟。",
+        "hardware": _collect_hardware_info(),
+        "tiers": [int(c) for c in tiers],
+        "results": tier_reports,
+    }
+
+
+def render_layered_markdown_report(layered: Dict[str, Any]) -> str:
+    hw = layered["hardware"]
+    rows = layered["results"]
+    lines = [
+        "## 星空本地知识大脑 · 多规模分层性能实测报告（100 / 1,000 / 10,000 篇合成脱敏文档）",
+        "",
+        f"- **实测硬件**：{hw['cpu']} · {hw['ram_gb']} GB RAM · {hw['os']} ({hw['arch']}) · Python {hw['python']}",
+        f"- **实测时间**：{hw['timestamp']}（纯本地 SQLite FTS5 模式，100% 合成脱敏 10 格式文档，各档独立子进程隔离测 RSS，测完自动清理）",
+        "- **严格区分边界**：以下全部指标均为**纯本地建库与本地检索耗时**，不含大模型 AI 生成时间与远端网络往返延迟；不同设备硬件、单篇体量（如超大 PDF/XLSX）会导致实测值波动。",
+        "",
+        "| 文档规模 | 全量冷建库耗时 / 吞吐 | 增量更新（改1+增1） | Recall@5 / 命中率 | 本地直搜 P50 / P95 / Max | 峰值 RSS 内存 | SQLite 磁盘占用 |",
+        "| ---: | :--- | :--- | :--- | :--- | ---: | ---: |",
+    ]
+    for rep in rows:
+        corp = rep["corpus"]
+        fs = rep["full_scan"]
+        inc = rep["incremental_scan"]
+        s = rep["search_fts5"]
+        res = rep["resources"]
+        lines.append(
+            f"| **{corp['generated_docs']:,} 篇**（{fs['indexed_chunks']:,} 切片） "
+            f"| `{fs['elapsed_sec']} s`（`{fs['docs_per_sec']} 篇/s`） "
+            f"| `{inc['elapsed_sec']} s`（`{inc['elapsed_ms']} ms`） "
+            f"| `{s['recall_at_5_pct']}%` / `{s['hit_rate_pct']}%` "
+            f"| `{s['p50_ms']}` / `{s['p95_ms']}` / `{s['max_ms']} ms` "
+            f"| `{res['peak_rss_mb']} MB` "
+            f"| `{res['sqlite_index_mb']} MB` |"
+        )
     return "\n".join(lines)
 
 
@@ -679,8 +792,10 @@ def main(argv: List[str] | None = None) -> int:
         except Exception:
             pass
 
-    parser = argparse.ArgumentParser(description="星空本地知识大脑 · 千篇级合成脱敏语料性能压测")
-    parser.add_argument("--count", type=int, default=1000, help="合成文档总数（默认 1000）")
+    parser = argparse.ArgumentParser(description="星空本地知识大脑 · 多规模合成脱敏语料性能压测")
+    parser.add_argument("--count", type=int, default=1000, help="单次压测合成文档总数（默认 1000）")
+    parser.add_argument("--tiers", type=str, default="", help="多规模分层列表，如 100,1000,10000（各档独立子进程隔离）")
+    parser.add_argument("--runs", type=int, default=0, help="检索延迟重复轮次（单规模默认 1 轮，--tiers 分层默认 3 轮）")
     parser.add_argument("--workdir", type=str, default="/tmp/starsky_bench_1000", help="临时压测目录（测完自动清理）")
     parser.add_argument("--keep-workdir", action="store_true", help="保留临时压测目录供排障")
     parser.add_argument("--with-vector", action="store_true", help="启用本地向量化建库")
@@ -689,12 +804,33 @@ def main(argv: List[str] | None = None) -> int:
     parser.add_argument("--md-out", type=str, default="", help="将 Markdown 报告写入指定路径")
     args = parser.parse_args(argv)
 
+    if args.tiers.strip():
+        tier_nums = [int(x.strip()) for x in args.tiers.split(",") if x.strip()]
+        layered = run_layered_benchmark(
+            tiers=tier_nums,
+            enable_vector=args.with_vector,
+            search_runs=args.runs if args.runs > 0 else 3,
+        )
+        md_text = render_layered_markdown_report(layered)
+        if args.json_out:
+            Path(args.json_out).write_text(json.dumps(layered, ensure_ascii=False, indent=2), encoding="utf-8")
+        if args.md_out:
+            Path(args.md_out).write_text(md_text + "\n", encoding="utf-8")
+        if args.json:
+            print(json.dumps(layered, ensure_ascii=False, indent=2))
+        else:
+            print(md_text)
+            print("\n--- JSON SUMMARY ---")
+            print(json.dumps(layered, ensure_ascii=False, indent=2))
+        return 0
+
     report = run_benchmark(
         doc_count=args.count,
         workdir=args.workdir,
         keep_workdir=args.keep_workdir,
         enable_vector=args.with_vector,
         quiet=bool(args.json),
+        search_runs=args.runs if args.runs > 0 else 1,
     )
     md_text = render_markdown_report(report)
 

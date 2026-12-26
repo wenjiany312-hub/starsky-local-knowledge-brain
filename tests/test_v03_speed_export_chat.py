@@ -464,10 +464,11 @@ def test_multi_turn_history_streaming_trimming_and_strict_offline_guard(isolated
 
 
 def test_version_v030_and_pre_release_audit_zero_violations():
-    """验证版本号升级为 0.3.0 且发布前安全审计 0 违规。"""
-    assert updater.APP_VERSION == "0.3.0"
+    """验证版本号不低于 0.3.0 且发布前安全审计 0 违规。"""
+    ver_parts = tuple(int(p) for p in updater.APP_VERSION.split(".")[:3])
+    assert ver_parts >= (0, 3, 0), f"Unexpected version: {updater.APP_VERSION}"
     pyproject_text = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert 'version = "0.3.0"' in pyproject_text
+    assert f'version = "{updater.APP_VERSION}"' in pyproject_text
     changelog_text = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "[v0.3.0]" in changelog_text
 

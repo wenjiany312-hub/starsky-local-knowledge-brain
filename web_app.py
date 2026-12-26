@@ -18,6 +18,7 @@ import uvicorn
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
 
+import backup_restore
 import config_io
 import exporter
 import indexer
@@ -1880,6 +1881,81 @@ async def export_table_api(req: Request):
             headers={"Content-Disposition": _content_disposition(filename)},
         )
     return JSONResponse({"status": "error", "message": f"不支持的表格格式：{fmt}"}, status_code=400)
+
+
+# --- 安全本地备份与回滚保护恢复 ---
+
+
+@app.post("/api/backup/create")
+async def create_backup_api(req: Request):
+    try:
+        body = await req.json()
+    except Exception:
+        body = {}
+    include_config = bool((body or {}).get("include_config", False))
+    note = str((body or {}).get("note") or "").strip()
+    try:
+        res = backup_restore.create_backup(include_config=include_config, note=note)
+        security_utils.register_export_dir(backup_restore.get_backups_dir())
+        res["status"] = "ok"
+        res["message"] = (
+            f"已创建本地安全备份：{res['filename']}"
+            + ("（含 config.ini，请注意密钥安全）" if res["includes_config"] else "（已自动排除 config.ini，零密钥风险）")
+        )
+        return res
+    except Exception as e:
+        return JSONResponse({"ok": False, "status": "error", "message": f"创建备份失败：{e}"}, status_code=500)
+
+
+@app.get("/api/backup/list")
+def list_backups_api():
+    bdir = backup_restore.get_backups_dir(create=False)
+    if bdir.is_dir():
+        security_utils.register_export_dir(bdir)
+    backups = backup_restore.list_backups()
+    return {
+        "ok": True,
+        "backups_dir": str(bdir),
+        "count": len(backups),
+        "backups": backups,
+    }
+
+
+@app.post("/api/backup/restore")
+async def restore_backup_api(req: Request):
+    try:
+        body = await req.json()
+    except Exception:
+        body = {}
+    filename = str((body or {}).get("filename") or "").strip()
+    restore_config = bool((body or {}).get("restore_config", False))
+    if not filename:
+        return JSONResponse({"ok": False, "status": "error", "message": "请指定要恢复的备份文件名"}, status_code=400)
+    try:
+        res = backup_restore.restore_backup(
+            backup_ref=filename,
+            restore_config=restore_config,
+            allow_external=False,
+        )
+        # 清空服务端缓存并热重载检索引擎，确保立即生效
+        _CATALOG_CACHE["key"] = None
+        _CATALOG_CACHE["data"] = None
+        _SYS_SOURCE_CACHE["key"] = None
+        _SYS_SOURCE_CACHE["counts"] = {}
+        engine._stats_cache = None
+        engine.documents = []
+        engine.vectors = None
+        engine._last_loaded_dir = ""
+        try:
+            engine.load()
+        except Exception:
+            pass
+        res["status"] = "ok"
+        return res
+    except backup_restore.BackupValidationError as e:
+        return JSONResponse({"ok": False, "status": "error", "message": str(e)}, status_code=400)
+    except Exception as e:
+        return JSONResponse({"ok": False, "status": "error", "message": f"恢复备份失败：{e}"}, status_code=500)
 
 
 # --- 内置 GitHub 安全检查更新与平滑自重启 ---

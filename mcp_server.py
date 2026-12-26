@@ -23,7 +23,7 @@ from app_paths import get_db_file, get_docs_file
 from vector_engine import KnowledgeEngine
 
 SERVER_NAME = "starsky-local-knowledge-brain"
-SERVER_VERSION = "0.2.0"
+SERVER_VERSION = "0.4.0"
 PROTOCOL_VERSION = "2024-11-05"
 
 MCP_TOOLS: List[Dict[str, Any]] = [

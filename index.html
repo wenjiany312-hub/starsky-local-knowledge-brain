@@ -10,91 +10,112 @@
   <script src="/sanitizer.js"></script>
   <style>
     :root {
-      --bg-canvas: #faf9f6;
-      --bg-sidebar: #f3f2ee;
-      --bg-surface: #ffffff;
-      --bg-subtle: #f5f4f0;
-      --bg-hover: #eceae3;
-      --border: #e5e2da;
-      --border-strong: #d4d0c5;
-      --ink: #1c1b19;
-      --ink-secondary: #5c5851;
-      --ink-muted: #8a857c;
-      --accent: #2b5ae5;
-      --accent-soft: #eef3ff;
-      --accent-hover: #1f48c4;
-      --green-bg: #ebf7ef;
-      --green-ink: #166534;
-      --green-border: #bbf0cc;
-      --blue-bg: #eef4ff;
-      --blue-ink: #1d4ed8;
-      --blue-border: #c7dbff;
-      --orange-bg: #fff3ea;
-      --orange-ink: #c2410c;
-      --orange-border: #fed7aa;
-      --red-bg: #fef2f2;
-      --red-ink: #b91c1c;
-      --red-border: #fecaca;
-      --note-amber: #fef8e6;
-      --note-amber-border: #f2dfa6;
-      --note-blue: #eef5ff;
-      --note-blue-border: #cbdffb;
-      --note-sage: #edf7f1;
-      --note-sage-border: #c5e6d2;
-      --note-stone: #f3f2ee;
-      --note-stone-border: #dfddd5;
-      --mark-bg: #fef08a;
-      --mark-ink: #1c1b19;
-      --shadow-sm: 0 1px 2px rgba(28, 27, 25, 0.05);
-      --shadow-md: 0 8px 24px rgba(28, 27, 25, 0.08);
-      --shadow-lg: 0 18px 42px rgba(28, 27, 25, 0.14);
-      --radius-sm: 7px;
-      --radius-md: 11px;
-      --radius-lg: 15px;
+      --bg-canvas: #FBFBF9;
+      --bg-sidebar: #F7F6F3;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F7F6F3;
+      --bg-hover: #EFECE6;
+      --border: #EAE8E3;
+      --border-strong: #DCD9D1;
+      --ink: #2F2E2B;
+      --ink-secondary: #6E6B64;
+      --ink-muted: #96928A;
+      --accent: #2E64E5;
+      --accent-soft: #EEF3FC;
+      --accent-hover: #2151C7;
+      --green-bg: #EDF7F0;
+      --green-ink: #1F6B43;
+      --green-border: #C4E5CE;
+      --blue-bg: #EEF4FC;
+      --blue-ink: #2151B8;
+      --blue-border: #C9DBF8;
+      --orange-bg: #FDF4EC;
+      --orange-ink: #B34D14;
+      --orange-border: #F5D5B8;
+      --amber-bg: #FEF8E8;
+      --amber-ink: #9A5B13;
+      --amber-border: #F2DCA6;
+      --red-bg: #FDF2F2;
+      --red-ink: #B42318;
+      --red-border: #F5CACA;
+      --note-amber: #FDF7E7;
+      --note-amber-border: #EFE0B6;
+      --note-blue: #EFF5FC;
+      --note-blue-border: #D0E0F5;
+      --note-sage: #EEF6F0;
+      --note-sage-border: #CBE4D3;
+      --note-stone: #F5F4F0;
+      --note-stone-border: #E3E0D8;
+      --mark-bg: #FDECA6;
+      --mark-ink: #2F2E2B;
+      --shadow-sm: 0 1px 2px rgba(47, 46, 43, 0.04);
+      --shadow-md: 0 6px 20px rgba(47, 46, 43, 0.07);
+      --shadow-lg: 0 16px 38px rgba(47, 46, 43, 0.12);
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
       --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
       --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
 
     html[data-theme="dark"] {
-      --bg-canvas: #131518;
-      --bg-sidebar: #17191e;
-      --bg-surface: #1c1f26;
-      --bg-subtle: #232730;
-      --bg-hover: #2a2f3a;
-      --border: #2c313c;
-      --border-strong: #3b4252;
-      --ink: #eceef2;
-      --ink-secondary: #adb4c2;
-      --ink-muted: #7c8496;
-      --accent: #5b86ff;
-      --accent-soft: #1d2842;
-      --accent-hover: #7399ff;
-      --green-bg: #13281d;
-      --green-ink: #6ee7b7;
-      --green-border: #1e4732;
-      --blue-bg: #16243d;
-      --blue-ink: #93c5fd;
-      --blue-border: #263f6b;
-      --orange-bg: #2e1e14;
-      --orange-ink: #fdba74;
-      --orange-border: #5c3720;
-      --red-bg: #2d1619;
-      --red-ink: #fca5a5;
-      --red-border: #5b232a;
+      --bg-canvas: #191919;
+      --bg-sidebar: #202020;
+      --bg-surface: #202020;
+      --bg-subtle: #262626;
+      --bg-hover: #2E2E2E;
+      --border: #2F2F2F;
+      --border-strong: #3E3E3E;
+      --ink: #ECEBE8;
+      --ink-secondary: #A5A29B;
+      --ink-muted: #78756E;
+      --accent: #5C8DF6;
+      --accent-soft: #1E283B;
+      --accent-hover: #74A0FA;
+      --green-bg: #17271E;
+      --green-ink: #72D5A0;
+      --green-border: #244332;
+      --blue-bg: #182336;
+      --blue-ink: #93C0FA;
+      --blue-border: #273D61;
+      --orange-bg: #2B1F16;
+      --orange-ink: #F4B07A;
+      --orange-border: #4D3320;
+      --amber-bg: #2A2416;
+      --amber-ink: #F2CC7E;
+      --amber-border: #4C3E20;
+      --red-bg: #2B181A;
+      --red-ink: #F59E9E;
+      --red-border: #52262A;
       --note-amber: #292418;
-      --note-amber-border: #4a3f23;
-      --note-blue: #192434;
-      --note-blue-border: #2c3f5c;
-      --note-sage: #182720;
-      --note-sage-border: #294538;
-      --note-stone: #22252b;
-      --note-stone-border: #353a45;
-      --mark-bg: #6b5314;
-      --mark-ink: #fef9c3;
-      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
-      --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.35);
-      --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.52);
+      --note-amber-border: #463C24;
+      --note-blue: #1C2431;
+      --note-blue-border: #2E3D54;
+      --note-sage: #1A2620;
+      --note-sage-border: #2B4236;
+      --note-stone: #242423;
+      --note-stone-border: #363634;
+      --mark-bg: #614C15;
+      --mark-ink: #FEF7C3;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.24);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.36);
+      --shadow-lg: 0 20px 44px rgba(0, 0, 0, 0.52);
     }
+
+    .ui-icon {
+      width: 14px;
+      height: 14px;
+      stroke: currentColor;
+      stroke-width: 1.6;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+      display: inline-block;
+      vertical-align: -2px;
+    }
+    .ui-icon-sm { width: 13px; height: 13px; }
+    .ui-icon-lg { width: 16px; height: 16px; }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { height: 100%; overflow: hidden; }
@@ -120,16 +141,16 @@
     }
     button { cursor: pointer; border: none; background: transparent; }
 
-    /* --- 顶部控制栏 --- */
+    /* --- 顶部控制栏 (Notion 轻盈通透风格) --- */
     .topbar {
-      height: 54px;
-      padding: 0 14px;
+      height: 48px;
+      padding: 0 12px;
       background: var(--bg-surface);
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       flex-shrink: 0;
       z-index: 30;
     }
@@ -210,86 +231,257 @@
     .focus-pill-btn:hover { border-color: var(--border-strong); color: var(--ink); }
     .focus-pill-btn.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 
-    /* 专注全屏阅读模式 */
+    /* Notion 宽屏模式 + 专注全屏阅读模式（左右铺满，表格与长文零浪费留白） */
+    .workspace.wide-canvas .search-box-wrap,
+    .workspace.wide-canvas .results-list,
+    .workspace.wide-canvas .welcome-card,
+    .workspace.wide-canvas .ai-feed-inner,
+    .workspace.wide-canvas .ai-composer,
     .workspace.focus-mode .search-box-wrap,
     .workspace.focus-mode .results-list,
+    .workspace.focus-mode .welcome-card,
     .workspace.focus-mode .ai-feed-inner,
     .workspace.focus-mode .ai-composer {
-      max-width: 960px;
+      max-width: min(1440px, 96%);
     }
+    .workspace.wide-canvas .search-header,
+    .workspace.wide-canvas .search-body,
+    .workspace.wide-canvas .ai-feed,
+    .workspace.wide-canvas .ai-composer-wrap,
+    .workspace.focus-mode .search-header,
     .workspace.focus-mode .search-body,
-    .workspace.focus-mode .ai-feed {
-      padding-left: 48px;
-      padding-right: 48px;
+    .workspace.focus-mode .ai-feed,
+    .workspace.focus-mode .ai-composer-wrap {
+      padding-left: clamp(20px, 3vw, 44px);
+      padding-right: clamp(20px, 3vw, 44px);
     }
 
-    /* 单条长文案全屏阅读弹窗 */
+    /* 单条长文案全屏沟通、编辑与专注阅读工作台 */
     .reader-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(15, 20, 28, 0.56);
-      backdrop-filter: blur(4px);
+      background: rgba(25, 25, 24, 0.50);
+      backdrop-filter: blur(5px);
       display: none;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 14px;
       z-index: 95;
     }
     .reader-backdrop.visible { display: flex; }
     .reader-sheet {
-      width: min(980px, 96vw);
-      height: min(90vh, 920px);
+      width: min(1460px, 96vw);
+      height: min(94vh, 980px);
       background: var(--bg-surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-radius: 14px;
       box-shadow: var(--shadow-lg);
       display: flex;
       flex-direction: column;
       overflow: hidden;
     }
     .reader-head {
-      padding: 16px 24px;
+      padding: 12px 20px;
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
-      background: var(--bg-subtle);
+      background: var(--bg-sidebar);
+      flex-shrink: 0;
     }
-    .reader-title-wrap { min-width: 0; flex: 1; }
-    .reader-title { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
-    .reader-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
-    .reader-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .font-seg {
+    .reader-title-wrap { min-width: 180px; flex: 1; }
+    .reader-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .reader-title { font-size: 15.5px; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
+    .reader-edited-badge {
+      display: none;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--green-bg);
+      color: var(--green-ink);
+      border: 1px solid var(--green-border);
+    }
+    .reader-edited-badge.visible { display: inline-flex; align-items: center; gap: 4px; }
+    .reader-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .reader-tools { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .reader-export-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+    }
+    .reader-export-bar button {
+      padding: 3px 7px;
+      font-size: 11px;
+      font-weight: 500;
+      border-radius: 5px;
+      color: var(--ink-secondary);
+      transition: background 0.12s, color 0.12s;
+    }
+    .reader-export-bar button:hover { background: var(--bg-hover); color: var(--ink); }
+    .font-seg, .reader-mode-seg {
       display: inline-flex;
       border: 1px solid var(--border);
       border-radius: 7px;
       background: var(--bg-surface);
       overflow: hidden;
     }
-    .font-seg button {
-      padding: 4px 8px;
+    .font-seg button, .reader-mode-seg button {
+      padding: 4px 9px;
       font-size: 11.5px;
+      font-weight: 500;
       color: var(--ink-secondary);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
     }
-    .font-seg button.active { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+    .font-seg button.active, .reader-mode-seg button.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 650;
+    }
     .reader-body-wrap {
       flex: 1;
       overflow-y: auto;
-      padding: 32px clamp(24px, 6vw, 72px) 48px;
+      padding: 26px clamp(20px, 3.5vw, 52px) 32px;
+      background: var(--bg-canvas);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
     }
     .reader-prose {
-      max-width: 760px;
+      width: 100%;
+      max-width: min(1320px, 96%);
       margin: 0 auto;
       color: var(--ink);
-      line-height: 1.88;
+      line-height: 1.85;
       word-break: break-word;
     }
     .reader-prose.size-sm { font-size: 14px; }
-    .reader-prose.size-md { font-size: 16px; }
-    .reader-prose.size-lg { font-size: 18.5px; }
+    .reader-prose.size-md { font-size: 15.5px; }
+    .reader-prose.size-lg { font-size: 17.5px; }
     .reader-prose.plain-text { white-space: pre-wrap; }
+    .reader-editor-wrap {
+      display: none;
+      width: 100%;
+      max-width: min(1320px, 96%);
+      margin: 0 auto;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+    .reader-editor-wrap.visible { display: flex; }
+    .reader-editor-hint {
+      font-size: 12px;
+      color: var(--ink-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .reader-md-editor {
+      width: 100%;
+      min-height: 360px;
+      flex: 1;
+      resize: vertical;
+      padding: 16px 18px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      line-height: 1.75;
+      outline: none;
+    }
+    .reader-md-editor:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .reader-citations-section {
+      display: none;
+      width: 100%;
+      max-width: min(1320px, 96%);
+      margin: 4px auto 0;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      flex-direction: column;
+      gap: 10px;
+    }
+    .reader-citations-section.visible { display: flex; }
+    .reader-citations-head {
+      font-size: 12px;
+      font-weight: 650;
+      color: var(--ink-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .reader-source-preview {
+      display: none;
+      padding: 12px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      font-size: 12.5px;
+      line-height: 1.65;
+      color: var(--ink);
+    }
+    .reader-source-preview.visible { display: block; }
+    .reader-chat-dock {
+      display: none;
+      flex-shrink: 0;
+      border-top: 1px solid var(--border);
+      background: var(--bg-surface);
+      padding: 10px clamp(20px, 3.5vw, 52px) 12px;
+    }
+    .reader-chat-dock.visible { display: block; }
+    .reader-chat-inner {
+      max-width: min(1320px, 96%);
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .reader-chat-status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+    }
+    .reader-chat-input-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 6px 8px 6px 12px;
+      background: var(--bg-canvas);
+      transition: border-color 0.14s, box-shadow 0.14s;
+    }
+    .reader-chat-input-row:focus-within {
+      border-color: var(--accent);
+      background: var(--bg-surface);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+    .reader-chat-textarea {
+      flex: 1;
+      border: none;
+      outline: none;
+      background: transparent;
+      resize: none;
+      font-size: 13.5px;
+      line-height: 1.5;
+      max-height: 110px;
+      color: var(--ink);
+    }
 
     /* 便签增强与查找历史 */
     .note-card.sky { background: var(--note-blue); border-color: var(--note-blue-border); }
@@ -414,23 +606,25 @@
     }
 
     .boundary-badge {
-      height: 30px;
-      padding: 0 11px;
-      border-radius: 999px;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 7px;
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 500;
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      border: 1px solid transparent;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
       white-space: nowrap;
-      transition: transform 0.12s, opacity 0.12s;
+      transition: background 0.14s, border-color 0.14s, color 0.14s;
     }
-    .boundary-badge:hover { opacity: 0.9; }
-    .boundary-badge.green { background: var(--green-bg); color: var(--green-ink); border-color: var(--green-border); }
-    .boundary-badge.blue { background: var(--blue-bg); color: var(--blue-ink); border-color: var(--blue-border); }
-    .boundary-badge.orange { background: var(--orange-bg); color: var(--orange-ink); border-color: var(--orange-border); }
-    .boundary-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .boundary-badge:hover { background: var(--bg-hover); border-color: var(--border-strong); color: var(--ink); }
+    .boundary-badge.green .boundary-dot { background: var(--green-ink); }
+    .boundary-badge.blue .boundary-dot { background: var(--blue-ink); }
+    .boundary-badge.orange .boundary-dot { background: var(--orange-ink); }
+    .boundary-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-muted); flex-shrink: 0; }
 
     .model-pill {
       height: 30px;
@@ -703,9 +897,9 @@
       position: relative;
     }
 
-    /* 左侧来源栏 */
+    /* 左侧来源栏 (Notion 暖石侧栏) */
     .sidebar {
-      width: 292px;
+      width: 268px;
       background: var(--bg-sidebar);
       border-right: 1px solid var(--border);
       display: flex;
@@ -1178,21 +1372,22 @@
 
     /* 直搜模式 */
     .search-header {
-      padding: 20px 28px 14px;
+      padding: 18px 28px 14px;
       border-bottom: 1px solid var(--border);
       background: var(--bg-canvas);
     }
     .search-box-wrap {
-      max-width: 820px;
+      max-width: 980px;
       margin: 0 auto;
+      transition: max-width 0.18s ease;
     }
     .search-input-bar {
       display: flex;
       align-items: center;
       gap: 8px;
       background: var(--bg-surface);
-      border: 1.5px solid var(--border-strong);
-      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
       padding: 5px 6px 5px 14px;
       box-shadow: var(--shadow-sm);
       transition: border-color 0.15s, box-shadow 0.15s;
@@ -1206,7 +1401,7 @@
       border: none;
       outline: none;
       background: transparent;
-      font-size: 15px;
+      font-size: 14.5px;
       min-width: 0;
     }
     .search-meta-bar {
@@ -1237,21 +1432,23 @@
       padding: 18px 28px 92px;
     }
     .results-list {
-      max-width: 820px;
+      max-width: 980px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
       gap: 12px;
+      transition: max-width 0.18s ease;
     }
 
     .welcome-card {
-      max-width: 760px;
-      margin: 26px auto 0;
-      padding: 28px 30px;
+      max-width: 920px;
+      margin: 28px auto 0;
+      padding: 32px 34px;
       background: var(--bg-surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-lg);
       box-shadow: var(--shadow-sm);
+      transition: max-width 0.18s ease;
     }
     .welcome-card h1 { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 8px; }
     .welcome-card p { color: var(--ink-secondary); font-size: 13.5px; margin-bottom: 18px; }
@@ -1367,11 +1564,12 @@
       padding: 20px 28px;
     }
     .ai-feed-inner {
-      max-width: 820px;
+      max-width: 980px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
       gap: 18px;
+      transition: max-width 0.18s ease;
     }
     .msg-card {
       border-radius: var(--radius-md);
@@ -1675,6 +1873,61 @@
       padding-top: 10px;
       border-top: 1px solid var(--border);
     }
+    .cite-collapsible {
+      margin-top: 12px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--bg-subtle);
+      overflow: hidden;
+    }
+    .cite-disclosure-bar {
+      width: 100%;
+      padding: 7px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--ink-secondary);
+      background: transparent;
+      text-align: left;
+      transition: background 0.14s, color 0.14s;
+    }
+    .cite-disclosure-bar:hover {
+      background: var(--bg-hover);
+      color: var(--ink);
+    }
+    .cite-disclosure-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      min-width: 0;
+    }
+    .cite-disclosure-chevron {
+      transition: transform 0.16s ease;
+    }
+    .cite-collapsible.expanded .cite-disclosure-chevron {
+      transform: rotate(90deg);
+    }
+    .cite-disclosure-action {
+      font-size: 11.5px;
+      color: var(--accent);
+      font-weight: 500;
+      flex-shrink: 0;
+    }
+    .cite-strip.bounded {
+      display: none;
+      margin-top: 0;
+      padding: 8px 10px 10px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-surface);
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .cite-collapsible.expanded .cite-strip.bounded {
+      display: flex;
+    }
     .cite-pill {
       font-size: 11.5px;
       padding: 3px 9px;
@@ -1701,13 +1954,14 @@
       background: var(--bg-canvas);
     }
     .ai-composer {
-      max-width: 820px;
+      max-width: 980px;
       margin: 0 auto;
       background: var(--bg-surface);
-      border: 1.5px solid var(--border-strong);
-      border-radius: 13px;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
       padding: 10px 12px;
       box-shadow: var(--shadow-sm);
+      transition: max-width 0.18s ease, border-color 0.15s, box-shadow 0.15s;
     }
     .ai-composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
     .ai-context-bar {
@@ -1731,10 +1985,10 @@
       line-height: 1.55;
     }
 
-    /* 右侧按需抽屉（便签贴 + 原文溯源） */
+    /* 右侧按需抽屉（Notion 暖石对称侧栏：便签贴 + 原文溯源 + 查找历史） */
     .right-drawer {
-      width: 344px;
-      background: var(--bg-surface);
+      width: 312px;
+      background: var(--bg-sidebar);
       border-left: 1px solid var(--border);
       display: flex;
       flex-direction: column;
@@ -1745,21 +1999,28 @@
     .right-drawer.collapsed { width: 0; border-left: none; overflow: hidden; opacity: 0; pointer-events: none; }
     .drawer-tabs {
       display: flex;
-      padding: 10px 12px;
+      padding: 8px 10px;
       border-bottom: 1px solid var(--border);
-      gap: 6px;
+      gap: 4px;
       align-items: center;
     }
     .drawer-tab {
       flex: 1;
-      height: 31px;
-      border-radius: 8px;
-      font-size: 12.5px;
+      height: 29px;
+      border-radius: 7px;
+      font-size: 12px;
       font-weight: 600;
       color: var(--ink-secondary);
-      background: var(--bg-subtle);
+      background: transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      border: 1px solid transparent;
+      transition: all 0.14s;
     }
-    .drawer-tab.active { background: var(--accent-soft); color: var(--accent); }
+    .drawer-tab:hover { background: var(--bg-hover); color: var(--ink); }
+    .drawer-tab.active { background: var(--bg-surface); color: var(--ink); border-color: var(--border); box-shadow: var(--shadow-sm); }
     .drawer-pane {
       flex: 1;
       display: none;
@@ -2752,6 +3013,355 @@
       font-size: 13px;
     }
 
+    /* v0.4 Notion 极简知识库单行头 + 导入菜单 + 全窗玻璃态拖拽层 + 可折叠便签条 + 帮助/备份/预设提示 */
+    .kb-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      min-height: 30px;
+    }
+    .kb-header-title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      min-width: 0;
+    }
+    .kb-header-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+    }
+    .kb-header-stats {
+      font-size: 11px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .kb-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .import-menu-wrap { position: relative; }
+    .import-popover {
+      position: absolute;
+      top: calc(100% + 5px);
+      right: 0;
+      width: 196px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      box-shadow: var(--shadow-lg);
+      padding: 5px;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      z-index: 70;
+    }
+    .import-popover.visible { display: flex; }
+    .import-popover-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink);
+      text-align: left;
+      transition: background 0.12s;
+    }
+    .import-popover-item:hover { background: var(--bg-hover); }
+    .import-popover-sep { height: 1px; background: var(--border); margin: 3px 4px; }
+
+    .window-drop-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(251, 251, 249, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      pointer-events: none;
+    }
+    html[data-theme="dark"] .window-drop-overlay {
+      background: rgba(25, 25, 25, 0.80);
+    }
+    .window-drop-overlay.visible { display: flex; pointer-events: auto; }
+    .window-drop-card {
+      width: min(460px, 88vw);
+      padding: 36px 28px;
+      border-radius: 16px;
+      border: 1.5px dashed var(--accent);
+      background: var(--bg-surface);
+      box-shadow: var(--shadow-lg);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .window-drop-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 可折叠 Notion/Keep 风格单行便签输入框 */
+    .note-composer {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-sidebar);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .note-quick-trigger {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--ink-muted);
+      font-size: 12.5px;
+      cursor: text;
+      transition: border-color 0.14s, box-shadow 0.14s;
+    }
+    .note-quick-trigger:hover { border-color: var(--border-strong); color: var(--ink-secondary); }
+    .note-quick-input {
+      flex: 1;
+      border: none;
+      outline: none;
+      background: transparent;
+      font-size: 12.5px;
+      color: var(--ink);
+    }
+    .note-composer-expanded {
+      display: none;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .note-composer.expanded .note-quick-trigger { display: none; }
+    .note-composer.expanded .note-composer-expanded { display: flex; }
+
+    /* AI 报告头部操作栏（全屏沟通与编辑 + 核对/编辑） */
+    .msg-card-head-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .msg-card-head-row .msg-meta { margin-bottom: 0; flex: 1; min-width: 180px; }
+    .msg-card-head-tools {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .btn-fullscreen-report {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .btn-fullscreen-report:hover {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    .inline-edit-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 4px 0 10px;
+    }
+    .inline-edit-textarea {
+      width: 100%;
+      min-height: 200px;
+      padding: 12px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--accent);
+      background: var(--bg-canvas);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.7;
+      resize: vertical;
+      outline: none;
+    }
+
+    /* 官方预设自动填入提示 & 云端数据边界/计费提示 */
+    .preset-autofill-hint {
+      display: none;
+      padding: 7px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--green-border);
+      background: var(--green-bg);
+      color: var(--green-ink);
+      font-size: 12px;
+      line-height: 1.5;
+      align-items: flex-start;
+      gap: 6px;
+    }
+    .preset-autofill-hint.visible { display: flex; }
+    .cloud-billing-notice {
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--blue-border);
+      background: var(--blue-bg);
+      color: var(--blue-ink);
+      font-size: 12px;
+      line-height: 1.55;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    /* 帮助指南排版（顶栏 ? 弹窗与设置中心「使用说明」Tab 共用） */
+    .help-guide-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      font-size: 13px;
+      color: var(--ink);
+      line-height: 1.65;
+    }
+    .help-hero {
+      padding: 13px 15px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-sidebar);
+    }
+    .help-hero h3 { font-size: 14.5px; font-weight: 700; margin-bottom: 5px; color: var(--ink); }
+    .help-hero p { font-size: 12.5px; color: var(--ink-secondary); margin: 0; }
+    .help-steps-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .help-step-card {
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .help-step-card strong {
+      font-size: 12.5px;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .help-step-num {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .help-step-card p { font-size: 12px; color: var(--ink-secondary); margin: 0; }
+    .help-section-box {
+      padding: 11px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .help-section-box h4 {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      margin: 0;
+    }
+    .help-section-box ul {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--ink-secondary);
+      font-size: 12.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .help-honest-box {
+      padding: 10px 13px;
+      border-radius: 9px;
+      border: 1px solid var(--amber-border);
+      background: var(--amber-bg);
+      color: var(--amber-ink);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    /* 本地安全备份与回滚恢复面板 */
+    .backup-panel {
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .backup-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 210px;
+      overflow-y: auto;
+    }
+    .backup-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      font-size: 12px;
+    }
+    .backup-row-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+    .backup-row-name { font-family: var(--font-mono); font-size: 11.5px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .backup-row-sub { font-size: 11px; color: var(--ink-muted); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .backup-badge {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-weight: 600;
+    }
+    .backup-badge.safe { background: var(--green-bg); color: var(--green-ink); border-color: var(--green-border); }
+    .backup-badge.warn { background: var(--orange-bg); color: var(--orange-ink); border-color: var(--orange-border); }
+    .backup-badge.rollback { background: var(--blue-bg); color: var(--blue-ink); border-color: var(--blue-border); }
+
     /* 响应式适配 */
     @media (max-width: 1120px) {
       .right-drawer:not(.collapsed) {
@@ -2783,18 +3393,18 @@
   <header class="topbar">
     <div class="topbar-left">
       <button type="button" class="icon-btn" id="btnToggleSidebar" title="折叠/展开来源侧栏" aria-label="切换左侧栏">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
       </button>
       <div class="brand">
         <span class="brand-icon" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3z"/>
           </svg>
         </span>
         <span>星空本地知识大脑</span>
       </div>
       <button type="button" class="quick-cmd-btn" id="btnQuickSearch" title="快速聚焦本地检索">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         <span>极速直搜</span>
         <span class="kbd" id="shortcutLabel">⌘K</span>
       </button>
@@ -2802,14 +3412,25 @@
 
     <div class="topbar-center">
       <div class="mode-switch" role="tablist" aria-label="工作模式">
-        <button type="button" class="mode-tab active" data-mode="search" id="tabModeSearch">⚡ 本地直搜</button>
-        <button type="button" class="mode-tab" data-mode="ai" id="tabModeAi">✨ AI 整理</button>
+        <button type="button" class="mode-tab active" data-mode="search" id="tabModeSearch">
+          <svg class="ui-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <span>本地直搜</span>
+        </button>
+        <button type="button" class="mode-tab" data-mode="ai" id="tabModeAi">
+          <svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/></svg>
+          <span>AI 整理</span>
+        </button>
       </div>
     </div>
 
     <div class="topbar-right">
+      <button type="button" class="focus-pill-btn" id="btnTogglePageWidth" title="切换 Notion 标准页宽 / 宽屏铺满（宽表格与报告自动展开）">
+        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><polyline points="17 8 21 12 17 16"/><polyline points="7 8 3 12 7 16"/><line x1="3" y1="12" x2="21" y2="12"/></svg>
+        <span id="pageWidthLabel">宽屏铺满</span>
+      </button>
       <button type="button" class="focus-pill-btn" id="btnFocusMode" title="一键收起左右双栏，进入专注阅读模式 (Esc 退出)">
-        <span>⛶ 专注</span>
+        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+        <span id="focusModeLabel">专注</span>
       </button>
       <button type="button" class="boundary-badge green" id="btnBoundaryBadge" title="点击管理数据边界与模型隐私设置">
         <span class="boundary-dot"></span>
@@ -2819,7 +3440,7 @@
         <button type="button" class="model-pill" id="btnModelPill" title="点击快速切换常用模型或通道">
           <span class="status-lamp idle" id="topbarModelLamp"></span>
           <span id="activeModelLabel">本地直搜就绪</span>
-          <span style="font-size:10px;opacity:0.7">▾</span>
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.7"><polyline points="6 9 12 15 18 9"/></svg>
         </button>
         <div class="model-dropdown" id="modelSwitcherDropdown" role="menu"></div>
       </div>
@@ -2829,56 +3450,84 @@
         <button type="button" class="topbar-effort-btn" data-topbar-effort="medium" title="中档推理（均衡）">中</button>
         <button type="button" class="topbar-effort-btn" data-topbar-effort="high" title="高档推理（深度思考）">高</button>
       </div>
+      <button type="button" class="icon-btn" id="btnOpenHelp" title="使用说明与新手引导" aria-label="使用说明">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      </button>
       <button type="button" class="icon-btn with-badge" id="btnOpenUpdate" title="检查更新 / 一键 GitHub 更新" aria-label="检查更新">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
         <span class="update-badge-dot" id="updateBadgeDot"></span>
       </button>
       <button type="button" class="icon-btn" id="btnOpenSettings" title="模型与隐私设置" aria-label="设置">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
       <button type="button" class="icon-btn" id="btnToggleTheme" title="切换浅色/深色主题" aria-label="切换主题">
-        <svg id="themeIconSun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-        <svg id="themeIconMoon" style="display:none" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <svg id="themeIconSun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <svg id="themeIconMoon" style="display:none" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
       <button type="button" class="icon-btn danger" id="btnShutdown" title="停止本地服务" aria-label="停止服务">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
       </button>
       <button type="button" class="icon-btn with-badge active" id="btnToggleDrawer" title="收起/展开右侧便签、溯源与历史栏" aria-label="切换右侧便签栏">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="15" y1="4" x2="15" y2="20"/></svg>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="15" y1="4" x2="15" y2="20"/></svg>
         <span class="icon-badge-dot zero" id="notesCountBadge">0</span>
       </button>
     </div>
   </header>
+
+  <!-- 全窗口玻璃态拖拽上传浮层（仅拖拽文件经过窗口时显示） -->
+  <div class="window-drop-overlay" id="windowDropOverlay" aria-hidden="true">
+    <div class="window-drop-card">
+      <div class="window-drop-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      </div>
+      <div style="font-size:15px;font-weight:700;color:var(--ink)">松开鼠标即可上传文档到本机知识库</div>
+      <div style="font-size:12px;color:var(--ink-secondary)">支持 PDF · DOCX · PPTX · XLSX · XMind · HTML · MD · TXT · CSV（纯本机存储，不修改原文件）</div>
+    </div>
+  </div>
 
   <!-- 三栏工作区 -->
   <div class="workspace">
     <!-- 左侧来源与目录树 -->
     <aside class="sidebar" id="leftSidebar">
       <div class="sidebar-section">
-        <div class="sidebar-stats">
-          <div class="mini-stat">
-            <div class="mini-stat-val" id="statFiles">0</div>
-            <div class="mini-stat-label">已入库文档</div>
+        <div class="kb-header-row">
+          <div class="kb-header-title-wrap">
+            <span class="kb-header-title">知识库</span>
+            <span class="kb-header-stats"><span id="statFiles">0</span> 篇 · <span id="statChunks">0</span> 切片</span>
           </div>
-          <div class="mini-stat">
-            <div class="mini-stat-val" id="statChunks">0</div>
-            <div class="mini-stat-label">可检索切片</div>
+          <div class="kb-header-actions">
+            <div class="import-menu-wrap">
+              <button type="button" class="btn btn-xs" id="btnImportMenu" aria-haspopup="true" aria-expanded="false" title="导入本地文件夹或文档">
+                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                <span>导入</span>
+              </button>
+              <div class="import-popover" id="importPopoverMenu" role="menu">
+                <button type="button" class="import-popover-item" id="btnPickFolder" role="menuitem">
+                  <svg class="ui-icon" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                  <span>选择文件夹</span>
+                </button>
+                <button type="button" class="import-popover-item" id="btnManualFolder" role="menuitem">
+                  <svg class="ui-icon" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                  <span>粘贴路径</span>
+                </button>
+                <button type="button" class="import-popover-item" id="btnScanWizard" role="menuitem">
+                  <svg class="ui-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+                  <span>常用区向导</span>
+                </button>
+                <div class="import-popover-sep"></div>
+                <button type="button" class="import-popover-item" id="btnUploadFiles" role="menuitem">
+                  <svg class="ui-icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  <span>上传单文件</span>
+                </button>
+              </div>
+            </div>
+            <button type="button" class="btn btn-xs" id="btnStartScan" title="增量扫描关联目录入库（仅解析新增与变更文件）">
+              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+              <span>增量扫描</span>
+            </button>
           </div>
         </div>
-        <div class="source-actions">
-          <button type="button" class="btn btn-sm" id="btnPickFolder">📂 选择文件夹</button>
-          <button type="button" class="btn btn-sm" id="btnManualFolder">＋ 粘贴路径</button>
-          <button type="button" class="btn btn-sm btn-wizard" id="btnScanWizard">🧭 常用区 / 盘符向导</button>
-        </div>
-        <div class="scan-btn-wrap">
-          <button type="button" class="btn btn-primary btn-sm" id="btnStartScan">🔄 增量扫描入库</button>
-        </div>
-
-        <div class="dropzone" id="uploadDropzone">
-          拖拽文件到此处，或点击上传<br>
-          <span style="font-size:11px;color:var(--ink-muted)">PDF · DOCX · PPTX · XLSX · XMind · HTML · JSON · MD · TXT</span>
-          <input type="file" id="fileInput" multiple style="display:none" accept=".pdf,.docx,.pptx,.xlsx,.xls,.xmind,.html,.htm,.json,.txt,.md,.jsonl,.yaml,.csv">
-        </div>
+        <input type="file" id="fileInput" multiple style="display:none" accept=".pdf,.docx,.pptx,.xlsx,.xls,.xmind,.html,.htm,.json,.txt,.md,.jsonl,.yaml,.csv">
 
         <div class="scan-progress-box" id="scanProgressBox">
           <div class="progress-head">
@@ -2890,13 +3539,13 @@
           </div>
           <div class="progress-actions-row">
             <span id="scanProgressMeta" style="font-size:11px;color:var(--ink-muted)">增量指纹校验中</span>
-            <button type="button" class="btn btn-xs btn-danger" id="btnCancelScan" style="display:none">⏹ 取消扫描</button>
+            <button type="button" class="btn btn-xs btn-danger" id="btnCancelScan" style="display:none">取消扫描</button>
           </div>
           <div class="scan-log-tail" id="scanLogTail"></div>
           <div class="scan-report-box" id="scanReportBox">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
               <strong style="font-size:11.5px">跳过 / 失败明细摘要</strong>
-              <button type="button" class="btn btn-xs" id="btnRetryFailedScan" style="display:none">🔁 重试失败</button>
+              <button type="button" class="btn btn-xs" id="btnRetryFailedScan" style="display:none">重试失败</button>
             </div>
             <div class="scan-report-pills" id="scanReportPills"></div>
             <div class="scan-report-list" id="scanReportList"></div>
@@ -2916,19 +3565,25 @@
 
       <div class="catalog-toolbar-row" id="catalogToolbarRow">
         <div class="catalog-view-switch" role="tablist" aria-label="目录视图切换">
-          <button type="button" class="view-pill active" id="btnCatalogViewTree" data-catalog-view="tree">📂 文件夹树</button>
-          <button type="button" class="view-pill" id="btnCatalogViewTopics" data-catalog-view="topics">🏷️ 主题归类</button>
+          <button type="button" class="view-pill active" id="btnCatalogViewTree" data-catalog-view="tree">
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            <span>文件夹树</span>
+          </button>
+          <button type="button" class="view-pill" id="btnCatalogViewTopics" data-catalog-view="topics">
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+            <span>主题归类</span>
+          </button>
         </div>
         <select class="catalog-ext-select" id="catalogExtSelect" aria-label="按格式筛选">
           <option value="">全部格式</option>
         </select>
       </div>
-      <div class="tree-prune-row" id="sidebarPruneRow">
-        <button type="button" class="btn btn-xs btn-prune-clean" id="btnPruneDevFormatsSidebar" title="一键从本地索引安全删除历史 .json / .yaml / .jsonl 杂项，完整保留所有 PDF/Word/PPT/Excel/XMind/MD/HTML/TXT 与便签">🧹 清理非知识格式(JSON/YAML)</button>
+      <div class="tree-prune-row" id="sidebarPruneRow" style="display:none">
+        <button type="button" class="btn btn-xs btn-prune-clean" id="btnPruneDevFormatsSidebar" title="一键从本地索引安全删除历史 .json / .yaml / .jsonl 杂项，完整保留所有 PDF/Word/PPT/Excel/XMind/MD/HTML/TXT 与便签">清理非知识格式(JSON/YAML)</button>
       </div>
 
       <div class="tree-scroll" id="catalogTree">
-        <div class="empty-hint">暂未入库文档。<br>请先选择文件夹或上传文档，再点击「增量扫描入库」。</div>
+        <div class="empty-hint">暂未入库文档。<br>请点击上方「+ 导入」添加文件夹或直接拖入文件，再点击「增量扫描」。</div>
       </div>
     </aside>
 
@@ -2939,9 +3594,11 @@
         <div class="search-header">
           <div class="search-box-wrap">
             <div class="search-input-bar">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--ink-muted);flex-shrink:0"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              <input type="text" class="search-input" id="localSearchInput" placeholder="输入中文关键词、表格指标、文件名或段落线索，纯本地毫秒直搜（无需 API Key）...">
-              <button type="button" class="icon-btn" id="btnClearSearch" title="清空" style="display:none">✕</button>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="color:var(--ink-muted);flex-shrink:0"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" class="search-input" id="localSearchInput" placeholder="输入中文关键词、表格指标、文件名或段落线索，纯本地离线直搜（无需 API Key）...">
+              <button type="button" class="icon-btn" id="btnClearSearch" title="清空" style="display:none">
+                <svg class="ui-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
               <button type="button" class="btn btn-primary btn-sm" id="btnRunSearch">直搜</button>
             </div>
             <div class="search-meta-bar">
@@ -2953,7 +3610,10 @@
                   <input type="checkbox" id="chkDedupeByFile" checked>
                   <span>按文件去重</span>
                 </label>
-                <button type="button" class="btn btn-xs" id="btnExportSearchAll" style="display:none">📤 导出检索结果</button>
+                <button type="button" class="btn btn-xs" id="btnExportSearchAll" style="display:none">
+                  <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  <span>导出检索结果</span>
+                </button>
               </div>
             </div>
           </div>
@@ -2962,19 +3622,28 @@
         <div class="search-body" id="searchResultsBody">
           <div class="welcome-card" id="searchWelcome">
             <h1>把私有文档变成随时可查、可溯源的本机知识库</h1>
-            <p>默认启动「纯本地极速直搜」，不需要配置任何大模型 API Key；只有当你主动切换到「AI 整理」或勾选片段送入模型时，才会按顶部数据边界调用所选模型。</p>
+            <p>默认启动「纯本地直搜」，不需要配置任何大模型 API Key；只有当你主动切换到「AI 整理」或勾选片段送入模型时，才会按顶部数据边界调用所选模型。</p>
             <div class="pillar-grid">
               <div class="pillar">
-                <h3>⚡ 毫秒级纯本地直搜</h3>
+                <h3>
+                  <svg class="ui-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  纯本地全文直搜
+                </h3>
                 <p>内置 SQLite FTS5 中英双字分词与可选本地向量混合检索，保留 PDF 页码、Word 表格与 Excel 多 Sheet 定位。</p>
               </div>
               <div class="pillar">
-                <h3>🛡️ 清晰可控数据边界</h3>
-                <p>支持本机 Ollama / LM Studio、国内云端与海外云端切换，并内置代码层「严格离线防出境」硬开关。</p>
+                <h3>
+                  <svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                  清晰可控数据边界
+                </h3>
+                <p>支持本机 Ollama / LM Studio、国产官方接口与海外云端切换，并内置代码层「严格离线防出境」硬开关。</p>
               </div>
               <div class="pillar">
-                <h3>📌 便签沉淀与多格式导出</h3>
-                <p>命中片段可一键贴入右侧便签贴或勾选送入 AI 整理，支持导出 MD / HTML / PDF 打印 / PNG 分享图 / Excel。</p>
+                <h3>
+                  <svg class="ui-icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                  便签沉淀与核对导出
+                </h3>
+                <p>命中片段可一键贴入右侧便签或勾选送入 AI 整理，支持全屏人工核对编辑后导出 MD / HTML / PDF / PNG / Excel。</p>
               </div>
             </div>
           </div>
@@ -2983,8 +3652,8 @@
 
         <div class="floating-batch-bar" id="floatingBatchBar">
           <span id="batchSelectedCount">已选 0 条片段</span>
-          <button type="button" class="btn btn-primary" id="btnBatchSendToAi">✨ 让 AI 整理已选</button>
-          <button type="button" class="btn" id="btnBatchExport">📤 导出已选</button>
+          <button type="button" class="btn btn-primary" id="btnBatchSendToAi">让 AI 整理已选</button>
+          <button type="button" class="btn" id="btnBatchExport">导出已选</button>
           <button type="button" class="btn" id="btnBatchClear">取消</button>
         </div>
       </section>
@@ -2995,17 +3664,17 @@
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <span>场景预设：<strong id="activePromptPresetLabel">通用 · 本地知识检索整理助手</strong></span>
             <div class="depth-mode-seg" id="aiDepthModeGroup" role="group" aria-label="报告深度模式">
-              <button type="button" class="depth-mode-btn active" data-depth-mode="deep" title="以本地资料为事实依据，充分释放强模型方法论、量化指标、分阶段 SOP 与风控扩散能力">🚀 深度扩散方案（推荐）</button>
-              <button type="button" class="depth-mode-btn" data-depth-mode="strict" title="仅提炼本地文档明确写明的内容，零外部延伸，适合合规核对">📌 严格忠实原文</button>
+              <button type="button" class="depth-mode-btn active" data-depth-mode="deep" title="以本地资料为事实依据，充分释放强模型方法论、量化指标、分阶段 SOP 与风控扩散能力">深度扩散方案（推荐）</button>
+              <button type="button" class="depth-mode-btn" data-depth-mode="strict" title="仅提炼本地文档明确写明的内容，零外部延伸，适合合规核对">严格忠实原文</button>
             </div>
             <span class="meta-tag" id="aiScopeSummary">范围：全部已入库文档</span>
           </div>
           <div style="display:flex;gap:6px;align-items:center">
             <select class="field-select" id="aiPipelineSelect" style="width:auto;height:26px;padding:0 8px;font-size:11.5px" title="选择单模型直出或两段式本地提炼+强模型成稿">
-              <option value="single">⚡ 单模型整理</option>
-              <option value="local_then_cloud">🔀 本地提炼 → 强模型成稿</option>
+              <option value="single">单模型整理</option>
+              <option value="local_then_cloud">本地提炼 → 强模型成稿</option>
             </select>
-            <button type="button" class="btn btn-xs" id="btnNewChat">＋ 新对话</button>
+            <button type="button" class="btn btn-xs" id="btnNewChat">+ 新对话</button>
             <button type="button" class="btn btn-xs" id="btnClearHistory">清空历史</button>
           </div>
         </div>
@@ -3033,46 +3702,64 @@
     <!-- 右侧按需抽屉：便签贴 + 原文溯源 + 查找历史 -->
     <aside class="right-drawer" id="rightDrawer">
       <div class="drawer-tabs">
-        <button type="button" class="drawer-tab active" data-drawer="notes" id="tabDrawerNotes">📌 便签</button>
-        <button type="button" class="drawer-tab" data-drawer="source" id="tabDrawerSource">🔎 溯源</button>
-        <button type="button" class="drawer-tab" data-drawer="history" id="tabDrawerHistory">🕒 历史</button>
+        <button type="button" class="drawer-tab active" data-drawer="notes" id="tabDrawerNotes">
+          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+          <span>便签</span>
+        </button>
+        <button type="button" class="drawer-tab" data-drawer="source" id="tabDrawerSource">
+          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <span>溯源</span>
+        </button>
+        <button type="button" class="drawer-tab" data-drawer="history" id="tabDrawerHistory">
+          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+          <span>历史</span>
+        </button>
       </div>
 
-      <!-- 便签贴面板 -->
+      <!-- 便签贴面板（默认折叠为单行 Notion/Keep 轻量快记框） -->
       <div class="drawer-pane active" id="paneNotes">
-        <div class="note-composer">
-          <div style="display:flex;gap:6px">
-            <input type="text" class="field-input" id="noteTitleInput" placeholder="便签标题（可选）" style="flex:1">
-            <input type="text" class="field-input" id="noteCategoryInput" list="noteCategoryOptions" placeholder="分类（默认）" style="width:104px">
-            <datalist id="noteCategoryOptions">
-              <option value="默认"></option>
-              <option value="运营思路"></option>
-              <option value="选品摘录"></option>
-              <option value="知识归档"></option>
-            </datalist>
+        <div class="note-composer" id="noteComposerBox">
+          <div class="note-quick-trigger" id="noteQuickTrigger">
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <input type="text" class="note-quick-input" id="noteQuickInput" placeholder="记一条便签、结论或灵感..." autocomplete="off">
           </div>
-          <textarea class="field-textarea" id="noteContentInput" rows="2" placeholder="随手记一条结论、待办或灵感（持久化到本地 SQLite）..."></textarea>
-          <input type="text" class="field-input" id="noteTagsInput" placeholder="标签，逗号分隔（如：复盘, 指标）">
-          <div class="note-composer-foot">
-            <div class="color-dots" id="noteColorDots">
-              <button type="button" class="color-dot amber active" data-color="amber" title="琥珀"></button>
-              <button type="button" class="color-dot sky" data-color="sky" title="雾蓝"></button>
-              <button type="button" class="color-dot sage" data-color="sage" title="鼠尾草绿"></button>
-              <button type="button" class="color-dot slate" data-color="slate" title="暖灰"></button>
+          <div class="note-composer-expanded" id="noteComposerExpanded">
+            <div style="display:flex;gap:6px">
+              <input type="text" class="field-input" id="noteTitleInput" placeholder="便签标题（可选）" style="flex:1">
+              <input type="text" class="field-input" id="noteCategoryInput" list="noteCategoryOptions" placeholder="分类（默认）" style="width:104px">
+              <datalist id="noteCategoryOptions">
+                <option value="默认"></option>
+                <option value="运营思路"></option>
+                <option value="选品摘录"></option>
+                <option value="知识归档"></option>
+              </datalist>
             </div>
-            <button type="button" class="btn btn-primary btn-xs" id="btnAddNote">保存便签</button>
+            <textarea class="field-textarea" id="noteContentInput" rows="3" placeholder="记录结论、待办或灵感（持久化到本地 SQLite）..."></textarea>
+            <input type="text" class="field-input" id="noteTagsInput" placeholder="标签，逗号分隔（如：复盘, 指标）">
+            <div class="note-composer-foot">
+              <div class="color-dots" id="noteColorDots">
+                <button type="button" class="color-dot amber active" data-color="amber" title="暖琥珀"></button>
+                <button type="button" class="color-dot sky" data-color="sky" title="雾蓝"></button>
+                <button type="button" class="color-dot sage" data-color="sage" title="鼠尾草绿"></button>
+                <button type="button" class="color-dot slate" data-color="slate" title="暖灰"></button>
+              </div>
+              <div style="display:flex;gap:5px;align-items:center">
+                <button type="button" class="btn btn-xs" id="btnCollapseNoteComposer">收起</button>
+                <button type="button" class="btn btn-primary btn-xs" id="btnAddNote">保存便签</button>
+              </div>
+            </div>
           </div>
         </div>
 
         <div class="note-search-row">
-          <input type="text" class="field-input" id="noteSearchInput" placeholder="🔍 搜索便签标题、正文或标签...">
+          <input type="text" class="field-input" id="noteSearchInput" placeholder="搜索便签标题、正文或标签...">
         </div>
 
         <div class="note-filter-bar">
           <div class="tag-pills" id="noteCategoryFilterPills">
             <button type="button" class="tag-pill active" data-cat="">全部分类</button>
           </div>
-          <button type="button" class="btn btn-xs" id="btnExportNotes">📤 导出</button>
+          <button type="button" class="btn btn-xs" id="btnExportNotes">导出</button>
         </div>
 
         <div class="note-filter-bar" id="noteTagBarWrap" style="padding-top:4px;padding-bottom:6px">
@@ -3080,14 +3767,14 @@
         </div>
 
         <div class="notes-list" id="notesList">
-          <div class="empty-hint">暂无便签。<br>可在此随手记录，或在直搜结果 / AI 回答中点击「贴入便签」。</div>
+          <div class="empty-hint">暂无便签。<br>可点击上方输入框随手记录，或在直搜结果 / AI 回答中点击「贴入便签」。</div>
         </div>
 
         <div class="note-batch-bar" id="notesBatchBar">
           <span id="notesBatchCount">已选 0 条</span>
           <div style="display:flex;gap:5px">
-            <button type="button" class="btn btn-primary btn-xs" id="btnNotesBatchAi">✨ AI 汇总</button>
-            <button type="button" class="btn btn-xs" id="btnNotesBatchExport">📤 合并导出</button>
+            <button type="button" class="btn btn-primary btn-xs" id="btnNotesBatchAi">AI 汇总</button>
+            <button type="button" class="btn btn-xs" id="btnNotesBatchExport">合并导出</button>
             <button type="button" class="btn btn-xs" id="btnNotesBatchClear">取消</button>
           </div>
         </div>
@@ -3103,11 +3790,11 @@
       <!-- 查找历史面板 -->
       <div class="drawer-pane" id="paneHistory">
         <div class="history-toolbar">
-          <input type="text" class="field-input" id="historySearchInput" placeholder="🔍 筛选历史检索词或分类...">
+          <input type="text" class="field-input" id="historySearchInput" placeholder="筛选历史检索词或分类...">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">
             <div class="tag-pills" id="historyStarFilterPills">
               <button type="button" class="tag-pill active" data-starred="">全部</button>
-              <button type="button" class="tag-pill" data-starred="1">⭐ 仅收藏</button>
+              <button type="button" class="tag-pill" data-starred="1">仅收藏</button>
             </div>
             <button type="button" class="btn btn-xs" id="btnClearSearchHistory">清空历史</button>
           </div>
@@ -3122,25 +3809,40 @@
 
   <!-- 文件右键上下文菜单 -->
   <div class="context-menu" id="fileContextMenu" role="menu">
-    <button type="button" class="ctx-item" data-action="open_location">📂 打开原文件所在位置</button>
-    <button type="button" class="ctx-item" data-action="open_file">📄 打开原文件</button>
+    <button type="button" class="ctx-item" data-action="open_location">
+      <svg class="ui-icon" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+      <span>打开原文件所在位置</span>
+    </button>
+    <button type="button" class="ctx-item" data-action="open_file">
+      <svg class="ui-icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      <span>打开原文件</span>
+    </button>
     <div class="ctx-sep"></div>
-    <button type="button" class="ctx-item" data-action="search_only">⚡ 仅查此文档</button>
-    <button type="button" class="ctx-item" data-action="ai_only">✨ AI 整理此文档</button>
+    <button type="button" class="ctx-item" data-action="search_only">
+      <svg class="ui-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>仅查此文档</span>
+    </button>
+    <button type="button" class="ctx-item" data-action="ai_only">
+      <svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/></svg>
+      <span>AI 整理此文档</span>
+    </button>
   </div>
 
-  <!-- 模型与隐私 / MCP / 知识源 / 版本更新 设置 Modal (4 Tab) -->
+  <!-- 模型与隐私 / MCP / 知识源与备份 / 使用说明 / 版本更新 设置 Modal (5 Tab) -->
   <div class="modal-backdrop" id="settingsModal">
-    <div class="modal" style="max-width:700px">
+    <div class="modal" style="max-width:740px">
       <div class="modal-head">
-        <h2>设置中心 · 模型接入 / MCP / 系统 / 版本更新</h2>
-        <button type="button" class="icon-btn" data-close-modal="settingsModal">✕</button>
+        <h2>设置中心 · 模型 / MCP / 系统与备份 / 使用说明 / 更新</h2>
+        <button type="button" class="icon-btn" data-close-modal="settingsModal">
+          <svg class="ui-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
       <div class="settings-tabs" role="tablist">
-        <button type="button" class="settings-tab active" data-settings-tab="models" id="settingsTabModels">🤖 模型与通道</button>
-        <button type="button" class="settings-tab" data-settings-tab="mcp" id="settingsTabMcp">🔌 MCP 接入</button>
-        <button type="button" class="settings-tab" data-settings-tab="system" id="settingsTabSystem">📁 知识源与系统</button>
-        <button type="button" class="settings-tab" data-settings-tab="update" id="settingsTabUpdate">🔄 版本与更新</button>
+        <button type="button" class="settings-tab active" data-settings-tab="models" id="settingsTabModels">模型与通道</button>
+        <button type="button" class="settings-tab" data-settings-tab="mcp" id="settingsTabMcp">MCP 接入</button>
+        <button type="button" class="settings-tab" data-settings-tab="system" id="settingsTabSystem">知识源与系统</button>
+        <button type="button" class="settings-tab" data-settings-tab="help" id="settingsTabHelp">使用说明</button>
+        <button type="button" class="settings-tab" data-settings-tab="update" id="settingsTabUpdate">版本与更新</button>
       </div>
       <div class="modal-body">
         <!-- Tab 1: 极简 3 步模型接入与常用模型勾选 -->
@@ -3148,7 +3850,7 @@
           <div class="form-group">
             <div class="form-label">
               <span>已保存模型通道</span>
-              <button type="button" class="link-btn" id="btnNewProfile">＋ 新建通道</button>
+              <button type="button" class="link-btn" id="btnNewProfile">+ 新建通道</button>
             </div>
             <div class="profile-list" id="settingsProfileList"></div>
           </div>
@@ -3162,13 +3864,13 @@
                 <span class="step-num">1</span>
                 <span>通道与密钥</span>
               </div>
-              <span class="form-hint">切换预设不会覆盖您已手填的地址与 Key</span>
+              <span class="form-hint">选择官方预设自动填入官方地址，直接粘贴 API Key 即可</span>
             </div>
 
             <div class="seg-3" id="modeSegGroup">
-              <button type="button" class="seg-btn" data-mode-val="local">🟢 本地小模型</button>
-              <button type="button" class="seg-btn" data-mode-val="cloud_cn">🔵 国产云端</button>
-              <button type="button" class="seg-btn" data-mode-val="cloud_global">🟠 海外/聚合网关</button>
+              <button type="button" class="seg-btn" data-mode-val="local">本地小模型</button>
+              <button type="button" class="seg-btn" data-mode-val="cloud_cn">国产云端</button>
+              <button type="button" class="seg-btn" data-mode-val="cloud_global">海外/聚合网关</button>
             </div>
 
             <div class="form-group">
@@ -3179,10 +3881,15 @@
               <select class="field-select" id="cfgProvider"></select>
             </div>
 
+            <div class="preset-autofill-hint" id="presetAutofillHint" role="status" aria-live="polite">
+              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" style="margin-top:2px"><polyline points="20 6 9 17 4 12"/></svg>
+              <span id="presetAutofillHintText">已自动填入官方接口地址，直接粘贴 API Key 即可</span>
+            </div>
+
             <div style="display:grid;grid-template-columns:1.15fr 1fr;gap:10px">
               <div class="form-group">
                 <label class="form-label" for="cfgApiBase">接口地址 (API Base URL)</label>
-                <input type="text" class="field-input" id="cfgApiBase" placeholder="http://localhost:53872/v1">
+                <input type="text" class="field-input" id="cfgApiBase" placeholder="https://api.deepseek.com/v1">
               </div>
               <div class="form-group">
                 <label class="form-label" for="cfgApiKey" style="gap:8px">
@@ -3193,6 +3900,13 @@
                   <input type="password" class="field-input" id="cfgApiKey" placeholder="留空表示保持原有密钥">
                   <button type="button" class="btn btn-sm" id="btnToggleKeyVis">显示</button>
                 </div>
+              </div>
+            </div>
+
+            <div class="cloud-billing-notice" id="cloudDataBillingNotice">
+              <svg class="ui-icon" viewBox="0 0 24 24" style="margin-top:2px"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              <div>
+                <strong>云端数据边界与计费说明：</strong>本地直搜、目录树、便签与导出 100% 离线运行。使用云端 AI 整理时，系统仅将<strong>当前提问 + 所选/命中的参考片段</strong>发送至您选定的服务商接口，Token 费用由对应服务商按您的账号计费；API Key 仅保存在本机，绝不上传第三方。
               </div>
             </div>
           </div>
@@ -3206,9 +3920,9 @@
               </div>
               <span class="form-hint">自动验证真实对话握手 + 拉取可用列表</span>
             </div>
-            <button type="button" class="btn-verify-primary" id="btnVerifyAndFetch">⚡ 验证联通并拉取模型</button>
+            <button type="button" class="btn-verify-primary" id="btnVerifyAndFetch">验证联通并拉取模型</button>
             <div class="verify-status-banner idle" id="verifyStatusBanner" role="status" aria-live="polite">
-              <span id="verifyStatusIcon">⚪</span>
+              <span id="verifyStatusIcon">○</span>
               <span id="verifyStatusText">尚未验证，点击上方按钮拉取模型并测试真实对话联通。</span>
             </div>
           </div>
@@ -3229,8 +3943,8 @@
                 <span class="form-hint">可手输任意模型名，或在下方点击「设为当前」</span>
               </label>
               <div class="model-input-row">
-                <input type="text" class="field-input" id="cfgModelName" placeholder="如 gpt-6.2 / deepseek-chat / qwen2.5:7b">
-                <button type="button" class="btn btn-sm btn-fetch-models" id="btnFetchModelList">🔄 仅拉列表</button>
+                <input type="text" class="field-input" id="cfgModelName" placeholder="如 deepseek-chat / mimo-v2.6-flash / qwen2.5:7b">
+                <button type="button" class="btn btn-sm btn-fetch-models" id="btnFetchModelList">仅拉列表</button>
               </div>
             </div>
 
@@ -3240,15 +3954,15 @@
                 <span class="form-hint" id="cfgEffortHint">自动模式不附加参数，100% 兼容普通模型</span>
               </div>
               <div class="seg-4" id="effortSegGroup" role="radiogroup" aria-label="推理强度档位">
-                <button type="button" class="seg-btn active" data-effort-val="auto">⚡ 自动</button>
-                <button type="button" class="seg-btn effort-low" data-effort-val="low">🟢 低档</button>
-                <button type="button" class="seg-btn effort-medium" data-effort-val="medium">🔵 中档</button>
-                <button type="button" class="seg-btn effort-high" data-effort-val="high">🟣 高档</button>
+                <button type="button" class="seg-btn active" data-effort-val="auto">自动</button>
+                <button type="button" class="seg-btn effort-low" data-effort-val="low">低档</button>
+                <button type="button" class="seg-btn effort-medium" data-effort-val="medium">中档</button>
+                <button type="button" class="seg-btn effort-high" data-effort-val="high">高档</button>
               </div>
             </div>
 
             <div class="enabled-models-bar" id="enabledModelsBar">
-              <span style="font-weight:650;color:var(--ink-secondary)">⭐ 已勾选常用：</span>
+              <span style="font-weight:650;color:var(--ink-secondary)">已勾选常用：</span>
               <div id="enabledModelsChips" style="display:flex;flex-wrap:wrap;gap:5px;flex:1"></div>
             </div>
 
@@ -3257,7 +3971,7 @@
                 <span class="model-picker-status" id="modelPickerStatus"></span>
                 <button type="button" class="link-btn" id="btnCloseModelPicker">收起</button>
               </div>
-              <input type="text" class="field-input model-picker-filter" id="modelPickerFilter" placeholder="搜索 400+ 模型（如 6.2 / codex / claude / gemini / qwen）...">
+              <input type="text" class="field-input model-picker-filter" id="modelPickerFilter" placeholder="搜索 400+ 模型（如 deepseek / mimo / claude / gemini / qwen）...">
               <div class="series-pills" id="modelSeriesPills"></div>
               <div class="model-picker-list" id="modelPickerList" role="listbox" aria-label="可用模型列表"></div>
             </div>
@@ -3265,12 +3979,12 @@
 
           <!-- 默认折叠：高级设置 -->
           <details class="advanced-settings-details" id="advancedModelDetails">
-            <summary>⚙️ 高级设置（通道名称 / 本机自动探测 / 上下文策略 / 严格离线 / 场景提示词）</summary>
+            <summary>高级设置（通道名称 / 本机自动探测 / 上下文策略 / 严格离线 / 场景提示词）</summary>
             <div class="advanced-settings-body">
               <div class="form-group">
                 <div class="form-label">
                   <span>本机轻量模型一键探测（Ollama / LM Studio / llama-server）</span>
-                  <button type="button" class="btn btn-xs" id="btnDiscoverLocal">🔍 一键探测本机模型</button>
+                  <button type="button" class="btn btn-xs" id="btnDiscoverLocal">一键探测本机模型</button>
                 </div>
                 <div id="discoverModelChips" style="display:flex;flex-direction:column;gap:6px"></div>
               </div>
@@ -3288,7 +4002,7 @@
 
               <div class="switch-row">
                 <div>
-                  <div style="font-size:13px;font-weight:650">🛡️ 严格离线防出境模式 (strict_offline)</div>
+                  <div style="font-size:13px;font-weight:650">严格离线防出境模式 (strict_offline)</div>
                   <div class="form-hint">开启后，后端代码层硬拦截一切非本机回环请求（含云端模型与在线检查更新）。</div>
                 </div>
                 <input type="checkbox" class="switch-input" id="cfgStrictOffline">
@@ -3317,7 +4031,7 @@
           <div class="form-group">
             <div class="form-label">
               <span>标准 MCP 客户端配置 JSON（可直接复制）</span>
-              <button type="button" class="btn btn-primary btn-xs" id="btnCopyMcpConfig">📋 一键复制 JSON</button>
+              <button type="button" class="btn btn-primary btn-xs" id="btnCopyMcpConfig">一键复制 JSON</button>
             </div>
             <pre class="mcp-code-box" id="mcpConfigCode">加载中...</pre>
           </div>
@@ -3327,7 +4041,7 @@
           </div>
         </div>
 
-        <!-- Tab 3: 知识源与系统 -->
+        <!-- Tab 3: 知识源、格式净化与本地安全备份 -->
         <div class="settings-pane" id="settingsPaneSystem">
           <div class="discover-service-box" id="settingsSystemSummary">加载系统信息中...</div>
           <div class="settings-format-box">
@@ -3336,7 +4050,7 @@
                 <div style="font-size:13px;font-weight:700;color:var(--ink)">扫描格式净化与索引清理</div>
                 <div class="form-hint" id="settingsFormatHint">默认仅扫描人类知识文档（PDF / DOCX / PPTX / XLSX / XLS / CSV / XMind / MD / HTML / TXT），自动剔除 JSON/YAML 与程序回执噪音。</div>
               </div>
-              <button type="button" class="btn btn-xs btn-prune-clean" id="btnPruneDevFormatsSettings" style="width:auto;padding:0 10px">🧹 清理非知识格式(JSON/YAML)</button>
+              <button type="button" class="btn btn-xs btn-prune-clean" id="btnPruneDevFormatsSettings" style="width:auto;padding:0 10px">清理非知识格式(JSON/YAML)</button>
             </div>
             <div class="switch-row" style="margin:0;padding:8px 10px">
               <div>
@@ -3346,20 +4060,50 @@
               <input type="checkbox" class="switch-input" id="cfgIncludeDevFormats">
             </div>
           </div>
+
+          <!-- 安全本地备份与回滚保护恢复 -->
+          <div class="backup-panel" id="backupPanel">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+              <div>
+                <div style="font-size:13px;font-weight:700;color:var(--ink)">本地安全备份与回滚保护恢复</div>
+                <div class="form-hint">使用 SQLite 在线备份 API 打包索引、便签、查找历史与对话记录；默认排除 config.ini 绝不泄露 API Key，恢复前自动生成回滚快照。</div>
+              </div>
+              <div style="display:flex;gap:6px;align-items:center">
+                <button type="button" class="btn btn-xs" id="btnRefreshBackups">刷新</button>
+                <button type="button" class="btn btn-primary btn-xs" id="btnCreateBackup">创建安全备份</button>
+              </div>
+            </div>
+            <label style="display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink-secondary);cursor:pointer">
+              <input type="checkbox" id="chkBackupIncludeConfig" style="accent-color:var(--accent)">
+              <span>包含 config.ini（含 API Key，仅限本机迁移使用，切勿外传或分享）</span>
+            </label>
+            <div class="form-hint" id="backupConfigWarning" style="display:none;color:var(--orange-ink)">
+              提示：已勾选包含 config.ini，生成的 ZIP 内将附带密钥风险提醒，请妥善保存在本机私人目录。
+            </div>
+            <div class="backup-list" id="backupList">
+              <div class="form-hint">正在读取本地备份列表...</div>
+            </div>
+          </div>
+
           <div class="form-group">
             <div class="form-label">
               <span>已关联知识库目录</span>
               <div style="display:flex;gap:6px">
-                <button type="button" class="btn btn-xs" id="btnSettingsOpenWizard">🧭 常用区向导</button>
-                <button type="button" class="btn btn-xs" id="btnSettingsPickFolder">📂 选择文件夹</button>
-                <button type="button" class="btn btn-primary btn-xs" id="btnSettingsScanNow">🔄 立即扫描</button>
+                <button type="button" class="btn btn-xs" id="btnSettingsOpenWizard">常用区向导</button>
+                <button type="button" class="btn btn-xs" id="btnSettingsPickFolder">选择文件夹</button>
+                <button type="button" class="btn btn-primary btn-xs" id="btnSettingsScanNow">立即扫描</button>
               </div>
             </div>
             <div id="settingsSourcesList" style="display:flex;flex-direction:column;gap:6px"></div>
           </div>
         </div>
 
-        <!-- Tab 4: 版本与内置 GitHub 更新 -->
+        <!-- Tab 4: 内置使用说明与新手引导 -->
+        <div class="settings-pane" id="settingsPaneHelp">
+          <div class="help-guide-wrap" id="settingsHelpGuideBody"></div>
+        </div>
+
+        <!-- Tab 5: 版本与内置 GitHub 更新 -->
         <div class="settings-pane" id="settingsPaneUpdate">
           <div class="update-meta-grid" id="updateMetaBox">
             <div class="update-meta-item"><span>当前版本</span><strong id="updCurrentVersion">-</strong></div>
@@ -3369,27 +4113,46 @@
           </div>
 
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-            <button type="button" class="btn btn-primary" id="btnCheckUpdate">🔍 检查更新</button>
-            <button type="button" class="btn btn-save-new" id="btnApplyUpdate" style="display:none">⬇ 一键更新并重启</button>
+            <button type="button" class="btn btn-primary" id="btnCheckUpdate">检查更新</button>
+            <button type="button" class="btn btn-save-new" id="btnApplyUpdate" style="display:none">一键更新并重启</button>
           </div>
 
           <div class="verify-status-banner idle" id="updateStatusBanner" role="status" aria-live="polite">
-            <span id="updateStatusIcon">ℹ️</span>
+            <span id="updateStatusIcon">i</span>
             <span id="updateStatusText">点击「检查更新」主动比对 GitHub 远程仓库（平时绝不后台私自联网）。</span>
           </div>
 
           <ul class="update-commits-list" id="updateCommitsList"></ul>
 
           <div class="wizard-safety-banner">
-            🛡️ <strong>安全更新承诺：</strong>仅在干净 Git 工作区执行快进更新（<code>git pull --ff-only</code>），绝不触碰您的独立数据目录（配置 / 索引 / 便签）；若依赖同步失败将自动回退原版本，确保软件永不被更新坏。
+            <strong>安全更新承诺：</strong>仅在干净 Git 工作区执行快进更新（<code>git pull --ff-only</code>），绝不触碰您的独立数据目录（配置 / 索引 / 便签）；若依赖同步失败将自动回退原版本，确保软件永不被更新坏。
           </div>
         </div>
       </div>
       <div class="modal-foot" id="settingsModalFoot">
-        <button type="button" class="btn" id="btnTestModel" style="margin-right:auto">⚡ 仅测当前模型</button>
+        <button type="button" class="btn" id="btnTestModel" style="margin-right:auto">仅测当前模型</button>
         <button type="button" class="btn" data-close-modal="settingsModal">关闭</button>
-        <button type="button" class="btn btn-save-new" id="btnSaveAsNewProfile">＋ 另存为新通道</button>
+        <button type="button" class="btn btn-save-new" id="btnSaveAsNewProfile">+ 另存为新通道</button>
         <button type="button" class="btn btn-primary" id="btnSaveModelCfg">保存并应用</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 顶栏 ? 快速帮助与新手引导 Modal -->
+  <div class="modal-backdrop" id="helpModal">
+    <div class="modal" style="max-width:720px">
+      <div class="modal-head">
+        <h2>使用说明 · 新手 4 步上手与数据边界</h2>
+        <button type="button" class="icon-btn" data-close-modal="helpModal">
+          <svg class="ui-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="help-guide-wrap" id="helpModalBody"></div>
+      </div>
+      <div class="modal-foot" style="justify-content:space-between">
+        <button type="button" class="btn" id="btnHelpOpenSettingsModels">前往配置 AI 模型</button>
+        <button type="button" class="btn btn-primary" data-close-modal="helpModal">我知道了</button>
       </div>
     </div>
   </div>
@@ -3398,18 +4161,20 @@
   <div class="modal-backdrop" id="scanWizardModal">
     <div class="modal">
       <div class="modal-head">
-        <h2>🧭 常用区 / 数据盘安全勾选向导</h2>
-        <button type="button" class="icon-btn" data-close-modal="scanWizardModal">✕</button>
+        <h2>常用区 / 数据盘安全勾选向导</h2>
+        <button type="button" class="icon-btn" data-close-modal="scanWizardModal">
+          <svg class="ui-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
       <div class="modal-body" style="display:flex;flex-direction:column;gap:14px">
         <div class="wizard-safety-banner" id="wizardSafetyNotice">
-          🛡️ 本向导仅检测候选目录是否存在，绝不对未勾选目录做递归扫描；正式扫描时自动跳过系统目录、隐藏缓存目录、符号链接与隐私敏感词文件。
+          本向导仅检测候选目录是否存在，绝不对未勾选目录做递归扫描；正式扫描时自动跳过系统目录、隐藏缓存目录、符号链接与隐私敏感词文件。
         </div>
         <div class="wizard-warn-banner" id="wizardSystemWarning" style="display:none"></div>
 
         <div>
           <div class="wizard-group-title">
-            <span>📁 常见用户资料区</span>
+            <span>常见用户资料区</span>
             <span style="font-size:11px;font-weight:400;color:var(--ink-muted)">仅扫描你勾选的目录</span>
           </div>
           <div class="wizard-candidate-list" id="wizardCommonList">
@@ -3419,7 +4184,7 @@
 
         <div>
           <div class="wizard-group-title">
-            <span>💽 非系统数据盘 / 外置卷</span>
+            <span>非系统数据盘 / 外置卷</span>
             <span style="font-size:11px;font-weight:400;color:var(--ink-muted)">自动屏蔽系统主盘与备份卷</span>
           </div>
           <div class="wizard-candidate-list" id="wizardDrivesList"></div>
@@ -3427,7 +4192,7 @@
 
         <div class="wizard-excludes-box">
           <div class="wizard-group-title" style="margin-bottom:0">
-            <span>🚫 自定义排除规则（持久化至 config.ini）</span>
+            <span>自定义排除规则（持久化至 config.ini）</span>
             <button type="button" class="btn btn-xs" id="btnWizardSaveExcludes">仅保存排除规则</button>
           </div>
           <div class="form-group">
@@ -3460,7 +4225,9 @@
     <div class="modal modal-sm">
       <div class="modal-head">
         <h2>关联本地知识文件夹</h2>
-        <button type="button" class="icon-btn" data-close-modal="folderModal">✕</button>
+        <button type="button" class="icon-btn" data-close-modal="folderModal">
+          <svg class="ui-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
       <div class="modal-body">
         <div class="form-group">
@@ -3481,19 +4248,21 @@
     <div class="modal">
       <div class="modal-head">
         <h2 id="exportModalTitle">多格式导出</h2>
-        <button type="button" class="icon-btn" data-close-modal="exportModal">✕</button>
+        <button type="button" class="icon-btn" data-close-modal="exportModal">
+          <svg class="ui-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
       <div class="modal-body">
         <div class="export-save-box">
-          <div class="form-label" style="margin:0">📁 保存方式与路径</div>
+          <div class="form-label" style="margin:0">保存方式与路径</div>
           <div class="export-mode-tabs" id="exportSaveModeGroup">
-            <button type="button" class="export-mode-btn active" data-export-save-mode="local">📁 保存到本机指定文件夹（推荐）</button>
-            <button type="button" class="export-mode-btn" data-export-save-mode="browser">🌐 通过浏览器下载</button>
+            <button type="button" class="export-mode-btn active" data-export-save-mode="local">保存到本机指定文件夹（推荐）</button>
+            <button type="button" class="export-mode-btn" data-export-save-mode="browser">通过浏览器下载</button>
           </div>
           <div id="exportLocalPathBox" style="display:flex;flex-direction:column;gap:7px">
             <div class="export-dir-row">
               <input type="text" class="field-input" id="exportTargetDirInput" placeholder="选择或输入本机保存文件夹（自动记住上次路径）">
-              <button type="button" class="btn btn-sm" id="btnPickExportDir">📂 选择文件夹...</button>
+              <button type="button" class="btn btn-sm" id="btnPickExportDir">选择文件夹...</button>
             </div>
             <div class="export-quick-dirs" id="exportQuickDirsRow"></div>
           </div>
@@ -3504,34 +4273,34 @@
         </div>
         <div class="export-grid">
           <button type="button" class="export-option" data-export-fmt="md">
-            <strong>📝 Markdown (.md)</strong>
-            <span>保留标题、正文、引用出处与本地路径</span>
+            <strong>Markdown (.md)</strong>
+            <span>保留标题、人工编辑正文、引用出处与本地路径</span>
           </button>
           <button type="button" class="export-option" data-export-fmt="html">
-            <strong>🌐 离线 HTML (.html)</strong>
+            <strong>离线 HTML (.html)</strong>
             <span>精致单文件排版，内置打印样式</span>
           </button>
           <button type="button" class="export-option" data-export-fmt="pdf">
-            <strong>📄 打印 / 导出 PDF</strong>
+            <strong>打印 / 导出 PDF</strong>
             <span>调用系统打印排版，原生中文字体清晰输出</span>
           </button>
           <button type="button" class="export-option" data-export-fmt="png">
-            <strong>🖼️ 分享长图 (.png)</strong>
+            <strong>分享长图 (.png)</strong>
             <span>本机离线 Canvas 渲染，零外网依赖</span>
           </button>
           <button type="button" class="export-option" data-export-fmt="xlsx">
-            <strong>📊 Excel 表格 (.xlsx)</strong>
-            <span>结构化字段：文件名、位置、摘要、路径</span>
+            <strong>Excel 表格 (.xlsx)</strong>
+            <span>结构化引用明细 + 人工编辑正文工作表</span>
           </button>
           <button type="button" class="export-option" data-export-fmt="csv">
-            <strong>📑 CSV 表格 (.csv)</strong>
+            <strong>CSV 表格 (.csv)</strong>
             <span>UTF-8 BOM 编码，Excel 打开不乱码</span>
           </button>
         </div>
         <div class="export-success-card" id="exportSuccessCard">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-            <strong id="exportSuccessTitle">✅ 已成功保存</strong>
-            <button type="button" class="btn btn-xs" id="btnOpenExportedLocation">📂 打开所在文件夹</button>
+            <strong id="exportSuccessTitle">已成功保存</strong>
+            <button type="button" class="btn btn-xs" id="btnOpenExportedLocation">打开所在文件夹</button>
           </div>
           <div class="export-success-path" id="exportSavedPathText"></div>
         </div>
@@ -3547,7 +4316,9 @@
     <div class="modal modal-sm">
       <div class="modal-head">
         <h2 id="confirmTitle">确认操作</h2>
-        <button type="button" class="icon-btn" data-close-modal="confirmModal">✕</button>
+        <button type="button" class="icon-btn" data-close-modal="confirmModal">
+          <svg class="ui-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
       <div class="modal-body">
         <p id="confirmMessage" style="font-size:13.5px;color:var(--ink-secondary)"></p>
@@ -3559,28 +4330,70 @@
     </div>
   </div>
 
-  <!-- 单条长文案全屏专注阅读弹窗 -->
-  <div class="reader-backdrop" id="readerModal" role="dialog" aria-modal="true" aria-label="全屏专注阅读">
+  <!-- 全屏沉浸报告沟通、人工核对编辑与专注阅读工作台 -->
+  <div class="reader-backdrop" id="readerModal" role="dialog" aria-modal="true" aria-label="全屏沟通与编辑">
     <div class="reader-sheet">
       <div class="reader-head">
         <div class="reader-title-wrap">
-          <div class="reader-title" id="readerTitle">全屏专注阅读</div>
+          <div class="reader-title-row">
+            <div class="reader-title" id="readerTitle">全屏专注阅读</div>
+            <span class="reader-edited-badge" id="readerEditedBadge">已人工核对编辑</span>
+          </div>
           <div class="reader-meta" id="readerMeta"></div>
         </div>
         <div class="reader-tools">
+          <div class="reader-mode-seg" id="readerModeSeg" style="display:none" role="tablist" aria-label="预览或编辑模式">
+            <button type="button" class="active" id="btnReaderModePreview" data-reader-mode="preview">预览</button>
+            <button type="button" id="btnReaderModeEdit" data-reader-mode="edit">编辑</button>
+          </div>
+          <button type="button" class="btn btn-primary btn-xs" id="btnReaderSaveEdit" style="display:none">保存修改</button>
           <div class="font-seg" id="readerFontSeg" title="调整阅读字号">
             <button type="button" data-font-size="sm">小</button>
             <button type="button" class="active" data-font-size="md">中</button>
             <button type="button" data-font-size="lg">大</button>
           </div>
-          <button type="button" class="btn btn-xs" id="btnReaderCopy">📋 复制全文</button>
-          <button type="button" class="btn btn-xs" id="btnReaderClip">📌 贴入便签</button>
-          <button type="button" class="btn btn-xs" id="btnReaderExport">📤 导出</button>
-          <button type="button" class="btn btn-xs" id="btnCloseReader">✕ 关闭 (Esc)</button>
+          <div class="reader-export-bar" id="readerQuickExportBar" aria-label="快捷导出">
+            <button type="button" data-reader-export-fmt="md" title="导出 Markdown（含人工编辑与引用出处）">MD</button>
+            <button type="button" data-reader-export-fmt="html" title="导出离线 HTML">HTML</button>
+            <button type="button" data-reader-export-fmt="pdf" title="打印 / 导出 PDF">PDF打印</button>
+            <button type="button" data-reader-export-fmt="png" title="导出分享长图 PNG">PNG</button>
+            <button type="button" data-reader-export-fmt="xlsx" title="导出 Excel / CSV 表格">表格</button>
+          </div>
+          <button type="button" class="btn btn-xs" id="btnReaderClip">贴入便签</button>
+          <button type="button" class="btn btn-xs" id="btnReaderCopy">复制</button>
+          <button type="button" class="btn btn-xs" id="btnCloseReader">退出全屏 (Esc)</button>
         </div>
       </div>
-      <div class="reader-body-wrap">
+
+      <div class="reader-body-wrap" id="readerBodyWrap">
         <div class="reader-prose size-md" id="readerBody"></div>
+
+        <div class="reader-editor-wrap" id="readerEditorWrap">
+          <div class="reader-editor-hint">
+            <span>直接编辑 Markdown 正文核对事实与措辞；所有结构化来源引用与页码均完整保留，不会因编辑丢失。</span>
+            <span id="readerEditorDirtyHint" style="color:var(--accent);font-weight:600"></span>
+          </div>
+          <textarea class="reader-md-editor" id="readerMarkdownEditor" spellcheck="false" placeholder="在此直接核对、删改或补充 Markdown 报告内容..."></textarea>
+        </div>
+
+        <div class="reader-citations-section" id="readerCitationsSection">
+          <div id="readerCitationsMount"></div>
+          <div class="reader-source-preview" id="readerSourcePreview"></div>
+        </div>
+      </div>
+
+      <!-- 全屏底部固定多轮交互追问 Dock -->
+      <div class="reader-chat-dock" id="readerChatDock">
+        <div class="reader-chat-inner">
+          <div class="reader-chat-status-row">
+            <span id="readerChatContextInfo">已锁定当前报告与参考文档 · 可在全屏中继续多轮追问完善</span>
+            <div class="followup-chips" id="readerFollowupChips" style="margin:0;padding:0;border:none"></div>
+          </div>
+          <div class="reader-chat-input-row">
+            <textarea class="reader-chat-textarea" id="readerChatInput" rows="2" placeholder="在全屏中继续追问微调（Enter 发送，Shift+Enter 换行）..."></textarea>
+            <button type="button" class="btn btn-primary btn-sm" id="btnReaderChatSend">发送追问</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -3680,6 +4493,7 @@
       const state = {
         mode: "search",
         theme: localStorage.getItem("starsky_theme") || "light",
+        wideCanvas: localStorage.getItem("starsky_wide_canvas") === "1",
         rightCollapsed: localStorage.getItem("starsky_right_collapsed") === "1",
         focusMode: false,
         preFocusLayout: { left: false, right: false },
@@ -3714,6 +4528,11 @@
         historyCategoryFilter: "",
         historySearchQuery: "",
         readerPayload: null,
+        readerTurnIdx: -1,
+        readerIsAiReport: false,
+        readerEditMode: false,
+        readerDirty: false,
+        inlineEditTurnIdx: -1,
         readerFontSize: localStorage.getItem("starsky_reader_font") || "md",
         activeSourceItem: null,
         contextTargetFile: null,
@@ -3740,9 +4559,129 @@
         lastVerifyMs: 0,
         updateInfo: null,
         updateCheckResult: null,
+        backups: [],
         profileNameTouched: false,
         lastAutoProfileName: ""
       };
+
+      const CUSTOM_PRESET_IDS = new Set([
+        "custom_cn",
+        "local_custom",
+        "global_custom",
+        "open_gateway",
+        "cockpit_local"
+      ]);
+
+      const SVG_NS = "http://www.w3.org/2000/svg";
+      const SVG_PATHS = {
+        folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+        folderRoot: '<path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-6l-2-2H5a2 2 0 0 0-2 2z"/>',
+        tag: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>',
+        file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',
+        search: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+        sparkle: '<path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/>',
+        maximize: '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>',
+        edit: '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>',
+        pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
+        copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+        download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+        check: '<polyline points="20 6 9 17 4 12"/>',
+        clean: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>',
+        warning: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>'
+      };
+
+      function createSvgIcon(name, size) {
+        const svg = document.createElementNS(SVG_NS, "svg");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("width", String(size || 13));
+        svg.setAttribute("height", String(size || 13));
+        svg.setAttribute("class", "ui-icon");
+        svg.innerHTML = SVG_PATHS[name] || SVG_PATHS.file;
+        return svg;
+      }
+
+      function stripLeadingEmoji(text) {
+        return String(text || "").replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\s]+/u, "").trim() || String(text || "");
+      }
+
+      function renderHelpGuideContent(container) {
+        if (!container) return;
+        container.textContent = "";
+
+        const hero = document.createElement("div");
+        hero.className = "help-hero";
+        const h3 = document.createElement("h3");
+        h3.textContent = "星空本地知识大脑是什么？";
+        const p = document.createElement("p");
+        p.textContent = "一款面向 Windows 与 macOS 的轻量化本地知识直搜 + 可控 AI 整理工作台。对您关联的本地文件夹仅执行只读扫描，绝不修改、移动或删除任何原始文档。";
+        hero.appendChild(h3);
+        hero.appendChild(p);
+        container.appendChild(hero);
+
+        const stepsTitle = document.createElement("div");
+        stepsTitle.style.cssText = "font-size:12.5px;font-weight:700;color:var(--ink-secondary)";
+        stepsTitle.textContent = "4 步极速上手流程";
+        container.appendChild(stepsTitle);
+
+        const grid = document.createElement("div");
+        grid.className = "help-steps-grid";
+        const steps = [
+          { n: "1", t: "选资料", d: "点击左上角「+ 导入」，支持选择本地文件夹、粘贴路径、常用区安全向导，或直接拖入单个/多个文件。" },
+          { n: "2", t: "增量扫描", d: "点击「增量扫描」建立本地 SQLite FTS5 全文索引；后续仅解析新增与变动文件，支持随时取消且不损库。" },
+          { n: "3", t: "本地直搜与原文溯源", d: "无需配置任何 API Key 即可纯本地离线直搜，高亮命中片段、一键查看原文切片或定位到本机原文件。" },
+          { n: "4", t: "AI 整理、人工核对与导出", d: "勾选或全选命中文档交由 AI 整理，支持全屏多轮沟通、直接人工核对编辑正文，并保留完整出处导出多格式。" }
+        ];
+        steps.forEach((st) => {
+          const card = document.createElement("div");
+          card.className = "help-step-card";
+          const stHead = document.createElement("strong");
+          const num = document.createElement("span");
+          num.className = "help-step-num";
+          num.textContent = st.n;
+          const tSpan = document.createElement("span");
+          tSpan.textContent = st.t;
+          stHead.appendChild(num);
+          stHead.appendChild(tSpan);
+          const desc = document.createElement("p");
+          desc.textContent = st.d;
+          card.appendChild(stHead);
+          card.appendChild(desc);
+          grid.appendChild(card);
+        });
+        container.appendChild(grid);
+
+        const boundaryBox = document.createElement("div");
+        boundaryBox.className = "help-section-box";
+        const bTitle = document.createElement("h4");
+        bTitle.textContent = "本地与云端数据边界（完全透明）";
+        const bList = document.createElement("ul");
+        [
+          "100% 本地离线能力：文档扫描、目录树、本地全文直搜、便签沉淀、查找历史、本地备份与多格式导出全部在本机离线完成，零外部联网。",
+          "云端 AI 外发范围与计费：仅当您主动使用云端模型进行「AI 整理」时，才会将「当前提问 + 所选/命中的参考片段」发送至您选定的服务商接口；Token 费用由对应服务商按您的账号计费。",
+          "严格离线护栏（strict_offline）：在设置中心开启严格离线模式后，后端代码层硬拦截一切非本机回环请求（含云端模型与在线检查更新）。",
+          "密钥安全：所有 API Key 仅保存于本机用户数据目录，绝不上传第三方，默认本地安全备份也会自动排除 config.ini 防止误分享泄露。"
+        ].forEach((txt) => {
+          const li = document.createElement("li");
+          li.textContent = txt;
+          bList.appendChild(li);
+        });
+        boundaryBox.appendChild(bTitle);
+        boundaryBox.appendChild(bList);
+        container.appendChild(boundaryBox);
+
+        const honestBox = document.createElement("div");
+        honestBox.className = "help-honest-box";
+        const hStrong = document.createElement("strong");
+        hStrong.textContent = "诚实的能力边界说明：";
+        const hText = document.createTextNode(
+          "当前版本暂未内置扫描版 / 纯图片 PDF 的 OCR 文字识别（遇到无文本层 PDF 时会自动在目录标记「扫描版」提示）；" +
+          "本地检索与建库速度会随设备 CPU、磁盘读写性能及文档总量/单篇体量而变化，不做所有设备一律毫秒级的绝对承诺；" +
+          "云端 AI 生成速度与质量另取决于您所选模型及实时网络状况。"
+        );
+        honestBox.appendChild(hStrong);
+        honestBox.appendChild(hText);
+        container.appendChild(honestBox);
+      }
 
       const EFFORT_META = {
         auto: {
@@ -3843,6 +4782,19 @@
         }
       }
 
+      function applyWideCanvasState(isWide, persist) {
+        state.wideCanvas = Boolean(isWide);
+        const ws = document.querySelector(".workspace");
+        if (ws) ws.classList.toggle("wide-canvas", state.wideCanvas);
+        const btn = $("btnTogglePageWidth");
+        if (btn) btn.classList.toggle("active", state.wideCanvas);
+        const lbl = $("pageWidthLabel");
+        if (lbl) lbl.textContent = state.wideCanvas ? "标准页宽" : "宽屏铺满";
+        if (persist !== false) {
+          localStorage.setItem("starsky_wide_canvas", state.wideCanvas ? "1" : "0");
+        }
+      }
+
       function toggleFocusMode(forceState) {
         const next = typeof forceState === "boolean" ? forceState : !state.focusMode;
         if (next === state.focusMode) return;
@@ -3863,11 +4815,319 @@
           state.focusMode = false;
         }
         $("btnFocusMode").classList.toggle("active", state.focusMode);
-        $("btnFocusMode").textContent = state.focusMode ? "⛶ 退出专注" : "⛶ 专注";
+        const fl = $("focusModeLabel");
+        if (fl) fl.textContent = state.focusMode ? "退出专注" : "专注";
+      }
+
+      function getActiveReaderMarkdown() {
+        if (state.readerIsAiReport && (state.readerEditMode || state.readerDirty)) {
+          return $("readerMarkdownEditor").value;
+        }
+        if (state.readerIsAiReport && state.readerTurnIdx >= 0 && state.history[state.readerTurnIdx]) {
+          return state.history[state.readerTurnIdx].answer || "";
+        }
+        return (state.readerPayload && state.readerPayload.content) || "";
+      }
+
+      function buildReaderExportPayload() {
+        const content = getActiveReaderMarkdown();
+        if (state.readerIsAiReport && state.readerTurnIdx >= 0 && state.history[state.readerTurnIdx]) {
+          const turn = state.history[state.readerTurnIdx];
+          return {
+            kind: "qa",
+            title: (turn.query || "AI 整理报告").slice(0, 48),
+            query: turn.query || "",
+            answer: content,
+            thinking: turn.thinking || "",
+            edited: Boolean(turn.edited || state.readerDirty),
+            citations: turn.citations || []
+          };
+        }
+        const p = state.readerPayload || {};
+        return {
+          kind: p.isMarkdown ? "qa" : "search",
+          title: p.title || "专注阅读导出",
+          answer: p.isMarkdown ? content : "",
+          edited: Boolean(p.edited || state.readerDirty),
+          items: p.isMarkdown ? (p.citations || []) : [p]
+        };
+      }
+
+      function showReaderCitationPreview(c, idx) {
+        const box = $("readerSourcePreview");
+        if (!box || !c) return;
+        box.textContent = "";
+        box.classList.add("visible");
+
+        const head = document.createElement("div");
+        head.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px";
+        const left = document.createElement("strong");
+        left.textContent = "[" + (idx + 1) + "] " + (c.file_name || "来源文档") + (c.location ? " · " + c.location : "");
+        const btns = document.createElement("div");
+        btns.style.cssText = "display:flex;gap:5px";
+        if (c.source) {
+          const bOpen = document.createElement("button");
+          bOpen.type = "button";
+          bOpen.className = "btn btn-xs";
+          bOpen.textContent = "打开原文件";
+          bOpen.addEventListener("click", () => openLocalFile(c.source));
+          const bLoc = document.createElement("button");
+          bLoc.type = "button";
+          bLoc.className = "btn btn-xs";
+          bLoc.textContent = "定位位置";
+          bLoc.addEventListener("click", () => openLocalLocation(c.source));
+          btns.appendChild(bOpen);
+          btns.appendChild(bLoc);
+        }
+        const bHide = document.createElement("button");
+        bHide.type = "button";
+        bHide.className = "btn btn-xs";
+        bHide.textContent = "收起";
+        bHide.addEventListener("click", () => box.classList.remove("visible"));
+        btns.appendChild(bHide);
+        head.appendChild(left);
+        head.appendChild(btns);
+        box.appendChild(head);
+
+        if (c.source) {
+          const pathLine = document.createElement("div");
+          pathLine.style.cssText = "font-family:var(--font-mono);font-size:11px;color:var(--ink-muted);word-break:break-all;margin-bottom:6px";
+          pathLine.textContent = c.source;
+          box.appendChild(pathLine);
+        }
+
+        const txt = document.createElement("div");
+        txt.style.whiteSpace = "pre-wrap";
+        txt.textContent = c.content || c.snippet || "";
+        box.appendChild(txt);
+      }
+
+      function createCollapsibleCitationsEl(citations, onSelectCitation) {
+        const list = Array.isArray(citations) ? citations : [];
+        if (!list.length) return null;
+
+        const buildPill = (c, idx) => {
+          const pill = document.createElement("button");
+          pill.type = "button";
+          pill.className = "cite-pill";
+          pill.textContent = "[" + (idx + 1) + "] " + c.file_name + (c.location ? " · " + c.location : "");
+          pill.title = c.source || c.file_name;
+          pill.addEventListener("click", () => onSelectCitation(c, idx));
+          return pill;
+        };
+
+        // 3 条及以内：单行简洁平铺
+        if (list.length <= 3) {
+          const strip = document.createElement("div");
+          strip.className = "cite-strip";
+          list.forEach((c, idx) => strip.appendChild(buildPill(c, idx)));
+          return strip;
+        }
+
+        // 超过 3 条：默认折叠为 Notion 风格单行披露栏，展开后置于 220px 限高滚动容器内
+        const docSet = new Set();
+        list.forEach((c) => docSet.add(c.source || c.file_name || ""));
+        const docCount = docSet.size;
+
+        const wrap = document.createElement("div");
+        wrap.className = "cite-collapsible";
+
+        const bar = document.createElement("button");
+        bar.type = "button";
+        bar.className = "cite-disclosure-bar";
+        bar.setAttribute("aria-expanded", "false");
+
+        const left = document.createElement("span");
+        left.className = "cite-disclosure-left";
+        const chev = document.createElementNS(SVG_NS, "svg");
+        chev.setAttribute("viewBox", "0 0 24 24");
+        chev.setAttribute("width", "13");
+        chev.setAttribute("height", "13");
+        chev.setAttribute("class", "ui-icon cite-disclosure-chevron");
+        chev.innerHTML = '<polyline points="9 18 15 12 9 6"/>';
+        const titleSpan = document.createElement("span");
+        titleSpan.textContent = "参考出处 · 共 " + list.length + " 条片段（" + docCount + " 份文档）";
+        left.appendChild(chev);
+        left.appendChild(titleSpan);
+
+        const actionSpan = document.createElement("span");
+        actionSpan.className = "cite-disclosure-action";
+        actionSpan.textContent = "展开全部";
+
+        bar.appendChild(left);
+        bar.appendChild(actionSpan);
+
+        const boundedStrip = document.createElement("div");
+        boundedStrip.className = "cite-strip bounded";
+        list.forEach((c, idx) => boundedStrip.appendChild(buildPill(c, idx)));
+
+        bar.addEventListener("click", () => {
+          const isOpen = wrap.classList.toggle("expanded");
+          bar.setAttribute("aria-expanded", isOpen ? "true" : "false");
+          actionSpan.textContent = isOpen ? "收起" : "展开全部";
+        });
+
+        wrap.appendChild(bar);
+        wrap.appendChild(boundedStrip);
+        return wrap;
+      }
+
+      function renderReaderCitations(citations) {
+        const sec = $("readerCitationsSection");
+        const mount = $("readerCitationsMount");
+        const preview = $("readerSourcePreview");
+        if (!sec || !mount) return;
+        mount.textContent = "";
+        if (preview) preview.classList.remove("visible");
+
+        if (!Array.isArray(citations) || !citations.length) {
+          sec.classList.remove("visible");
+          return;
+        }
+        sec.classList.add("visible");
+        const el = createCollapsibleCitationsEl(citations, (c, idx) => showReaderCitationPreview(c, idx));
+        if (el) {
+          el.style.marginTop = "0";
+          mount.appendChild(el);
+        }
+      }
+
+      function setReaderEditMode(editing) {
+        state.readerEditMode = Boolean(editing) && state.readerIsAiReport;
+        $("btnReaderModePreview").classList.toggle("active", !state.readerEditMode);
+        $("btnReaderModeEdit").classList.toggle("active", state.readerEditMode);
+        $("readerBody").style.display = state.readerEditMode ? "none" : "block";
+        $("readerEditorWrap").classList.toggle("visible", state.readerEditMode);
+        if (state.readerEditMode) {
+          $("readerMarkdownEditor").focus();
+        } else if (state.readerIsAiReport) {
+          const md = $("readerMarkdownEditor").value;
+          const citations = (state.readerTurnIdx >= 0 && state.history[state.readerTurnIdx] && state.history[state.readerTurnIdx].citations) || [];
+          $("readerBody").innerHTML = S.renderMarkdownSafe(md, citations.length);
+        }
+      }
+
+      function saveReaderMarkdownEdit(silent) {
+        if (!state.readerIsAiReport || state.readerTurnIdx < 0 || !state.history[state.readerTurnIdx]) return false;
+        const editedMd = $("readerMarkdownEditor").value;
+        const turn = state.history[state.readerTurnIdx];
+        turn.answer = editedMd;
+        turn.edited = true;
+        if (state.readerPayload) {
+          state.readerPayload.content = editedMd;
+          state.readerPayload.edited = true;
+        }
+        state.readerDirty = false;
+        $("readerEditorDirtyHint").textContent = "";
+        $("readerEditedBadge").classList.add("visible");
+        $("readerBody").innerHTML = S.renderMarkdownSafe(editedMd, (turn.citations || []).length);
+        renderAiFeed();
+        persistHistory();
+        if (!silent) showToast("已保存人工修改，后续导出与追问均采用最新版本", "success");
+        return true;
+      }
+
+      function renderReaderFollowupDock() {
+        const dock = $("readerChatDock");
+        if (!dock) return;
+        if (!state.readerIsAiReport) {
+          dock.classList.remove("visible");
+          return;
+        }
+        dock.classList.add("visible");
+        const turn = state.history[state.readerTurnIdx];
+        const citeCnt = (turn && turn.citations && turn.citations.length) || 0;
+        const turnCnt = state.history.filter((t) => t && t.query && t.answer).length;
+        $("readerChatContextInfo").textContent =
+          "已锁定当前报告与 " + citeCnt + " 条引用出处 · 已关联最近 " + Math.min(turnCnt, 8) + " 轮对话上下文";
+
+        const chipsWrap = $("readerFollowupChips");
+        chipsWrap.textContent = "";
+        QUICK_FOLLOWUP_CHIPS.forEach((chip) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "followup-chip";
+          b.textContent = chip.label;
+          b.disabled = state.isStreaming;
+          b.addEventListener("click", () => {
+            if (state.isStreaming) return;
+            if (state.readerDirty) saveReaderMarkdownEdit(true);
+            sendAiQuery(chip.prompt, { syncFullscreen: true });
+          });
+          chipsWrap.appendChild(b);
+        });
+        $("btnReaderChatSend").disabled = state.isStreaming;
+      }
+
+      function syncFullscreenWithTurn(turnIdx) {
+        const turn = state.history[turnIdx];
+        if (!turn) return;
+        state.readerTurnIdx = turnIdx;
+        state.readerIsAiReport = true;
+        state.readerPayload = {
+          title: (turn.query || "AI 整理报告").slice(0, 64),
+          category: "AI 整理",
+          location: turn.model_name || "",
+          content: turn.answer || "",
+          citations: turn.citations || [],
+          edited: Boolean(turn.edited),
+          isMarkdown: true
+        };
+        $("readerTitle").textContent = state.readerPayload.title;
+        $("readerEditedBadge").classList.toggle("visible", Boolean(turn.edited));
+        const meta = $("readerMeta");
+        meta.textContent = "";
+        [
+          turn.model_name || "默认模型",
+          turn.depth_mode === "strict" ? "严格忠实原文" : "深度扩散方案",
+          "引用 " + ((turn.citations && turn.citations.length) || 0) + " 条"
+        ].forEach((m) => {
+          const sp = document.createElement("span");
+          sp.className = "meta-tag";
+          sp.textContent = m;
+          meta.appendChild(sp);
+        });
+        const body = $("readerBody");
+        body.className = "reader-prose size-" + state.readerFontSize + " md-body";
+        body.innerHTML = S.renderMarkdownSafe(turn.answer || (state.isStreaming ? "正在生成最新方案..." : ""), (turn.citations || []).length);
+        if (!state.readerEditMode) {
+          $("readerMarkdownEditor").value = turn.answer || "";
+          state.readerDirty = false;
+          $("readerEditorDirtyHint").textContent = "";
+        }
+        renderReaderCitations(turn.citations || []);
+        renderReaderFollowupDock();
+      }
+
+      function openAiFullscreenWorkspace(turnIdx, startInEditMode) {
+        const turn = state.history[turnIdx];
+        if (!turn) return;
+        state.readerTurnIdx = turnIdx;
+        state.readerIsAiReport = true;
+        state.readerDirty = false;
+        $("readerModeSeg").style.display = "inline-flex";
+        $("btnReaderSaveEdit").style.display = "inline-flex";
+        $("readerMarkdownEditor").value = turn.answer || "";
+        syncFullscreenWithTurn(turnIdx);
+        setReaderEditMode(Boolean(startInEditMode));
+        document.querySelectorAll("#readerFontSeg button").forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-font-size") === state.readerFontSize);
+        });
+        $("readerModal").classList.add("visible");
       }
 
       function openReaderModal(payload) {
         state.readerPayload = payload;
+        state.readerIsAiReport = false;
+        state.readerTurnIdx = -1;
+        state.readerEditMode = false;
+        state.readerDirty = false;
+        $("readerModeSeg").style.display = "none";
+        $("btnReaderSaveEdit").style.display = "none";
+        $("readerEditedBadge").classList.remove("visible");
+        $("readerEditorWrap").classList.remove("visible");
+        $("readerBody").style.display = "block";
+        $("readerChatDock").classList.remove("visible");
         $("readerTitle").textContent = payload.title || "全屏专注阅读";
         const meta = $("readerMeta");
         meta.textContent = "";
@@ -3884,6 +5144,7 @@
         } else {
           body.textContent = payload.content || "";
         }
+        renderReaderCitations(payload.citations || []);
         document.querySelectorAll("#readerFontSeg button").forEach((b) => {
           b.classList.toggle("active", b.getAttribute("data-font-size") === state.readerFontSize);
         });
@@ -4077,23 +5338,6 @@
         }
       }
 
-      const EXT_ICON_MAP = {
-        xmind: "🧠",
-        pptx: "📽️",
-        html: "🌐",
-        htm: "🌐",
-        json: "🧩",
-        yaml: "⚙️",
-        jsonl: "🧩",
-        pdf: "📕",
-        docx: "📘",
-        xlsx: "📗",
-        xls: "📗",
-        md: "📝",
-        txt: "📄",
-        csv: "📊"
-      };
-
       function renderCatalogToolbar() {
         const btnTree = $("btnCatalogViewTree");
         const btnTopics = $("btnCatalogViewTopics");
@@ -4115,27 +5359,27 @@
           exts.forEach((ext) => {
             const opt = document.createElement("option");
             opt.value = ext;
-            const ic = EXT_ICON_MAP[ext] || "📄";
-            opt.textContent = ic + " " + ext.toUpperCase() + " (" + stats[ext] + ")";
+            opt.textContent = ext.toUpperCase() + " (" + stats[ext] + ")";
             sel.appendChild(opt);
           });
           sel.value = exts.includes(state.catalogExtFilter) ? state.catalogExtFilter : "";
         }
 
         const noiseCnt = Number((state.catalog && state.catalog.disabled_dev_files_count) || 0);
+        const pruneRow = $("sidebarPruneRow");
+        if (pruneRow) {
+          pruneRow.style.display = noiseCnt > 0 ? "flex" : "none";
+        }
         const pruneBtn = $("btnPruneDevFormatsSidebar");
         if (pruneBtn) {
           pruneBtn.classList.toggle("has-noise", noiseCnt > 0);
-          pruneBtn.textContent = noiseCnt > 0
-            ? "🧹 清理非知识格式 (" + noiseCnt + " 份 JSON/YAML)"
-            : "🧹 清理非知识格式(JSON/YAML)";
+          pruneBtn.textContent = "清理非知识格式 (" + noiseCnt + " 份 JSON/YAML)";
         }
         const pruneSettingsBtn = $("btnPruneDevFormatsSettings");
         if (pruneSettingsBtn) {
+          pruneSettingsBtn.style.display = noiseCnt > 0 ? "inline-flex" : "none";
           pruneSettingsBtn.classList.toggle("has-noise", noiseCnt > 0);
-          pruneSettingsBtn.textContent = noiseCnt > 0
-            ? "🧹 清理非知识格式 (" + noiseCnt + " 份 JSON/YAML)"
-            : "🧹 清理非知识格式(JSON/YAML)";
+          pruneSettingsBtn.textContent = "清理非知识格式 (" + noiseCnt + " 份 JSON/YAML)";
         }
       }
 
@@ -4171,7 +5415,7 @@
         const extVal = (file.ext || "txt").toLowerCase();
         const ext = document.createElement("span");
         ext.className = "ext-tag ext-" + extVal;
-        ext.textContent = (EXT_ICON_MAP[extVal] ? EXT_ICON_MAP[extVal] + " " : "") + extVal;
+        ext.textContent = extVal;
 
         const fName = document.createElement("span");
         fName.className = "tree-file-name";
@@ -4287,12 +5531,12 @@
           });
 
           const title = document.createElement("span");
-          title.style.flex = "1";
-          title.style.overflow = "hidden";
-          title.style.textOverflow = "ellipsis";
-          title.style.whiteSpace = "nowrap";
-          title.style.cursor = "pointer";
-          title.textContent = (depth === 0 ? "🗂️ " : "📁 ") + node.name;
+          title.style.cssText = "flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;display:inline-flex;align-items:center;gap:5px";
+          title.appendChild(createSvgIcon(depth === 0 ? "folderRoot" : "folder", 13));
+          const titleTxt = document.createElement("span");
+          titleTxt.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+          titleTxt.textContent = node.name;
+          title.appendChild(titleTxt);
           title.title = node.path || node.name;
 
           const cnt = document.createElement("span");
@@ -4406,11 +5650,12 @@
           });
 
           const label = document.createElement("span");
-          label.style.flex = "1";
-          label.style.overflow = "hidden";
-          label.style.textOverflow = "ellipsis";
-          label.style.whiteSpace = "nowrap";
-          label.textContent = tp.name;
+          label.style.cssText = "flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-flex;align-items:center;gap:5px";
+          label.appendChild(createSvgIcon("tag", 13));
+          const lTxt = document.createElement("span");
+          lTxt.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+          lTxt.textContent = stripLeadingEmoji(tp.label || tp.name);
+          label.appendChild(lTxt);
 
           const cnt = document.createElement("span");
           cnt.style.fontSize = "11px";
@@ -4999,12 +6244,12 @@
           speedTip.className = "search-speed-tip";
           speedTip.id = "searchSpeedTip";
           const tipTxt = document.createElement("span");
-          tipTxt.textContent = "💡 提速建议：库内仍有 " + noiseCnt.toLocaleString() + " 份历史 JSON/YAML 杂项，清理并合并 FTS5 倒排段后检索速度可进一步翻倍。";
+          tipTxt.textContent = "提速建议：库内仍有 " + noiseCnt.toLocaleString() + " 份历史 JSON/YAML 杂项，清理并合并 FTS5 倒排段后检索速度可进一步提升。";
           const tipBtn = document.createElement("button");
           tipBtn.type = "button";
           tipBtn.className = "btn btn-xs";
-          tipBtn.textContent = "🧹 去清理提速";
-          tipBtn.addEventListener("click", () => openSettingsModal("sources"));
+          tipBtn.textContent = "去清理提速";
+          tipBtn.addEventListener("click", () => openSettingsModal("system"));
           speedTip.appendChild(tipTxt);
           speedTip.appendChild(tipBtn);
           list.appendChild(speedTip);
@@ -5032,7 +6277,7 @@
         btnToggleAll.type = "button";
         btnToggleAll.className = "btn btn-sm";
         btnToggleAll.id = "btnToggleSelectAllResults";
-        btnToggleAll.textContent = "☑ 全选全部命中 (" + totalHits + ")";
+        btnToggleAll.textContent = "全选全部命中 (" + totalHits + ")";
         btnToggleAll.addEventListener("click", () => toggleSelectAllSearchResults());
 
         const selCounter = document.createElement("span");
@@ -5050,7 +6295,7 @@
         btnGenPlan.type = "button";
         btnGenPlan.className = "btn btn-primary btn-sm";
         btnGenPlan.id = "btnGenerateActionPlan";
-        btnGenPlan.textContent = "✨ 基于前 " + defaultTopN + " 篇命中生成深度方案";
+        btnGenPlan.textContent = "基于前 " + defaultTopN + " 篇命中生成深度方案";
         btnGenPlan.addEventListener("click", () => {
           const picked = getSelectedSearchResults();
           if (picked.length > 0) {
@@ -5089,7 +6334,7 @@
           if (extVal) {
             const extBadge = document.createElement("span");
             extBadge.className = "ext-tag ext-" + extVal;
-            extBadge.textContent = (EXT_ICON_MAP[extVal] ? EXT_ICON_MAP[extVal] + " " : "") + extVal;
+            extBadge.textContent = extVal;
             top.appendChild(cb);
             top.appendChild(extBadge);
           } else {
@@ -5154,7 +6399,7 @@
               const eBtn = document.createElement("button");
               eBtn.type = "button";
               eBtn.className = "link-btn";
-              eBtn.textContent = "🔎 查看此片段";
+              eBtn.textContent = "查看此片段";
               eBtn.addEventListener("click", () => showSourceInspector({
                 ...item,
                 chunk_id: eh.chunk_id,
@@ -5190,7 +6435,7 @@
           const btnNote = document.createElement("button");
           btnNote.type = "button";
           btnNote.className = "btn btn-xs";
-          btnNote.textContent = "📌 贴入便签";
+          btnNote.textContent = "贴入便签";
           btnNote.addEventListener("click", () => clipToNote({
             title: item.file_name + " · " + (item.location || "摘录"),
             content: item.content,
@@ -5205,7 +6450,7 @@
           const btnRead = document.createElement("button");
           btnRead.type = "button";
           btnRead.className = "btn btn-xs";
-          btnRead.textContent = "⛶ 全屏阅读";
+          btnRead.textContent = "全屏阅读";
           btnRead.addEventListener("click", () => openReaderModal({
             title: item.file_name,
             category: item.category,
@@ -5220,13 +6465,13 @@
           const btnSource = document.createElement("button");
           btnSource.type = "button";
           btnSource.className = "btn btn-xs";
-          btnSource.textContent = "🔎 原文溯源";
+          btnSource.textContent = "原文溯源";
           btnSource.addEventListener("click", () => showSourceInspector(item));
 
           const btnLoc = document.createElement("button");
           btnLoc.type = "button";
           btnLoc.className = "btn btn-xs";
-          btnLoc.textContent = "📂 定位";
+          btnLoc.textContent = "定位";
           btnLoc.addEventListener("click", () => openLocalLocation(item.source));
 
           actions.appendChild(btnRead);
@@ -5609,7 +6854,11 @@
 
           const title = document.createElement("div");
           title.className = "note-card-title";
-          title.textContent = (n.pinned ? "📌 " : "") + (n.title || "未命名便签");
+          title.style.cssText = "display:inline-flex;align-items:center;gap:4px";
+          if (n.pinned) title.appendChild(createSvgIcon("pin", 12));
+          const tSpan = document.createElement("span");
+          tSpan.textContent = n.title || "未命名便签";
+          title.appendChild(tSpan);
 
           leftTitle.appendChild(cb);
           leftTitle.appendChild(title);
@@ -5673,7 +6922,7 @@
 
           const catSpan = document.createElement("span");
           catSpan.className = "note-cat-tag";
-          catSpan.textContent = "📁 " + (n.category || "默认");
+          catSpan.textContent = n.category || "默认";
           metaLeft.appendChild(catSpan);
 
           if (n.tags && n.tags.length) {
@@ -5858,19 +7107,19 @@
 
       const QUICK_FOLLOWUP_CHIPS = [
         {
-          label: "🔍 深度扩写实操步骤",
+          label: "深度扩写实操步骤",
           prompt: "请将上面方案中的核心实操步骤进一步深度扩写，补充具体操作动作、前后依赖顺序、量化参数阈值与验收标准。"
         },
         {
-          label: "📊 整理成对比表格",
+          label: "整理成对比表格",
           prompt: "请把上述核心内容整理成结构清晰的 Markdown 对比表格（包含核心维度、适用场景、参考指标、优劣势与执行建议）。"
         },
         {
-          label: "⚠️ 补充避坑与风控清单",
+          label: "补充避坑与风控清单",
           prompt: "请结合上述方案，系统补充高频踩坑点、边界条件、合规风险与可直接打勾的落地风控检查清单。"
         },
         {
-          label: "📝 精简成执行摘要",
+          label: "精简成执行摘要",
           prompt: "请把上述完整方案提炼成一页纸高管执行摘要：3 条核心判断 + 5 项本周立即执行动作。"
         }
       ];
@@ -5896,7 +7145,7 @@
           pill.textContent = "已锁定 " + state.aiSelectedChunks.length + " 条本地精选参考片段";
           const clearBtn = document.createElement("button");
           clearBtn.type = "button";
-          clearBtn.textContent = "✕ 取消锁定";
+          clearBtn.textContent = "× 取消锁定";
           clearBtn.style.color = "inherit";
           clearBtn.addEventListener("click", () => {
             state.aiSelectedChunks = [];
@@ -5908,7 +7157,7 @@
         if (completedTurns > 0) {
           const ctxPill = document.createElement("span");
           ctxPill.className = "meta-tag loc";
-          ctxPill.textContent = "💬 连续追问上下文已开启（已记住最近 " + Math.min(completedTurns, 8) + " 轮对话）";
+          ctxPill.textContent = "连续追问上下文已开启（已记住最近 " + Math.min(completedTurns, 8) + " 轮对话）";
           bar.appendChild(ctxPill);
         }
       }
@@ -5920,7 +7169,7 @@
         if (!state.history.length) {
           const empty = document.createElement("div");
           empty.className = "empty-hint";
-          empty.textContent = "输入问题后，AI 将基于本地匹配切片（或直搜全选/勾选的文档）输出深度方案，支持多轮连续追问优化，并附带可点击的行内引用脚标 [1][2]。";
+          empty.textContent = "输入问题后，AI 将基于本地匹配切片（或直搜全选/勾选的文档）输出深度方案，支持多轮连续追问、全屏人工核对编辑，并附带可点击的行内引用脚标 [1][2]。";
           inner.appendChild(empty);
           return;
         }
@@ -5934,6 +7183,9 @@
           const aCard = document.createElement("div");
           aCard.className = "msg-card";
 
+          const headRow = document.createElement("div");
+          headRow.className = "msg-card-head-row";
+
           const meta = document.createElement("div");
           meta.className = "msg-meta";
           const bLabel = (turn.boundary && turn.boundary.short_label) || "本地知识检索";
@@ -5943,8 +7195,41 @@
             " · 模式：" + dmLabel +
             " · 边界：" + bLabel +
             " · 检索耗时 " + (turn.search_ms != null ? turn.search_ms : 0) + " ms" +
-            " · 引用 " + ((turn.citations && turn.citations.length) || 0) + " 条";
-          aCard.appendChild(meta);
+            " · 引用 " + ((turn.citations && turn.citations.length) || 0) + " 条" +
+            (turn.edited ? " · 已人工核对编辑" : "");
+          headRow.appendChild(meta);
+
+          if (turn.answer) {
+            const headTools = document.createElement("div");
+            headTools.className = "msg-card-head-tools";
+
+            const btnInlineEdit = document.createElement("button");
+            btnInlineEdit.type = "button";
+            btnInlineEdit.className = "btn btn-xs btn-inline-edit-report";
+            btnInlineEdit.appendChild(createSvgIcon("edit", 12));
+            const editLbl = document.createElement("span");
+            editLbl.textContent = state.inlineEditTurnIdx === turnIdx ? "退出编辑" : "核对/编辑";
+            btnInlineEdit.appendChild(editLbl);
+            btnInlineEdit.addEventListener("click", () => {
+              state.inlineEditTurnIdx = state.inlineEditTurnIdx === turnIdx ? -1 : turnIdx;
+              renderAiFeed();
+            });
+
+            const btnFullscreen = document.createElement("button");
+            btnFullscreen.type = "button";
+            btnFullscreen.className = "btn btn-xs btn-fullscreen-report btn-open-fullscreen-report";
+            btnFullscreen.appendChild(createSvgIcon("maximize", 12));
+            const fsLbl = document.createElement("span");
+            fsLbl.textContent = "全屏沟通与编辑";
+            btnFullscreen.appendChild(fsLbl);
+            btnFullscreen.addEventListener("click", () => openAiFullscreenWorkspace(turnIdx, false));
+
+            headTools.appendChild(btnInlineEdit);
+            headTools.appendChild(btnFullscreen);
+            headRow.appendChild(headTools);
+          }
+
+          aCard.appendChild(headRow);
 
           if (turn.stageLabel) {
             const st = document.createElement("div");
@@ -5957,7 +7242,7 @@
             const det = document.createElement("details");
             det.className = "thinking-box";
             const sum = document.createElement("summary");
-            sum.textContent = "💭 思考过程（点击展开 / 收起）";
+            sum.textContent = "思考过程（点击展开 / 收起）";
             const tc = document.createElement("div");
             tc.className = "thinking-content";
             tc.textContent = turn.thinking;
@@ -5967,72 +7252,90 @@
           }
 
           if (turn.answer) {
-            const body = document.createElement("div");
-            body.className = "md-body msg-content";
-            body.innerHTML = S.renderMarkdownSafe(turn.answer, (turn.citations || []).length);
-            // 事件委托处理行内 [1][2] 脚标点击（零 inline onclick）
-            body.addEventListener("click", (ev) => {
-              const chip = ev.target.closest(".cite-chip");
-              if (!chip) return;
-              const idx = parseInt(chip.getAttribute("data-cite-index"), 10) - 1;
-              if (turn.citations && turn.citations[idx]) {
-                showSourceInspector(turn.citations[idx]);
-              }
-            });
-            aCard.appendChild(body);
+            if (state.inlineEditTurnIdx === turnIdx) {
+              const editWrap = document.createElement("div");
+              editWrap.className = "inline-edit-wrap";
+              const ta = document.createElement("textarea");
+              ta.className = "inline-edit-textarea";
+              ta.value = turn.answer;
+              const bar = document.createElement("div");
+              bar.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap";
+              const hint = document.createElement("span");
+              hint.className = "form-hint";
+              hint.textContent = "保存后将直接更新正文并完整保留全部引用出处，导出均使用编辑后版本。";
+              const bGroup = document.createElement("div");
+              bGroup.style.cssText = "display:flex;gap:6px";
+              const bCancel = document.createElement("button");
+              bCancel.type = "button";
+              bCancel.className = "btn btn-xs";
+              bCancel.textContent = "取消";
+              bCancel.addEventListener("click", () => {
+                state.inlineEditTurnIdx = -1;
+                renderAiFeed();
+              });
+              const bSave = document.createElement("button");
+              bSave.type = "button";
+              bSave.className = "btn btn-primary btn-xs";
+              bSave.textContent = "保存修改";
+              bSave.addEventListener("click", () => {
+                turn.answer = ta.value;
+                turn.edited = true;
+                state.inlineEditTurnIdx = -1;
+                renderAiFeed();
+                persistHistory();
+                showToast("已保存人工修改，后续导出与追问均采用最新版本", "success");
+              });
+              bGroup.appendChild(bCancel);
+              bGroup.appendChild(bSave);
+              bar.appendChild(hint);
+              bar.appendChild(bGroup);
+              editWrap.appendChild(ta);
+              editWrap.appendChild(bar);
+              aCard.appendChild(editWrap);
+            } else {
+              const body = document.createElement("div");
+              body.className = "md-body msg-content";
+              body.innerHTML = S.renderMarkdownSafe(turn.answer, (turn.citations || []).length);
+              body.addEventListener("click", (ev) => {
+                const chip = ev.target.closest(".cite-chip");
+                if (!chip) return;
+                const idx = parseInt(chip.getAttribute("data-cite-index"), 10) - 1;
+                if (turn.citations && turn.citations[idx]) {
+                  showSourceInspector(turn.citations[idx]);
+                }
+              });
+              aCard.appendChild(body);
+            }
           }
 
           if (turn.error) {
             const errBox = document.createElement("div");
             errBox.className = "error-banner";
             const errTxt = document.createElement("span");
-            errTxt.textContent = "⚠️ " + turn.error;
+            errTxt.textContent = turn.error;
             const cfgBtn = document.createElement("button");
             cfgBtn.type = "button";
             cfgBtn.className = "btn btn-xs";
             cfgBtn.textContent = "打开模型设置";
-            cfgBtn.addEventListener("click", openSettingsModal);
+            cfgBtn.addEventListener("click", () => openSettingsModal("models"));
             errBox.appendChild(errTxt);
             errBox.appendChild(cfgBtn);
             aCard.appendChild(errBox);
           }
 
           if (turn.citations && turn.citations.length) {
-            const strip = document.createElement("div");
-            strip.className = "cite-strip";
-            turn.citations.forEach((c, idx) => {
-              const pill = document.createElement("button");
-              pill.type = "button";
-              pill.className = "cite-pill";
-              pill.textContent = "[" + (idx + 1) + "] " + c.file_name + (c.location ? " · " + c.location : "");
-              pill.title = c.source || c.file_name;
-              pill.addEventListener("click", () => showSourceInspector(c));
-              strip.appendChild(pill);
-            });
-            aCard.appendChild(strip);
+            const citeEl = createCollapsibleCitationsEl(turn.citations, (c) => showSourceInspector(c));
+            if (citeEl) aCard.appendChild(citeEl);
           }
 
           const actions = document.createElement("div");
           actions.className = "msg-actions";
 
           if (turn.answer) {
-            const bRead = document.createElement("button");
-            bRead.type = "button";
-            bRead.className = "btn btn-xs";
-            bRead.textContent = "⛶ 全屏阅读";
-            bRead.addEventListener("click", () => openReaderModal({
-              title: (turn.query || "AI 整理全文").slice(0, 60),
-              category: "AI 整理",
-              location: turn.model_name || "",
-              content: turn.answer,
-              citations: turn.citations || [],
-              isMarkdown: true
-            }));
-
             const bNote = document.createElement("button");
             bNote.type = "button";
             bNote.className = "btn btn-xs";
-            bNote.textContent = "📌 贴入便签";
+            bNote.textContent = "贴入便签";
             bNote.addEventListener("click", () => clipToNote({
               title: (turn.query || "AI 整理").slice(0, 48),
               content: turn.answer,
@@ -6044,7 +7347,7 @@
             const bCopy = document.createElement("button");
             bCopy.type = "button";
             bCopy.className = "btn btn-xs";
-            bCopy.textContent = "📋 复制";
+            bCopy.textContent = "复制";
             bCopy.addEventListener("click", async () => {
               try {
                 await navigator.clipboard.writeText(turn.answer);
@@ -6055,23 +7358,22 @@
             const bExp = document.createElement("button");
             bExp.type = "button";
             bExp.className = "btn btn-xs";
-            bExp.textContent = "📤 导出";
+            bExp.textContent = "导出";
             bExp.addEventListener("click", () => openExportModal({
               kind: "qa",
               title: (turn.query || "AI 整理报告").slice(0, 40),
               query: turn.query,
               answer: turn.answer,
               thinking: turn.thinking || "",
+              edited: Boolean(turn.edited),
               citations: turn.citations || []
             }));
 
-            actions.appendChild(bRead);
             actions.appendChild(bNote);
             actions.appendChild(bCopy);
             actions.appendChild(bExp);
             aCard.appendChild(actions);
 
-            // 一键快捷追问芯片（支持直接基于当前报告发起多轮迭代优化）
             if (turnIdx === state.history.length - 1 || !state.isStreaming) {
               const followWrap = document.createElement("div");
               followWrap.className = "followup-chips";
@@ -6103,15 +7405,15 @@
         feed.scrollTop = feed.scrollHeight;
       }
 
-      async function sendAiQuery(overridePrompt) {
+      async function sendAiQuery(overridePrompt, opts) {
         if (state.isStreaming) return;
+        const syncFullscreen = Boolean(opts && opts.syncFullscreen);
         const q = (typeof overridePrompt === "string" ? overridePrompt : $("aiPromptInput").value).trim();
         if (!q) return;
         if (typeof overridePrompt !== "string") {
           $("aiPromptInput").value = "";
         }
 
-        // 在追加本轮之前，提取最近 8 轮完整对话历史用于真正的多轮连续追问
         const priorHistory = [];
         let latestCitations = [];
         const validPriorTurns = state.history.filter((t) => t && t.query && t.answer);
@@ -6125,6 +7427,7 @@
 
         state.isStreaming = true;
         $("btnSendAi").disabled = true;
+        if ($("btnReaderChatSend")) $("btnReaderChatSend").disabled = true;
 
         const turn = {
           id: String(Date.now()),
@@ -6136,10 +7439,16 @@
           depth_mode: state.depthMode,
           model_name: (state.modelConfig && state.modelConfig.model_name) || "",
           boundary: (state.systemInfo && state.systemInfo.boundary) || null,
+          edited: false,
           error: ""
         };
         state.history.push(turn);
+        const newTurnIdx = state.history.length - 1;
         renderAiFeed();
+        if (syncFullscreen && $("readerModal").classList.contains("visible")) {
+          setReaderEditMode(false);
+          syncFullscreenWithTurn(newTurnIdx);
+        }
 
         const reqBody = {
           query: q,
@@ -6153,7 +7462,6 @@
         if (state.aiSelectedChunks.length) {
           reqBody.selected_chunks = state.aiSelectedChunks;
         } else if (priorHistory.length && latestCitations.length) {
-          // 连续追问且未另行勾选新切片时，自动延续前序参考文档锚点，防止短追问丢失出处
           reqBody.selected_chunks = latestCitations;
         }
 
@@ -6198,15 +7506,27 @@
                 turn.error = ev.message || "模型调用失败";
               }
               renderAiFeed();
+              if (syncFullscreen && $("readerModal").classList.contains("visible")) {
+                syncFullscreenWithTurn(newTurnIdx);
+                const wrap = $("readerBodyWrap");
+                if (wrap) wrap.scrollTop = wrap.scrollHeight;
+              }
             }
           }
         } catch (err) {
           turn.error = err.message || "流式连接中断";
           renderAiFeed();
+          if (syncFullscreen && $("readerModal").classList.contains("visible")) {
+            syncFullscreenWithTurn(newTurnIdx);
+          }
         } finally {
           state.isStreaming = false;
           $("btnSendAi").disabled = false;
+          if ($("btnReaderChatSend")) $("btnReaderChatSend").disabled = false;
           renderAiFeed();
+          if (syncFullscreen && $("readerModal").classList.contains("visible")) {
+            syncFullscreenWithTurn(newTurnIdx);
+          }
           persistHistory();
         }
       }
@@ -6442,7 +7762,9 @@
           moonshot: "Kimi",
           zhipu: "智谱GLM",
           minimax: "MiniMax",
+          xiaomi_mimo: "小米MiMo",
           siliconflow: "硅基流动",
+          custom_cn: "国产自定义",
           cockpit_local: "本机聚合网关",
           open_gateway: "聚合网关",
           openai: "OpenAI",
@@ -6924,6 +8246,7 @@
       function populateProfileForm(profile, cfg, keepFetchedPicker) {
         state.keyTouched = false;
         state.apiBaseUserEdited = false;
+        hidePresetAutofillHint();
         if (!keepFetchedPicker) resetModelPicker();
         $("cfgProfileId").value = (profile && profile.id) || "";
         const mode = (profile && profile.mode) || (cfg && cfg.mode) || "local";
@@ -7070,21 +8393,27 @@
       }
 
       function setSettingsTab(tab) {
-        const active = ["models", "mcp", "system", "update"].includes(tab) ? tab : "models";
+        const active = ["models", "mcp", "system", "help", "update"].includes(tab) ? tab : "models";
         state.settingsTab = active;
         $("settingsTabModels").classList.toggle("active", active === "models");
         $("settingsTabMcp").classList.toggle("active", active === "mcp");
         $("settingsTabSystem").classList.toggle("active", active === "system");
+        $("settingsTabHelp").classList.toggle("active", active === "help");
         $("settingsTabUpdate").classList.toggle("active", active === "update");
         $("settingsPaneModels").classList.toggle("active", active === "models");
         $("settingsPaneMcp").classList.toggle("active", active === "mcp");
         $("settingsPaneSystem").classList.toggle("active", active === "system");
+        $("settingsPaneHelp").classList.toggle("active", active === "help");
         $("settingsPaneUpdate").classList.toggle("active", active === "update");
         $("btnTestModel").style.display = active === "models" ? "inline-flex" : "none";
         $("btnSaveAsNewProfile").style.display = active === "models" ? "inline-flex" : "none";
         $("btnSaveModelCfg").style.display = active === "models" ? "inline-flex" : "none";
         if (active === "mcp") loadMcpConfigTab();
-        if (active === "system") renderSettingsSystemTab();
+        if (active === "system") {
+          renderSettingsSystemTab();
+          refreshBackupsList();
+        }
+        if (active === "help") renderHelpGuideContent($("settingsHelpGuideBody"));
         if (active === "update") loadUpdateInfoTab();
       }
 
@@ -7333,6 +8662,121 @@
         updateProviderNote();
       }
 
+      async function refreshBackupsList() {
+        const listEl = $("backupList");
+        if (!listEl) return;
+        try {
+          const res = await apiJson("/api/backup/list");
+          state.backups = res.backups || [];
+          listEl.textContent = "";
+          if (!state.backups.length) {
+            const empty = document.createElement("div");
+            empty.className = "form-hint";
+            empty.textContent = "暂无本地备份。点击右上角「创建安全备份」可随时为索引、便签与历史留存安全快照。";
+            listEl.appendChild(empty);
+            return;
+          }
+          state.backups.forEach((b) => {
+            const row = document.createElement("div");
+            row.className = "backup-row";
+
+            const meta = document.createElement("div");
+            meta.className = "backup-row-meta";
+            const nm = document.createElement("div");
+            nm.className = "backup-row-name";
+            nm.textContent = b.filename;
+            nm.title = b.path;
+
+            const sub = document.createElement("div");
+            sub.className = "backup-row-sub";
+            const cnt = b.counts || {};
+            const infoTxt = document.createElement("span");
+            infoTxt.textContent =
+              (b.created_at || "") +
+              " · " + (b.size_mb != null ? b.size_mb + " MB" : "") +
+              " · 文档 " + (cnt.indexed_files || 0) +
+              " / 便签 " + (cnt.notes || 0);
+            sub.appendChild(infoTxt);
+
+            const secBadge = document.createElement("span");
+            secBadge.className = "backup-badge " + (b.includes_config ? "warn" : "safe");
+            secBadge.textContent = b.includes_config ? "含 config.ini" : "不含密钥";
+            sub.appendChild(secBadge);
+
+            if (b.is_rollback) {
+              const rbBadge = document.createElement("span");
+              rbBadge.className = "backup-badge rollback";
+              rbBadge.textContent = "回滚快照";
+              sub.appendChild(rbBadge);
+            }
+
+            meta.appendChild(nm);
+            meta.appendChild(sub);
+
+            const btnRestore = document.createElement("button");
+            btnRestore.type = "button";
+            btnRestore.className = "btn btn-xs";
+            btnRestore.textContent = "恢复";
+            btnRestore.disabled = !b.valid;
+            btnRestore.addEventListener("click", () => restoreLocalBackupUI(b));
+
+            row.appendChild(meta);
+            row.appendChild(btnRestore);
+            listEl.appendChild(row);
+          });
+        } catch (err) {
+          listEl.textContent = "读取备份列表失败：" + err.message;
+        }
+      }
+
+      async function createLocalBackupUI() {
+        const btn = $("btnCreateBackup");
+        const includeCfg = Boolean($("chkBackupIncludeConfig") && $("chkBackupIncludeConfig").checked);
+        if (btn) btn.disabled = true;
+        try {
+          const res = await apiJson("/api/backup/create", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ include_config: includeCfg })
+          });
+          showToast(res.message || "备份创建成功", "success");
+          await refreshBackupsList();
+        } catch (err) {
+          showToast("创建备份失败：" + err.message, "error");
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      }
+
+      function restoreLocalBackupUI(item) {
+        if (!item || !item.filename) return;
+        askConfirm(
+          "恢复本地备份（含自动回滚保护）",
+          "确定将当前索引、便签、查找历史与对话恢复为「" + item.filename + "」吗？系统会先自动将当前数据保存为 pre_restore_rollback_*.zip 回滚快照，且默认不覆盖您的 config.ini。",
+          async () => {
+            try {
+              const res = await apiJson("/api/backup/restore", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ filename: item.filename, restore_config: false })
+              });
+              showToast(res.message || "备份已恢复并重载引擎", "success");
+              await Promise.all([
+                refreshSystemInfo(),
+                refreshCatalog(),
+                refreshNotes(),
+                refreshSearchHistory(),
+                loadHistory(),
+                refreshBackupsList()
+              ]);
+            } catch (err) {
+              showToast("恢复备份失败：" + err.message, "error");
+            }
+          },
+          false
+        );
+      }
+
       function updateProviderNote() {
         const presets = (state.modelConfig && state.modelConfig.presets) || [];
         const p = presets.find((x) => x.id === $("cfgProvider").value);
@@ -7340,23 +8784,56 @@
         const isLocal = p && p.mode === "local";
         $("cfgKeyHint").textContent = isLocal ? "本地可留空" : "云端必填 · 仅存本机";
         $("cfgKeyHint").title = isLocal ? "本地模式可留空" : "云端模式必填（仅保存于本机，绝不通过 MCP 暴露）";
+        const notice = $("cloudDataBillingNotice");
+        if (notice) {
+          notice.style.display = isLocal ? "none" : "flex";
+        }
       }
 
-      function applyPresetSafely(preset) {
+      function hidePresetAutofillHint() {
+        const h = $("presetAutofillHint");
+        if (h) h.classList.remove("visible");
+      }
+
+      function showPresetAutofillHint(text) {
+        const h = $("presetAutofillHint");
+        const t = $("presetAutofillHintText");
+        if (!h || !t) return;
+        t.textContent = text;
+        h.classList.add("visible");
+      }
+
+      function applyPresetOnUserSelect(preset) {
         if (!preset) return;
-        const curBase = $("cfgApiBase").value.trim();
-        const canReplaceBase = !curBase || (!state.apiBaseUserEdited && curBase === state.lastPresetApiBase);
-        if (canReplaceBase) {
-          $("cfgApiBase").value = preset.api_base;
+        const isCustomPreset = Boolean(preset.is_custom) || CUSTOM_PRESET_IDS.has(preset.id);
+        if (!isCustomPreset) {
+          // 用户主动选择任意具名官方预设：立即自动填入官方接口地址与建议模型，绝不残留旧地址（如 localhost:53872/v1）
+          $("cfgApiBase").value = preset.api_base || "";
+          if (preset.default_model) {
+            $("cfgModelName").value = preset.default_model;
+          }
           state.apiBaseUserEdited = false;
+          if (preset.mode === "local") {
+            showPresetAutofillHint("已自动填入本机服务默认地址，API Key 可留空");
+          } else if (preset.id === "xiaomi_mimo") {
+            showPresetAutofillHint("已自动填入官方接口地址，直接粘贴 API Key 即可（Token Plan 订阅用户可改用 https://token-plan-cn.xiaomimimo.com/v1）");
+          } else {
+            showPresetAutofillHint("已自动填入官方接口地址，直接粘贴 API Key 即可");
+          }
+        } else {
+          // 自定义 / 本机聚合网关预设：仅当地址为空时给默认值，否则保留用户已填自定义地址
+          const curBase = $("cfgApiBase").value.trim();
+          if (!curBase && preset.api_base) {
+            $("cfgApiBase").value = preset.api_base;
+          }
+          const curModel = $("cfgModelName").value.trim();
+          if (!curModel && preset.default_model) {
+            $("cfgModelName").value = preset.default_model;
+          }
+          hidePresetAutofillHint();
         }
-        const curModel = $("cfgModelName").value.trim();
-        const canReplaceModel = !curModel || curModel === state.lastPresetModel;
-        if (canReplaceModel) {
-          $("cfgModelName").value = preset.default_model;
-        }
-        state.lastPresetApiBase = preset.api_base;
-        state.lastPresetModel = preset.default_model;
+        state.lastPresetApiBase = preset.api_base || "";
+        state.lastPresetModel = preset.default_model || "";
       }
 
       function setSettingsModeUI(mode, applyPresetDefaults) {
@@ -7367,7 +8844,7 @@
         if (applyPresetDefaults) {
           const presets = (state.modelConfig && state.modelConfig.presets) || [];
           const p = presets.find((x) => x.id === $("cfgProvider").value);
-          applyPresetSafely(p);
+          applyPresetOnUserSelect(p);
           markConfigDirty();
           maybeSyncSuggestedProfileName();
         }
@@ -7652,11 +9129,14 @@
         }, "image/png");
       }
 
-      async function executeExport(fmt) {
-        if (!state.exportPayload) return;
-        const payload = Object.assign({}, state.exportPayload, {
-          title: $("exportTitleInput").value.trim() || state.exportPayload.title || "星空本地知识大脑导出"
-        });
+      async function executeExport(fmt, directPayload) {
+        const basePayload = directPayload || state.exportPayload;
+        if (!basePayload) return;
+        const modalVisible = $("exportModal").classList.contains("visible");
+        const titleStr = modalVisible
+          ? ($("exportTitleInput").value.trim() || basePayload.title || "星空本地知识大脑导出")
+          : (basePayload.title || "星空本地知识大脑导出");
+        const payload = Object.assign({}, basePayload, { title: titleStr });
 
         if (fmt === "pdf") {
           closeModal("exportModal");
@@ -7737,6 +9217,33 @@
       }
 
       // --- 事件绑定 ---
+      function expandNoteComposer(focusContent) {
+        const box = $("noteComposerBox");
+        if (!box) return;
+        const quickVal = ($("noteQuickInput") && $("noteQuickInput").value) || "";
+        box.classList.add("expanded");
+        if (quickVal && !$("noteContentInput").value) {
+          $("noteContentInput").value = quickVal;
+          $("noteQuickInput").value = "";
+        }
+        if (focusContent !== false) {
+          setTimeout(() => $("noteContentInput").focus(), 10);
+        }
+      }
+
+      function collapseNoteComposer(force) {
+        const box = $("noteComposerBox");
+        if (!box || !box.classList.contains("expanded")) return;
+        const hasText = Boolean(
+          ($("noteTitleInput").value || "").trim() ||
+          ($("noteContentInput").value || "").trim() ||
+          ($("noteTagsInput").value || "").trim()
+        );
+        if (force || !hasText) {
+          box.classList.remove("expanded");
+        }
+      }
+
       function bindEvents() {
         $("btnToggleTheme").addEventListener("click", () => applyTheme(state.theme === "dark" ? "light" : "dark"));
         $("btnToggleSidebar").addEventListener("click", () => $("leftSidebar").classList.toggle("collapsed"));
@@ -7744,7 +9251,16 @@
           if (state.focusMode) toggleFocusMode(false);
           applyRightDrawerState(!$("rightDrawer").classList.contains("collapsed"), true);
         });
+        $("btnTogglePageWidth").addEventListener("click", () => applyWideCanvasState(!state.wideCanvas, true));
         $("btnFocusMode").addEventListener("click", () => toggleFocusMode());
+        $("btnOpenHelp").addEventListener("click", () => {
+          renderHelpGuideContent($("helpModalBody"));
+          openModal("helpModal");
+        });
+        $("btnHelpOpenSettingsModels").addEventListener("click", () => {
+          closeModal("helpModal");
+          openSettingsModal("models");
+        });
 
         $("tabModeSearch").addEventListener("click", () => setMode("search"));
         $("tabModeAi").addEventListener("click", () => setMode("ai"));
@@ -7754,9 +9270,24 @@
         $("tabDrawerSource").addEventListener("click", () => setDrawerTab("source", false));
         $("tabDrawerHistory").addEventListener("click", () => setDrawerTab("history", false));
 
-        // 全屏阅读弹窗事件（统一安全遮罩关闭，防拖选误关）
+        // 全屏沟通、编辑与专注阅读弹窗事件
         $("btnCloseReader").addEventListener("click", closeReaderModal);
         bindSafeBackdropClose($("readerModal"), closeReaderModal);
+        $("btnReaderModePreview").addEventListener("click", () => setReaderEditMode(false));
+        $("btnReaderModeEdit").addEventListener("click", () => setReaderEditMode(true));
+        $("readerMarkdownEditor").addEventListener("input", () => {
+          state.readerDirty = true;
+          $("readerEditorDirtyHint").textContent = "有未保存修改";
+        });
+        $("btnReaderSaveEdit").addEventListener("click", () => saveReaderMarkdownEdit(false));
+        $("readerBody").addEventListener("click", (ev) => {
+          const chip = ev.target.closest(".cite-chip");
+          if (!chip) return;
+          const idx = parseInt(chip.getAttribute("data-cite-index"), 10) - 1;
+          const citations = (state.readerIsAiReport && state.readerTurnIdx >= 0 && state.history[state.readerTurnIdx] && state.history[state.readerTurnIdx].citations)
+            || (state.readerPayload && state.readerPayload.citations) || [];
+          if (citations[idx]) showReaderCitationPreview(citations[idx], idx);
+        });
         $("readerFontSeg").addEventListener("click", (ev) => {
           const b = ev.target.closest("button[data-font-size]");
           if (!b) return;
@@ -7767,36 +9298,64 @@
           body.classList.remove("size-sm", "size-md", "size-lg");
           body.classList.add("size-" + state.readerFontSize);
         });
+        $("readerQuickExportBar").addEventListener("click", async (ev) => {
+          const btn = ev.target.closest("button[data-reader-export-fmt]");
+          if (!btn) return;
+          const fmt = btn.getAttribute("data-reader-export-fmt");
+          if (state.readerIsAiReport && state.readerDirty) {
+            saveReaderMarkdownEdit(true);
+          }
+          const payload = buildReaderExportPayload();
+          state.exportPayload = payload;
+          if (!state.exportDefaultDirs.length) {
+            await loadExportDefaultDirs();
+          }
+          if (fmt === "pdf") {
+            executeExport("pdf", payload);
+          } else {
+            openExportModal(payload);
+            if (fmt === "md" || fmt === "html" || fmt === "png" || fmt === "xlsx") {
+              executeExport(fmt, payload);
+            }
+          }
+        });
         $("btnReaderCopy").addEventListener("click", async () => {
-          if (!state.readerPayload) return;
+          const text = getActiveReaderMarkdown();
+          if (!text) return;
           try {
-            await navigator.clipboard.writeText(state.readerPayload.content || "");
-            showToast("已复制全文", "success");
+            await navigator.clipboard.writeText(text);
+            showToast("已复制 Markdown 全文", "success");
           } catch (_) {
             showToast("复制失败，请手动复制", "error");
           }
         });
         $("btnReaderClip").addEventListener("click", () => {
-          if (!state.readerPayload) return;
+          const text = getActiveReaderMarkdown();
+          if (!text) return;
+          const p = state.readerPayload || {};
           clipToNote({
-            title: state.readerPayload.title || "专注阅读摘录",
-            content: state.readerPayload.content || "",
-            category: state.readerPayload.category || "默认",
-            source: state.readerPayload.source || "",
-            file_name: state.readerPayload.file_name || state.readerPayload.title || "",
-            location: state.readerPayload.location || "",
+            title: p.title || "专注阅读摘录",
+            content: text,
+            category: p.category || "AI整理",
+            source: p.source || "",
+            file_name: p.file_name || p.title || "",
+            location: p.location || "",
             tags: ["全屏摘录"],
             color: "amber"
           });
         });
-        $("btnReaderExport").addEventListener("click", () => {
-          if (!state.readerPayload) return;
-          openExportModal({
-            kind: state.readerPayload.isMarkdown ? "qa" : "search",
-            title: state.readerPayload.title || "专注阅读导出",
-            answer: state.readerPayload.isMarkdown ? state.readerPayload.content : "",
-            items: state.readerPayload.isMarkdown ? (state.readerPayload.citations || []) : [state.readerPayload]
-          });
+        $("btnReaderChatSend").addEventListener("click", () => {
+          const prompt = $("readerChatInput").value.trim();
+          if (!prompt || state.isStreaming) return;
+          $("readerChatInput").value = "";
+          if (state.readerDirty) saveReaderMarkdownEdit(true);
+          sendAiQuery(prompt, { syncFullscreen: true });
+        });
+        $("readerChatInput").addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter" && !ev.shiftKey) {
+            ev.preventDefault();
+            $("btnReaderChatSend").click();
+          }
         });
 
         $("btnOpenSettings").addEventListener("click", () => openSettingsModal("models"));
@@ -7835,8 +9394,23 @@
           }, true);
         });
 
-        // 左侧目录与上传
+        // 左侧导入紧凑菜单与全窗口玻璃态拖拽上传浮层
+        const closeImportMenu = () => {
+          $("importPopoverMenu").classList.remove("visible");
+          $("btnImportMenu").setAttribute("aria-expanded", "false");
+        };
+        $("btnImportMenu").addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          const open = $("importPopoverMenu").classList.toggle("visible");
+          $("btnImportMenu").setAttribute("aria-expanded", open ? "true" : "false");
+        });
+        document.addEventListener("click", (ev) => {
+          if (!ev.target.closest(".import-menu-wrap")) closeImportMenu();
+          if (!ev.target.closest("#noteComposerBox")) collapseNoteComposer(false);
+        });
+
         $("btnPickFolder").addEventListener("click", async () => {
+          closeImportMenu();
           try {
             const res = await apiJson("/api/pick_folder", { method: "POST" });
             if (res.status === "ok" && res.path) {
@@ -7851,6 +9425,7 @@
         });
 
         $("btnManualFolder").addEventListener("click", () => {
+          closeImportMenu();
           $("manualFolderInput").value = "";
           openModal("folderModal");
           setTimeout(() => $("manualFolderInput").focus(), 50);
@@ -7880,7 +9455,10 @@
           if (!rf.length) return showToast("没有需要重试的失败文件");
           triggerScan(rf);
         });
-        $("btnScanWizard").addEventListener("click", openScanWizardModal);
+        $("btnScanWizard").addEventListener("click", () => {
+          closeImportMenu();
+          openScanWizardModal();
+        });
         $("btnWizardSaveExcludes").addEventListener("click", async () => {
           try {
             await saveWizardExcludes(false);
@@ -7890,16 +9468,44 @@
         });
         $("btnWizardConfirm").addEventListener("click", confirmScanWizard);
 
-        const dz = $("uploadDropzone");
         const fi = $("fileInput");
-        dz.addEventListener("click", () => fi.click());
+        $("btnUploadFiles").addEventListener("click", () => {
+          closeImportMenu();
+          fi.click();
+        });
         fi.addEventListener("change", () => { handleUploadFiles(fi.files); fi.value = ""; });
-        dz.addEventListener("dragover", (ev) => { ev.preventDefault(); dz.classList.add("dragover"); });
-        dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
-        dz.addEventListener("drop", (ev) => {
+
+        // 全窗口拖拽浮层：仅拖拽文件进入浏览器窗口时显示
+        let windowDragDepth = 0;
+        const dropOverlay = $("windowDropOverlay");
+        const isFileDrag = (ev) => {
+          const types = ev.dataTransfer && ev.dataTransfer.types;
+          return types && Array.from(types).includes("Files");
+        };
+        window.addEventListener("dragenter", (ev) => {
+          if (!isFileDrag(ev)) return;
           ev.preventDefault();
-          dz.classList.remove("dragover");
-          handleUploadFiles(ev.dataTransfer.files);
+          windowDragDepth += 1;
+          dropOverlay.classList.add("visible");
+        });
+        window.addEventListener("dragover", (ev) => {
+          if (!isFileDrag(ev)) return;
+          ev.preventDefault();
+          dropOverlay.classList.add("visible");
+        });
+        window.addEventListener("dragleave", (ev) => {
+          if (!isFileDrag(ev)) return;
+          windowDragDepth = Math.max(0, windowDragDepth - 1);
+          if (windowDragDepth === 0) dropOverlay.classList.remove("visible");
+        });
+        window.addEventListener("drop", (ev) => {
+          if (!isFileDrag(ev)) return;
+          ev.preventDefault();
+          windowDragDepth = 0;
+          dropOverlay.classList.remove("visible");
+          if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length) {
+            handleUploadFiles(ev.dataTransfer.files);
+          }
         });
 
         $("btnScopeAll").addEventListener("click", () => {
@@ -8041,7 +9647,10 @@
           }, true);
         });
 
-        // 便签贴
+        // 便签贴（默认折叠单行快记，点击/聚焦平滑展开，保存或空闲收起）
+        $("noteQuickTrigger").addEventListener("click", () => expandNoteComposer(true));
+        $("noteQuickInput").addEventListener("focus", () => expandNoteComposer(true));
+        $("btnCollapseNoteComposer").addEventListener("click", () => collapseNoteComposer(true));
         $("noteColorDots").addEventListener("click", (ev) => {
           const dot = ev.target.closest(".color-dot");
           if (!dot) return;
@@ -8058,6 +9667,7 @@
           $("noteTitleInput").value = "";
           $("noteContentInput").value = "";
           $("noteTagsInput").value = "";
+          collapseNoteComposer(true);
         });
         let noteSearchTimer = null;
         $("noteSearchInput").addEventListener("input", () => {
@@ -8234,6 +9844,11 @@
             showToast("复制失败，请手动选中上方 JSON 复制", "error");
           }
         });
+        $("btnCreateBackup").addEventListener("click", createLocalBackupUI);
+        $("btnRefreshBackups").addEventListener("click", refreshBackupsList);
+        $("chkBackupIncludeConfig").addEventListener("change", () => {
+          $("backupConfigWarning").style.display = $("chkBackupIncludeConfig").checked ? "block" : "none";
+        });
         $("btnSettingsOpenWizard").addEventListener("click", () => { closeModal("settingsModal"); openScanWizardModal(); });
         $("btnSettingsPickFolder").addEventListener("click", () => $("btnPickFolder").click());
         $("btnSettingsScanNow").addEventListener("click", () => { closeModal("settingsModal"); triggerScan(); });
@@ -8246,7 +9861,7 @@
         $("cfgProvider").addEventListener("change", () => {
           const presets = (state.modelConfig && state.modelConfig.presets) || [];
           const p = presets.find((x) => x.id === $("cfgProvider").value);
-          applyPresetSafely(p);
+          applyPresetOnUserSelect(p);
           updateProviderNote();
           markConfigDirty();
           maybeSyncSuggestedProfileName();
@@ -8457,9 +10072,12 @@
       // --- 初始化 ---
       async function boot() {
         applyTheme(state.theme);
+        applyWideCanvasState(state.wideCanvas, false);
         applyRightDrawerState(state.rightCollapsed, false);
         syncDepthModeUI();
         syncExportSaveModeUI();
+        renderHelpGuideContent($("helpModalBody"));
+        renderHelpGuideContent($("settingsHelpGuideBody"));
         bindEvents();
         await migrateLegacyLocalStorageNotes();
         await Promise.all([refreshSystemInfo(), refreshModelProfiles(), refreshCatalog(), refreshNotes(), refreshSearchHistory(), loadHistory()]);

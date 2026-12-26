@@ -42,13 +42,15 @@ def export_markdown(payload: Dict[str, Any]) -> Tuple[str, bytes]:
     query = str(payload.get("query") or "").strip()
     answer = str(payload.get("answer") or "").strip()
     thinking = str(payload.get("thinking") or "").strip()
+    edited = bool(payload.get("edited", False))
     items = _normalize_items(payload)
     exported_at = time.strftime("%Y-%m-%d %H:%M:%S")
 
+    edit_tag = "  |  状态：已人工核对编辑" if edited else ""
     lines: List[str] = [
         f"# {title}",
         "",
-        f"> 导出时间：{exported_at}  |  导出类型：{kind}",
+        f"> 导出时间：{exported_at}  |  导出类型：{kind}{edit_tag}",
         "",
     ]
 
@@ -56,7 +58,8 @@ def export_markdown(payload: Dict[str, Any]) -> Tuple[str, bytes]:
         lines.extend([f"## 检索词 / 提问", "", query, ""])
 
     if answer:
-        lines.extend(["## AI 整理结果", "", answer, ""])
+        ans_heading = "## AI 整理结果（已人工核对编辑）" if edited else "## AI 整理结果"
+        lines.extend([ans_heading, "", answer, ""])
 
     if thinking:
         lines.extend(["<details>", "<summary>思考过程</summary>", "", thinking, "", "</details>", ""])
@@ -101,6 +104,7 @@ def export_html(payload: Dict[str, Any]) -> Tuple[str, bytes]:
     title = str(payload.get("title") or "星空本地知识大脑导出").strip()
     query = str(payload.get("query") or "").strip()
     answer = str(payload.get("answer") or "").strip()
+    edited = bool(payload.get("edited", False))
     items = _normalize_items(payload)
     exported_at = time.strftime("%Y-%m-%d %H:%M:%S")
 
@@ -113,8 +117,9 @@ def export_html(payload: Dict[str, Any]) -> Tuple[str, bytes]:
         )
     if answer:
         ans_html = esc(answer).replace("\n", "<br>")
+        ans_title = "AI 整理正文（已人工核对编辑）" if edited else "AI 整理正文"
         blocks.append(
-            f'<section class="card"><h2>AI 整理正文</h2><div class="answer-body">{ans_html}</div></section>'
+            f'<section class="card"><h2>{ans_title}</h2><div class="answer-body">{ans_html}</div></section>'
         )
 
     if items:
@@ -160,12 +165,12 @@ def export_html(payload: Dict[str, Any]) -> Tuple[str, bytes]:
 <title>{esc(title)}</title>
 <style>
   :root {{
-    --bg: #faf9f6;
+    --bg: #fbfbf9;
     --surface: #ffffff;
-    --border: #e5e2dc;
-    --ink: #1c1b19;
-    --muted: #65615a;
-    --accent: #2f5bea;
+    --border: #eae8e3;
+    --ink: #2f2e2b;
+    --muted: #6e6b64;
+    --accent: #2e64e5;
   }}
   * {{ box-sizing: border-box; }}
   body {{
@@ -284,11 +289,27 @@ TABLE_HEADERS = ["序号", "文件名 / 标题", "目录 / 标签", "位置 / �
 
 def export_csv(payload: Dict[str, Any]) -> Tuple[str, bytes]:
     title = str(payload.get("title") or "starsky_table").strip()
+    answer = str(payload.get("answer") or "").strip()
+    edited = bool(payload.get("edited", False))
+    items = _normalize_items(payload)
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(TABLE_HEADERS)
     for row in _build_table_rows(payload):
         writer.writerow(row)
+    # 当同时存在 AI 整理正文（含人工编辑）与引用列表时，追加正文行确保表格导出不丢人工修改内容
+    if items and answer:
+        writer.writerow(
+            [
+                "正文",
+                title,
+                "AI 整理正文（已人工核对编辑）" if edited else "AI 整理正文",
+                "",
+                answer,
+                "",
+                "",
+            ]
+        )
     # UTF-8 BOM 确保 Windows Excel 双击打开中文不乱码
     data = ("\ufeff" + buf.getvalue()).encode("utf-8")
     filename = f"{_safe_export_stem(title)}.csv"
@@ -297,6 +318,9 @@ def export_csv(payload: Dict[str, Any]) -> Tuple[str, bytes]:
 
 def export_xlsx(payload: Dict[str, Any]) -> Tuple[str, bytes]:
     title = str(payload.get("title") or "starsky_table").strip()
+    query = str(payload.get("query") or "").strip()
+    answer = str(payload.get("answer") or "").strip()
+    edited = bool(payload.get("edited", False))
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "导出结果"
@@ -325,6 +349,27 @@ def export_xlsx(payload: Dict[str, Any]) -> Tuple[str, bytes]:
             ws.cell(row=r_idx, column=c_idx).alignment = cell_align
 
     ws.freeze_panes = "A2"
+
+    # 若存在 AI 整理正文（含人工编辑版本），单独附带「AI整理正文」工作表，兼顾引用明细与编辑后正文完整保留
+    if answer and _normalize_items(payload):
+        ws_ans = wb.create_sheet("AI整理正文")
+        ws_ans.append(["字段", "内容"])
+        for col_idx in (1, 2):
+            c = ws_ans.cell(row=1, column=col_idx)
+            c.fill = header_fill
+            c.font = header_font
+            c.alignment = Alignment(vertical="center", horizontal="left")
+        ws_ans.append(["报告标题", title])
+        if query:
+            ws_ans.append(["原始提问", query])
+        ws_ans.append(["内容状态", "已人工核对编辑" if edited else "AI 生成"])
+        ws_ans.append(["正文内容", answer])
+        ws_ans.column_dimensions["A"].width = 16
+        ws_ans.column_dimensions["B"].width = 96
+        for r_idx in range(2, ws_ans.max_row + 1):
+            ws_ans.cell(row=r_idx, column=1).alignment = cell_align
+            ws_ans.cell(row=r_idx, column=2).alignment = cell_align
+        ws_ans.freeze_panes = "A2"
 
     bio = io.BytesIO()
     wb.save(bio)

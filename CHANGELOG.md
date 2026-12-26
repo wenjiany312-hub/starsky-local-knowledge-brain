@@ -1,5 +1,29 @@
 # 变更日志 (CHANGELOG)
 
+## [v0.4.0] - 2026-12-26
+
+全面推进 Notion 暖纸极简交互重构、内置新手帮助与诚实边界声明、国产模型官方预设自动填地址（新增小米 MiMo）、全屏沉浸报告沟通与人工核对编辑、可折叠引用出处与宽屏画布、安全本地备份回滚恢复，以及 100 / 1,000 / 10,000 篇多规模分层压测实测。
+
+### 核心升级
+- **Notion 暖纸视觉净化 + 宽屏铺满 + 可折叠引用 (`index.html` + `sanitizer.js`)**：
+  - 全站切换至 Notion 暖纸日间色板（`#FBFBF9` / `#FFFFFF` 画布、`#F7F6F3` 双侧暖石栏、`#EAE8E3` 细线边框、`#2F2E2B` 墨色与克制主题蓝）及柔和深色模式（`#191919` / `#202020`），统一全站细线 SVG 图标（`stroke-width="1.6"`）。
+  - 彻底移除左上角 2×2 统计大卡片、堆叠按钮墙与虚线上传框，改为单行「知识库」极简头（`+ 导入` 紧凑下拉整合选择文件夹/粘贴路径/常用区向导/上传单文件 + `增量扫描`）与仅在拖拽文件经过窗口时浮现的全窗玻璃态上传层；无非知识格式杂项时自动隐藏清理按钮。
+  - 右侧便签输入框默认折叠为单行 Notion/Keep 轻量快记条，点击或聚焦平滑展开标题/分类/色标/保存栏，保存或空闲自动收起。
+  - 新增顶栏「宽屏铺满 / 标准页宽」切换（`localStorage` 持久化），标准页宽提升至 `980px`，宽屏/专注模式与全屏报告工作台展开至 `min(1440px, 96%)`；AI 报告参考出处超过 3 条时默认折叠为单行披露栏（展开后置于 220px 限高滚动容器内），点击正文 `[n]` 脚标依然即刻预览原文。
+  - 修复 Markdown 冒号后紧跟数字加粗与偶发单边未闭合 `**` 边界（如 `广告前贡献：**12 元 / 单**`），杜绝正文露出原始星号。
+- **内置使用说明与新手引导 (`index.html`)**：顶栏新增 `?` 细线帮助弹窗，并在设置中心新增独立「使用说明」Tab，清晰说明定位、4 步上手流程、本地与云端数据边界、费用归属及诚实能力边界（暂未内置扫描版 PDF OCR；本地速度随设备硬件与文档体量波动）。
+- **国产模型预设官方地址自动填入 + 新增小米 MiMo (`model_adapter.py` + `index.html`)**：
+  - `cloud_cn` 全量补齐并校准官方 OpenAI 兼容地址：DeepSeek (`https://api.deepseek.com/v1`)、阿里云百炼 (`https://dashscope.aliyuncs.com/compatible-mode/v1`)、Kimi (`https://api.moonshot.cn/v1`)、智谱 BigModel (`https://open.bigmodel.cn/api/paas/v4`)、MiniMax 开放平台 (`https://api.minimaxi.com/v1`, `MiniMax-M4`)、**小米 MiMo** (`https://api.xiaomimimo.com/v1`, `mimo-v2.6-flash`，附 Token Plan `https://token-plan-cn.xiaomimimo.com/v1` 提示)、硅基流动 (`https://api.siliconflow.cn/v1`) 与自定义国产接口。
+  - 修复选择官方预设后残留 `localhost:53872/v1` 的顽疾：选中任意具名官方预设立即自动填入官方地址与建议模型，并展示「已自动填入官方接口地址，直接粘贴 API Key 即可」确认提示；重载已保存通道或自定义预设时保留原地址；新增云端外发与计费说明。
+- **全屏沉浸报告 + 人工核对编辑 + 底部交互追问 (`index.html` + `exporter.py`)**：
+  - 每张 AI 报告卡片右上角新增「全屏沟通与编辑」与「核对/编辑」快捷按钮；全屏工作台整合预览/编辑切换、保存修改（写回实时会话并持久化历史）、MD/HTML/PDF打印/PNG/表格快捷导出、贴入便签、复制与底部固定多轮追问 Dock。
+  - 全部导出格式（MD / HTML / PDF / PNG / CSV / XLSX，其中 XLSX 自动附带「AI整理正文」工作表）均严格采用人工编辑后的最新正文，并完整保留全部源文件与页码出处。
+- **安全本地备份与回滚保护恢复 (`backup_restore.py` + `web_app.py` + `index.html`)**：
+  - 使用标准库 `sqlite3` 在线备份 API 打包 `index.sqlite` / `workspace.db` / `documents.json` / `chat_history.json` 与 `manifest.json`，**默认 `include_config=False` 排除 `config.ini` 零密钥泄露**（显式开启时附安全警告）。
+  - 恢复前强制校验 Zip-Slip / 绝对路径 / 符号链接 / 白名单文件与 SQLite `PRAGMA quick_check`，自动保存 `pre_restore_rollback_<timestamp>.zip` 回滚快照后原子替换并热重载检索引擎；新增 `/api/backup/create`、`/api/backup/list`、`/api/backup/restore` 与设置中心「知识源与系统」UI 入口。
+- **多规模分层压测实测 (`scripts/benchmark_scale.py` + `README.md`)**：
+  - 扩展支持 `--tiers 100,1000,10000 --runs 3` 独立子进程分层压测与 Recall@5 准确度统计；Apple M4 24GB 实测 100 / 1,000 / 10,000 篇冷建库 `0.272s / 0.655s / 6.506s`，增量 `4.0ms / 17.0ms / 147.0ms`，本地 FTS5 直搜 P50 `1.078 / 2.554 / 4.541 ms`（P95 `2.106 / 4.702 / 9.275 ms`），峰值 RSS `107.45 / 158.03 / 305.62 MB`，SQLite 索引 `0.469 / 3.883 / 37.750 MB`（严格独立于 AI 推理与云端网络延迟）。
+
 ## [v0.3.0] - 2026-12-26
 
 面向百万切片级真机规模与深度知识生产场景，完成检索十倍提速、搜索结果全选联动、本机自由路径导出、AI 深度扩散与中文排版修复、以及真正的多轮连续追问闭环。
