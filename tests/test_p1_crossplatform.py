@@ -377,10 +377,39 @@ def test_macos_install_and_uninstall_scripts_in_sandbox(tmp_path):
 
 
 def test_windows_scripts_and_install_docs_static_checks():
-    win_inst = (REPO_ROOT / "install-windows.cmd").read_text(encoding="utf-8")
-    win_uninst = (REPO_ROOT / "uninstall-windows.cmd").read_text(encoding="utf-8")
-    win_ps1 = (REPO_ROOT / "scripts" / "create_windows_shortcut.ps1").read_text(encoding="utf-8")
+    inst_bytes = (REPO_ROOT / "install-windows.cmd").read_bytes()
+    uninst_bytes = (REPO_ROOT / "uninstall-windows.cmd").read_bytes()
+    ps1_bytes = (REPO_ROOT / "scripts" / "create_windows_shortcut.ps1").read_bytes()
+
+    # Windows cmd.exe 在 chcp 65001 下要求 CRLF；PowerShell 5.1 含中文脚本要求 UTF-8 BOM
+    assert b"\r\n" in inst_bytes and b"\n" not in inst_bytes.replace(b"\r\n", b"")
+    assert b"\r\n" in uninst_bytes and b"\n" not in uninst_bytes.replace(b"\r\n", b"")
+    assert ps1_bytes.startswith(b"\xef\xbb\xbf")
+
+    win_inst = inst_bytes.decode("utf-8")
+    win_uninst = uninst_bytes.decode("utf-8")
+    win_ps1 = ps1_bytes.decode("utf-8-sig")
     doc_md = (REPO_ROOT / "docs" / "INSTALL_WIN_MAC.md").read_text(encoding="utf-8")
+
+    # 校验 .cmd 的 if/for 括号块内部不存在未转义的 ASCII ')'（防止 cmd.exe 报 "... was unexpected at this time."）
+    for name, content in (("install-windows.cmd", win_inst), ("uninstall-windows.cmd", win_uninst)):
+        depth = 0
+        for lineno, raw_line in enumerate(content.splitlines(), 1):
+            line = raw_line.strip()
+            if not line or line.upper().startswith("REM ") or line.startswith("::"):
+                continue
+            if line == ")" or line.startswith(") else (") or line.startswith(") ELSE ("):
+                depth = max(0, depth - 1)
+                if line.endswith("("):
+                    depth += 1
+                continue
+            if line.endswith("("):
+                depth += 1
+                continue
+            if depth > 0:
+                cleaned = line.replace("^)", "")
+                assert ")" not in cleaned, f"{name}:{lineno} has unescaped ')' inside cmd block: {line}"
+        assert depth == 0, f"{name} has unbalanced cmd parentheses (depth={depth})"
 
     assert "uv" in win_inst and "create_windows_shortcut.ps1" in win_inst
     assert "pythonw.exe" in win_ps1 and "launcher_service.py" in win_ps1 and "brain.ico" in win_ps1

@@ -45,10 +45,10 @@ if "!AUTO_YES!"=="0" (
     )
 )
 
-REM 1. 尝试优雅结束 runtime.json 记录的运行实例
-if exist "%DATA_DIR%\runtime.json" (
-    powershell -NoProfile -Command "$f='%DATA_DIR%\runtime.json'; if (Test-Path $f) { try { $j = Get-Content $f -Raw | ConvertFrom-Json; if ($j.pid) { Stop-Process -Id $j.pid -ErrorAction SilentlyContinue } } catch {}; Remove-Item $f -Force -ErrorAction SilentlyContinue }"
-)
+REM 1. 尝试优雅结束 runtime.json 记录的运行实例（避免在 if 括号块内嵌套 PowerShell 括号）
+if not exist "%DATA_DIR%\runtime.json" goto skip_stop_runtime
+powershell -NoProfile -Command "$f='%DATA_DIR%\runtime.json'; if (Test-Path $f) { try { $j = Get-Content $f -Raw | ConvertFrom-Json; if ($j.pid) { Stop-Process -Id $j.pid -ErrorAction SilentlyContinue } } catch {}; Remove-Item $f -Force -ErrorAction SilentlyContinue }"
+:skip_stop_runtime
 
 REM 2. 移除桌面与开始菜单快捷方式
 if exist "%DESKTOP_LNK%" (

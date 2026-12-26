@@ -29,6 +29,9 @@ if not defined UV_CMD (
     if exist "%USERPROFILE%\.local\bin\uv.exe" set "UV_CMD=%USERPROFILE%\.local\bin\uv.exe"
 )
 if not defined UV_CMD (
+    if exist "%LOCALAPPDATA%\uv\uv.exe" set "UV_CMD=%LOCALAPPDATA%\uv\uv.exe"
+)
+if not defined UV_CMD (
     if exist "%USERPROFILE%\.cargo\bin\uv.exe" set "UV_CMD=%USERPROFILE%\.cargo\bin\uv.exe"
 )
 
@@ -36,6 +39,9 @@ if not defined UV_CMD (
     echo [1/4] 未检测到 uv，正在尝试自动安装 uv...
     powershell -NoProfile -ExecutionPolicy Bypass -Command "try { irm https://astral.sh/uv/install.ps1 | iex } catch { exit 1 }"
     if exist "%USERPROFILE%\.local\bin\uv.exe" set "UV_CMD=%USERPROFILE%\.local\bin\uv.exe"
+    if not defined UV_CMD (
+        if exist "%LOCALAPPDATA%\uv\uv.exe" set "UV_CMD=%LOCALAPPDATA%\uv\uv.exe"
+    )
     if not defined UV_CMD (
         for /f "delims=" %%i in ('where uv 2^>nul') do (
             if not defined UV_CMD set "UV_CMD=%%i"
@@ -45,7 +51,7 @@ if not defined UV_CMD (
 
 if defined UV_CMD (
     echo [1/4] 已定位 uv: !UV_CMD!
-    echo [2/4] 正在通过 uv 准备 Python 3.12 与隔离环境 (.venv)...
+    echo [2/4] 正在通过 uv 准备 Python 3.12 与隔离环境（.venv）...
     "!UV_CMD!" python install 3.12 >nul 2>nul
     if exist "%~dp0uv.lock" (
         "!UV_CMD!" sync --frozen --python 3.12
@@ -118,10 +124,11 @@ if not exist "%~dp0assets\brain.ico" (
     "!VENV_PY!" "%~dp0scripts\build_icons.py" --sync-root-ico
 )
 
-set "PS_ARGS=-ProjectDir ""%~dp0."""
-if "!NO_STARTMENU!"=="1" set "PS_ARGS=!PS_ARGS! -NoStartMenu"
-
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\create_windows_shortcut.ps1" !PS_ARGS!
+if "!NO_STARTMENU!"=="1" (
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\create_windows_shortcut.ps1" -ProjectDir "%~dp0." -NoStartMenu
+) else (
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\create_windows_shortcut.ps1" -ProjectDir "%~dp0."
+)
 if !errorlevel! neq 0 (
     echo [警告] 快捷方式创建失败，你仍可手动运行 .venv\Scripts\pythonw.exe launcher_service.py 启动。
 )
