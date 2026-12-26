@@ -1,28 +1,49 @@
-"""星空本地知识大脑 · 跨平台启动器（统一读取配置端口与用户数据目录）。"""
+"""星空本地知识大脑 · 跨平台桌面启动器（macOS / Windows）。
+
+核心能力：
+- 数据与程序目录彻底分离（经由 app_paths.py）。
+- 单实例复用：通过数据目录 runtime.json 探测已有健康实例（GET /api/system_info == 200），直接唤起窗口不重复启进程。
+- 端口自动顺延：默认端口被其他程序占用时自动顺延至下一个空闲端口（port..port+99）并记录到 runtime.json。
+- 独立桌面窗口唤起：优先以 --app=URL 拉起 Chrome / Edge，失败回落系统默认浏览器；支持 --no-browser / STARSKY_NO_GUI=1。
+- 原生错误弹窗 + 日志打开，以及 SIGINT / SIGTERM / /api/shutdown 优雅退出与 runtime.json 零残留清理。
+"""
 from __future__ import annotations
 
+import argparse
+import atexit
+import json
 import os
 import platform
+import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import traceback
 import webbrowser
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+import httpx
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
 import config_io
-from app_paths import ensure_config_exists, get_log_file
+from app_paths import ensure_config_exists, get_log_file, get_runtime_file
 
 # 修复在 Windows pythonw 下 stdout/stderr 为 None 导致第三方库写入崩溃的问题
 if sys.stdout is None:
     sys.stdout = open(os.devnull, "w")
 if sys.stderr is None:
     sys.stderr = open(os.devnull, "w")
+
+
+def is_no_gui() -> bool:
+    return (os.environ.get("STARSKY_NO_GUI") or "").strip().lower() in {"1", "true", "yes"}
 
 
 def log(msg: str) -> None:
@@ -35,36 +56,178 @@ def log(msg: str) -> None:
         pass
 
 
-def get_port() -> int:
+def get_configured_port() -> int:
     cfg = config_io.load_config(ensure_config_exists())
     return cfg.getint("SYSTEM", "port", fallback=8000)
 
 
-def is_port_open(port: int) -> bool:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.settimeout(0.5)
-        return s.connect_ex(("127.0.0.1", port)) == 0
-
-
-def create_desktop_shortcut() -> None:
-    ps1_script = os.path.join(BASE_DIR, "create_shortcut.ps1")
-    if platform.system() == "Windows" and os.path.exists(ps1_script):
-        try:
-            res = subprocess.run(
-                ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ps1_script],
-                capture_output=True,
-                text=True,
-            )
-            if res.returncode == 0:
-                print("[OK] 桌面快捷方式已成功创建。")
-        except Exception:
-            pass
-
-
-def launch_browser(port: int) -> None:
-    url = f"http://127.0.0.1:{port}"
-    log(f"launch_browser invoked for {url}")
+def is_pid_alive(pid: int) -> bool:
+    if not isinstance(pid, int) or pid <= 0:
+        return False
     if platform.system() == "Windows":
+        try:
+            import ctypes
+
+            SYNCHRONIZE = 0x00100000
+            PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+            handle = ctypes.windll.kernel32.OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+            if not handle:
+                return False
+            try:
+                exit_code = ctypes.c_ulong()
+                if ctypes.windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
+                    return exit_code.value == 259  # STILL_ACTIVE
+                return True
+            finally:
+                ctypes.windll.kernel32.CloseHandle(handle)
+        except Exception:
+            return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
+def is_port_in_use(port: int, host: str = "127.0.0.1") -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(0.3)
+        if s.connect_ex((host, port)) == 0:
+            return True
+    # 再尝试短绑定校验（防止仅监听其他 backlog 或 TIME_WAIT 边界）
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        try:
+            s.bind((host, port))
+            return False
+        except OSError:
+            return True
+
+
+def pick_available_port(preferred_port: int, max_span: int = 100, host: str = "127.0.0.1") -> int:
+    """从 preferred_port 起挑选空闲端口，若被占用则自动顺延。"""
+    start = max(1024, min(int(preferred_port), 65000))
+    for p in range(start, min(start + max_span, 65535)):
+        if not is_port_in_use(p, host=host):
+            return p
+    raise RuntimeError(f"端口 {start}..{start + max_span - 1} 均被占用，无法启动本地服务。")
+
+
+def probe_healthy_instance(url: str, timeout: float = 1.5) -> bool:
+    """检查目标 URL 是否为健康的星空本地知识大脑实例（GET /api/system_info 返回 200）。"""
+    check_url = url.rstrip("/") + "/api/system_info"
+    try:
+        with httpx.Client(trust_env=False, timeout=timeout) as client:
+            resp = client.get(check_url)
+            if resp.status_code == 200:
+                data = resp.json()
+                return isinstance(data, dict) and "ai_model" in data and "boundary" in data
+    except Exception:
+        return False
+    return False
+
+
+def read_runtime_info(runtime_path: Optional[Path] = None) -> Optional[Dict[str, Any]]:
+    rp = runtime_path if runtime_path is not None else get_runtime_file()
+    if not rp.exists():
+        return None
+    try:
+        data = json.loads(rp.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except Exception:
+        return None
+
+
+def write_runtime_info(pid: int, port: int, url: str, runtime_path: Optional[Path] = None) -> Path:
+    rp = runtime_path if runtime_path is not None else get_runtime_file()
+    rp.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "pid": int(pid),
+        "port": int(port),
+        "url": url,
+        "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "started_ts": round(time.time(), 3),
+    }
+    fd, tmp_path = tempfile.mkstemp(prefix=".runtime_", suffix=".json", dir=str(rp.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+        os.replace(tmp_path, rp)
+    except Exception:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+    return rp
+
+
+def cleanup_runtime_info(expected_pid: Optional[int] = None, runtime_path: Optional[Path] = None) -> bool:
+    """安全清理 runtime.json；若指定 expected_pid，仅在记录 PID 匹配时删除。"""
+    rp = runtime_path if runtime_path is not None else get_runtime_file()
+    if not rp.exists():
+        return False
+    if expected_pid is not None:
+        info = read_runtime_info(rp)
+        if info and info.get("pid") is not None and int(info["pid"]) != int(expected_pid):
+            return False
+    try:
+        rp.unlink(missing_ok=True)
+        return True
+    except OSError:
+        return False
+
+
+def find_existing_healthy_instance(runtime_path: Optional[Path] = None) -> Optional[Dict[str, Any]]:
+    """检查 runtime.json 中记录的实例是否仍存活且健康；若为陈旧残留则顺手清理。"""
+    rp = runtime_path if runtime_path is not None else get_runtime_file()
+    info = read_runtime_info(rp)
+    if not info:
+        return None
+    pid = int(info.get("pid") or 0)
+    url = str(info.get("url") or "").strip()
+    if pid > 0 and url and is_pid_alive(pid) and probe_healthy_instance(url):
+        return info
+    # 清理陈旧的 runtime.json
+    cleanup_runtime_info(expected_pid=pid if pid > 0 else None, runtime_path=rp)
+    return None
+
+
+def launch_browser(url: str) -> str:
+    """优先以独立桌面 App 窗口 (--app=URL) 唤起 Chrome / Edge，失败回落系统默认浏览器。"""
+    if is_no_gui():
+        log(f"STARSKY_NO_GUI=1, skipping browser launch for {url}")
+        return "skipped"
+
+    sys_name = platform.system()
+    log(f"launch_browser invoked for {url} on {sys_name}")
+
+    if sys_name == "Darwin":
+        for app_name in ("Google Chrome", "Microsoft Edge"):
+            if Path(f"/Applications/{app_name}.app").exists():
+                try:
+                    res = subprocess.run(
+                        ["open", "-na", app_name, "--args", f"--app={url}"],
+                        capture_output=True,
+                        text=True,
+                        timeout=10,
+                    )
+                    if res.returncode == 0:
+                        log(f"Launched {app_name} app window: {url}")
+                        return f"mac_{app_name.lower().replace(' ', '_')}_app"
+                except Exception as e:
+                    log(f"Failed launching {app_name}: {e}")
+        try:
+            subprocess.Popen(["open", url])
+            return "mac_default_open"
+        except Exception:
+            webbrowser.open(url)
+            return "webbrowser"
+
+    if sys_name == "Windows":
         browser_paths = [
             r"C:\Program Files\Google\Chrome\Application\chrome.exe",
             r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
@@ -75,69 +238,178 @@ def launch_browser(port: int) -> None:
         for p in browser_paths:
             if os.path.exists(p):
                 try:
-                    subprocess.Popen([p, "--new-window", url])
-                    return
+                    subprocess.Popen([p, f"--app={url}"])
+                    log(f"Launched Windows app window via {p}")
+                    return "win_app_window"
                 except Exception:
                     pass
+        try:
+            os.startfile(url)  # type: ignore[attr-defined]
+            return "win_startfile"
+        except Exception:
+            webbrowser.open(url)
+            return "webbrowser"
+
     webbrowser.open(url)
+    return "webbrowser"
 
 
-def open_browser_when_ready(port: int) -> None:
-    for _ in range(50):
-        time.sleep(0.3)
-        if is_port_open(port):
-            log(f"Port {port} opened, launching browser...")
-            launch_browser(port)
+def open_browser_when_ready(url: str) -> None:
+    for _ in range(60):
+        time.sleep(0.25)
+        if probe_healthy_instance(url, timeout=0.8):
+            log(f"Service ready at {url}, opening window...")
+            launch_browser(url)
             return
-    log(f"Port {port} did not open in time, skip auto browser")
+    log(f"Service at {url} did not become ready in time, skip auto browser")
 
 
 def notify_failure(detail: str) -> None:
+    log_file = get_log_file()
     hint = (
         "星空知识大脑启动失败。\n\n"
-        f"请查看日志文件：{get_log_file()}\n"
-        "常见原因：依赖未安装完整或端口已被占用。\n\n"
-        f"{detail[:700]}"
+        f"请查看日志：{log_file}\n"
+        "常见原因：依赖尚未安装完整，或环境异常。\n\n"
+        f"{detail[:600]}"
     )
-    if platform.system() == "Windows":
+    if is_no_gui():
+        print(hint, file=sys.stderr)
+        return
+
+    sys_name = platform.system()
+    if sys_name == "Darwin":
+        safe_msg = hint.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+        try:
+            subprocess.run(
+                [
+                    "osascript",
+                    "-e",
+                    f'display dialog "{safe_msg}" with title "星空本地知识大脑启动失败" buttons {{"查看日志"}} default button 1 with icon stop',
+                ],
+                timeout=30,
+                check=False,
+            )
+            if log_file.exists():
+                subprocess.Popen(["open", str(log_file)])
+        except Exception:
+            print(hint, file=sys.stderr)
+    elif sys_name == "Windows":
         try:
             import ctypes
 
             ctypes.windll.user32.MessageBoxW(None, hint, "星空知识大脑启动失败", 0x10)
         except Exception:
             pass
+        try:
+            if log_file.exists():
+                os.startfile(str(log_file))  # type: ignore[attr-defined]
+        except Exception:
+            pass
     else:
         print(hint, file=sys.stderr)
 
 
-def main() -> None:
+def create_desktop_shortcut() -> None:
+    ps1_script = Path(BASE_DIR) / "scripts" / "create_windows_shortcut.ps1"
+    if not ps1_script.exists():
+        ps1_script = Path(BASE_DIR) / "create_shortcut.ps1"
+    if platform.system() == "Windows" and ps1_script.exists():
+        res = subprocess.run(
+            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ps1_script)],
+            capture_output=True,
+            text=True,
+        )
+        if res.returncode == 0:
+            print("[OK] Windows 桌面快捷方式已创建。")
+        else:
+            print("[WARN] 快捷方式创建失败：", res.stderr)
+
+
+def parse_args(argv=None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="星空本地知识大脑跨平台启动器")
+    parser.add_argument("--no-browser", action="store_true", help="仅启动服务，不自动唤起浏览器窗口")
+    parser.add_argument("--port", type=int, default=None, help="优先监听端口（默认读取 config.ini）")
+    parser.add_argument("--data-dir", type=str, default=None, help="覆盖用户数据目录（等同设置 STARSKY_DATA_DIR）")
+    parser.add_argument("--check-ready", action="store_true", help="检查是否已有健康服务在运行（退出码 0/1）")
+    parser.add_argument("--create-shortcut", action="store_true", help="仅在 Windows 上创建桌面快捷方式")
+    return parser.parse_args(argv)
+
+
+def main(argv=None) -> int:
+    args = parse_args(argv)
+    if args.data_dir:
+        os.environ["STARSKY_DATA_DIR"] = os.path.abspath(os.path.expanduser(args.data_dir))
+    if args.no_browser:
+        os.environ["STARSKY_NO_GUI"] = "1"
+
     log("launcher_service.py main() started")
-    if "--create-shortcut" in sys.argv:
+
+    if args.create_shortcut:
         create_desktop_shortcut()
-        return
-    if "--check-ready" in sys.argv:
-        sys.exit(0 if is_port_open(get_port()) else 1)
+        return 0
 
-    port = get_port()
-    log(f"Port configured: {port}")
+    if args.check_ready:
+        existing = find_existing_healthy_instance()
+        if existing:
+            return 0
+        port = args.port or get_configured_port()
+        return 0 if probe_healthy_instance(f"http://127.0.0.1:{port}", timeout=0.8) else 1
 
-    if is_port_open(port):
-        log(f"Port {port} already open, opening browser directly")
-        launch_browser(port)
-        return
+    # 1. 单实例复用检查
+    existing = find_existing_healthy_instance()
+    if existing:
+        url = str(existing["url"])
+        log(f"Reusing existing healthy instance at {url} (PID {existing.get('pid')})")
+        if not args.no_browser:
+            launch_browser(url)
+        return 0
 
-    threading.Thread(target=open_browser_when_ready, args=(port,), daemon=True).start()
+    # 2. 端口探测与自动顺延
+    preferred = args.port if args.port is not None else get_configured_port()
+    port = pick_available_port(preferred)
+    url = f"http://127.0.0.1:{port}"
+    my_pid = os.getpid()
+    write_runtime_info(my_pid, port, url)
+    log(f"Assigned port {port} (preferred {preferred}), PID={my_pid}, runtime.json written")
+
+    def _cleanup(*_args):
+        cleanup_runtime_info(expected_pid=my_pid)
+
+    atexit.register(_cleanup)
+
+    def _signal_handler(signum, _frame):
+        log(f"Received signal {signum}, cleaning up runtime.json...")
+        cleanup_runtime_info(expected_pid=my_pid)
+        raise SystemExit(0)
+
+    for sig_name in ("SIGINT", "SIGTERM"):
+        sig = getattr(signal, sig_name, None)
+        if sig is not None:
+            try:
+                signal.signal(sig, _signal_handler)
+            except Exception:
+                pass
+
+    if not args.no_browser and not is_no_gui():
+        threading.Thread(target=open_browser_when_ready, args=(url,), daemon=True).start()
 
     from web_app import app
     import uvicorn
 
-    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+    try:
+        uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+    finally:
+        cleanup_runtime_info(expected_pid=my_pid)
+    return 0
 
 
 if __name__ == "__main__":
     try:
-        main()
+        raise SystemExit(main())
+    except SystemExit:
+        raise
     except Exception:
         tb = traceback.format_exc()
         log(f"CRASH: {tb}")
         notify_failure(tb)
+        raise SystemExit(1)

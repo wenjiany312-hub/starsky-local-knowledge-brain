@@ -20,6 +20,7 @@
 | `numpy` | `2.5.5` | BSD-3-Clause (含 0BSD / MIT / Zlib / CC0-1.0) | 向量矩阵运算与原子持久化 |
 | `fastembed` | `0.10.0` | Apache-2.0 | 可选本地离线语义向量推理引擎 |
 | `onnxruntime` | `1.32.0` | MIT | 本地 ONNX CPU 向量模型推理运行时 |
+| `pillow` | `13.0.0` | MIT-CMU | 跨平台高清图标源图与 Windows 多尺寸 `.ico` 生成 |
 
 ## 2. 前端内置本地组件（零外网 CDN）
 

@@ -713,12 +713,18 @@ async def export_table_api(req: Request):
 
 @app.post("/api/shutdown")
 def shutdown_api():
-    """优雅退出本机服务。"""
+    """优雅退出本机服务并清理 runtime.json。"""
     if os.environ.get("STARSKY_DISABLE_SHUTDOWN") == "1":
         return {"status": "ok", "message": "测试模式下已模拟停止服务"}
 
     def _delayed_stop():
-        time.sleep(0.25)
+        time.sleep(0.2)
+        try:
+            import launcher_service
+
+            launcher_service.cleanup_runtime_info(expected_pid=os.getpid())
+        except Exception:
+            pass
         try:
             os.kill(os.getpid(), signal.SIGTERM)
         except Exception:
