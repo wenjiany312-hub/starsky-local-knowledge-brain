@@ -10000,7 +10000,7 @@
         try {
           const info = await apiJson("/api/update/info");
           state.updateInfo = info;
-          $("updCurrentVersion").textContent = "v" + (info.app_version || "0.7.1");
+          $("updCurrentVersion").textContent = "v" + (info.app_version || "0.7.2");
           $("updCurrentCommit").textContent = info.git_available
             ? ((info.branch || "HEAD") + " @ " + (info.commit || "-"))
             : "非 Git 安装包";

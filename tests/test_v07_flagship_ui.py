@@ -17,12 +17,12 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_v070_version_consistency_across_repo():
-    assert updater.APP_VERSION == "0.7.1"
-    assert mcp_server.SERVER_VERSION == "0.7.1"
+    assert updater.APP_VERSION == "0.7.2"
+    assert mcp_server.SERVER_VERSION == "0.7.2"
     pyproject_text = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert 'version = "0.7.1"' in pyproject_text
+    assert 'version = "0.7.2"' in pyproject_text
     changelog_text = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert "## [v0.7.1]" in changelog_text
+    assert "## [v0.7.2]" in changelog_text
 
 
 def test_v070_obsidian_dual_theme_tokens_and_architecture():

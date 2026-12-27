@@ -17,7 +17,8 @@ TARGETS = {
     "31e116eb08d7ebcfaee3d0707e61f8f2e0582267",  # v0.6.2
     "9f506c6e8097420afa20d319c710e793e8ea7fd0",  # v0.6.2
     "28a15e5a2ba32b65c6e2ac7e2f1b33d86a08079c",  # v0.7.0
-    "@PATCH_SHA@",                                # v0.7.1
+    "fced8dbafea5310782889d767c86378569f89df8",  # v0.7.1
+    "@PATCH_SHA@",                                # v0.7.2
 }
 ORIGINS = {prefix + "wenjiany312-hub/starsky-local-knowledge-brain" + suffix
            for prefix in ("https://github.com/", "git@github.com:", "ssh://git@github.com/")
