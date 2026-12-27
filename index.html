@@ -255,12 +255,12 @@
     .workspace.wide-canvas .results-list,
     .workspace.wide-canvas .welcome-card,
     .workspace.wide-canvas .ai-feed-inner,
-    .workspace.wide-canvas .ai-composer,
+    .workspace.wide-canvas .ai-composer-inner,
     .workspace.focus-mode .search-box-wrap,
     .workspace.focus-mode .results-list,
     .workspace.focus-mode .welcome-card,
     .workspace.focus-mode .ai-feed-inner,
-    .workspace.focus-mode .ai-composer {
+    .workspace.focus-mode .ai-composer-inner {
       max-width: min(1440px, 96%);
     }
     .workspace.wide-canvas .search-header,
@@ -1977,15 +1977,20 @@
       border-top: 1px solid var(--border);
       background: var(--bg-canvas);
     }
-    .ai-composer {
+    .ai-composer-inner {
+      width: 100%;
       max-width: 980px;
       margin: 0 auto;
+      transition: max-width 0.18s ease;
+    }
+    .ai-composer {
+      width: 100%;
       background: var(--bg-surface);
       border: 1px solid var(--border-strong);
       border-radius: 12px;
       padding: 10px 12px;
       box-shadow: var(--shadow-sm);
-      transition: max-width 0.18s ease, border-color 0.15s, box-shadow 0.15s;
+      transition: border-color 0.15s, box-shadow 0.15s;
     }
     .ai-composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
     .ai-context-bar {
@@ -4356,12 +4361,14 @@
         </div>
 
         <div class="ai-composer-wrap">
-          <div id="sendBoundary"></div>
-          <div class="ai-composer">
-            <div class="ai-context-bar" id="aiSelectedContextBar" style="display:none"></div>
-            <div class="ai-input-row">
-              <textarea class="ai-textarea" id="aiPromptInput" rows="2" placeholder="输入整理需求（Enter 发送，Shift+Enter 换行）..."></textarea>
-              <button type="button" class="btn btn-primary" id="btnSendAi">发送</button>
+          <div class="ai-composer-inner">
+            <div id="sendBoundary"></div>
+            <div class="ai-composer">
+              <div class="ai-context-bar" id="aiSelectedContextBar" style="display:none"></div>
+              <div class="ai-input-row">
+                <textarea class="ai-textarea" id="aiPromptInput" rows="2" placeholder="输入整理需求（Enter 发送，Shift+Enter 换行）..."></textarea>
+                <button type="button" class="btn btn-primary" id="btnSendAi">发送</button>
+              </div>
             </div>
           </div>
         </div>
