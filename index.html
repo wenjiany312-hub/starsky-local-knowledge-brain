@@ -4235,7 +4235,7 @@
           <div class="search-box-wrap">
             <div class="search-input-bar">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="color:var(--ink-muted);flex-shrink:0"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              <input type="text" class="search-input" id="localSearchInput" placeholder="输入中文关键词、表格指标、文件名或段落线索，纯本地离线直搜（无需 API Key）...">
+              <input type="text" class="search-input" id="localSearchInput" placeholder="输入中文关键词、表格指标、文件名或段落线索，纯本地离线直搜（无需 API Key）..." autocomplete="off">
               <button type="button" class="icon-btn" id="btnClearSearch" title="清空" style="display:none">
                 <svg class="ui-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
@@ -4394,8 +4394,8 @@
           </div>
           <div class="note-composer-expanded" id="noteComposerExpanded">
             <div style="display:flex;gap:6px">
-              <input type="text" class="field-input" id="noteTitleInput" placeholder="便签标题（可选）" style="flex:1">
-              <input type="text" class="field-input" id="noteCategoryInput" list="noteCategoryOptions" placeholder="分类（默认）" style="width:104px">
+              <input type="text" class="field-input" id="noteTitleInput" placeholder="便签标题（可选）" autocomplete="off" style="flex:1">
+              <input type="text" class="field-input" id="noteCategoryInput" list="noteCategoryOptions" placeholder="分类（默认）" autocomplete="off" style="width:104px">
               <datalist id="noteCategoryOptions">
                 <option value="默认"></option>
                 <option value="运营思路"></option>
@@ -4404,7 +4404,7 @@
               </datalist>
             </div>
             <textarea class="field-textarea" id="noteContentInput" rows="3" placeholder="记录结论、待办或灵感（持久化到本地 SQLite）..."></textarea>
-            <input type="text" class="field-input" id="noteTagsInput" placeholder="标签，逗号分隔（如：复盘, 指标）">
+            <input type="text" class="field-input" id="noteTagsInput" placeholder="标签，逗号分隔（如：复盘, 指标）" autocomplete="off">
             <div class="note-composer-foot">
               <div class="color-dots" id="noteColorDots">
                 <button type="button" class="color-dot amber active" data-color="amber" title="暖琥珀"></button>
@@ -4421,7 +4421,7 @@
         </div>
 
         <div class="note-search-row">
-          <input type="text" class="field-input" id="noteSearchInput" placeholder="搜索便签标题、正文或标签...">
+          <input type="search" class="field-input" id="noteSearchInput" placeholder="搜索便签标题、正文或标签..." autocomplete="off" spellcheck="false">
         </div>
 
         <div class="note-filter-bar">
@@ -4461,7 +4461,7 @@
         <div class="history-toolbar">
           <select class="field-select" id="historyType" aria-label="记录类型"><option value="search">本地搜索历史</option><option value="ai">旧版 AI 提问记录</option></select>
           <input type="date" class="field-input" id="historyDay" aria-label="按搜索日期筛选">
-          <input type="text" class="field-input" id="historySearchInput" placeholder="筛选历史检索词或分类...">
+          <input type="search" class="field-input" id="historySearchInput" placeholder="筛选历史检索词或分类..." autocomplete="off" spellcheck="false">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">
             <div class="tag-pills" id="historyStarFilterPills">
               <button type="button" class="tag-pill active" data-starred="">全部</button>
@@ -4578,7 +4578,7 @@
             <div style="display:grid;grid-template-columns:1.15fr 1fr;gap:10px">
               <div class="form-group">
                 <label class="form-label" for="cfgApiBase">接口地址 (API Base URL)</label>
-                <input type="text" class="field-input" id="cfgApiBase" placeholder="https://api.deepseek.com/v1">
+                <input type="text" class="field-input" id="cfgApiBase" placeholder="https://api.deepseek.com/v1" autocomplete="off" spellcheck="false">
               </div>
               <div class="form-group">
                 <label class="form-label" for="cfgApiKey" style="gap:8px">
@@ -4586,7 +4586,7 @@
                   <span class="form-hint" id="cfgKeyHint" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right">本地可留空</span>
                 </label>
                 <div style="display:flex;gap:6px">
-                  <input type="password" class="field-input" id="cfgApiKey" placeholder="留空表示保持原有密钥">
+                  <input type="password" class="field-input" id="cfgApiKey" placeholder="留空表示保持原有密钥" autocomplete="new-password">
                   <button type="button" class="btn btn-sm" id="btnToggleKeyVis">显示</button>
                 </div>
               </div>
@@ -4632,7 +4632,7 @@
                 <span class="form-hint">可手输任意模型名，或在下方点击「设为当前」</span>
               </label>
               <div class="model-input-row">
-                <input type="text" class="field-input" id="cfgModelName" placeholder="如 deepseek-chat / mimo-v2.6-flash / qwen2.5:7b">
+                <input type="text" class="field-input" id="cfgModelName" placeholder="如 deepseek-chat / mimo-v2.6-flash / qwen2.5:7b" autocomplete="off">
                 <button type="button" class="btn btn-sm btn-fetch-models" id="btnFetchModelList">仅拉列表</button>
               </div>
             </div>
@@ -4660,7 +4660,7 @@
                 <span class="model-picker-status" id="modelPickerStatus"></span>
                 <button type="button" class="link-btn" id="btnCloseModelPicker">收起</button>
               </div>
-              <input type="text" class="field-input model-picker-filter" id="modelPickerFilter" placeholder="搜索 400+ 模型（如 deepseek / mimo / claude / gemini / qwen）...">
+              <input type="text" class="field-input model-picker-filter" id="modelPickerFilter" placeholder="搜索 400+ 模型（如 deepseek / mimo / claude / gemini / qwen）..." autocomplete="off">
               <div class="series-pills" id="modelSeriesPills"></div>
               <div class="model-picker-list" id="modelPickerList" role="listbox" aria-label="可用模型列表"></div>
             </div>
@@ -4681,7 +4681,7 @@
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
                 <div class="form-group">
                   <label class="form-label" for="cfgProfileName">通道显示名称</label>
-                  <input type="text" class="field-input" id="cfgProfileName" placeholder="留空自动生成">
+                  <input type="text" class="field-input" id="cfgProfileName" placeholder="留空自动生成" autocomplete="off">
                 </div>
                 <div class="form-group">
                   <label class="form-label" for="cfgContextProfile">上下文策略</label>
@@ -4923,7 +4923,7 @@
       <div class="modal-body">
         <div class="form-group">
           <label class="form-label" for="manualFolderInput">本地文件夹绝对路径</label>
-          <input type="text" class="field-input" id="manualFolderInput" placeholder="如 /Users/name/Documents/知识库 或 D:\知识库">
+          <input type="text" class="field-input" id="manualFolderInput" placeholder="如 /Users/name/Documents/知识库 或 D:\知识库" autocomplete="off">
           <span class="form-hint">只读扫描文档建立本地索引，绝不修改你的原始文件。</span>
         </div>
       </div>
@@ -4952,7 +4952,7 @@
           </div>
           <div id="exportLocalPathBox" style="display:flex;flex-direction:column;gap:7px">
             <div class="export-dir-row">
-              <input type="text" class="field-input" id="exportTargetDirInput" placeholder="选择或输入本机保存文件夹（自动记住上次路径）">
+              <input type="text" class="field-input" id="exportTargetDirInput" placeholder="选择或输入本机保存文件夹（自动记住上次路径）" autocomplete="off">
               <button type="button" class="btn btn-sm" id="btnPickExportDir">选择文件夹...</button>
             </div>
             <div class="export-quick-dirs" id="exportQuickDirsRow"></div>
@@ -6038,6 +6038,7 @@
         const method = options.method || "GET";
         const controller = new AbortController();
         const ms = method === "GET" ? 20000 : url === "/api/search" ? 60000 :
+          (url === "/api/pick_folder" || url === "/api/export/pick_dir") ? 360000 :
           /^(\/api\/(tasks|notes|chats|search\/history))/.test(url) ? 30000 : 300000;
         const timer = setTimeout(() => controller.abort(), ms);
         let resp, data;
@@ -11004,8 +11005,11 @@
           if (!ev.target.closest("#noteComposerBox")) collapseNoteComposer(false);
         });
 
+        let pickingFolder = false;
         $("btnPickFolder").addEventListener("click", async () => {
           closeImportMenu();
+          if (pickingFolder) return showToast("系统文件夹选择器已打开，请先完成当前选择");
+          pickingFolder = true;
           try {
             const res = await apiJson("/api/pick_folder", { method: "POST" });
             if (res.status === "ok" && res.path) {
@@ -11016,6 +11020,8 @@
             }
           } catch (err) {
             showToast(err.message, "error");
+          } finally {
+            pickingFolder = false;
           }
         });
 
@@ -11643,6 +11649,8 @@
           renderExportQuickDirs();
         });
         $("btnPickExportDir").addEventListener("click", async () => {
+          if (pickingFolder) return showToast("系统文件夹选择器已打开，请先完成当前选择");
+          pickingFolder = true;
           try {
             const res = await apiJson("/api/export/pick_dir", { method: "POST" });
             if (res.ok && res.path) {
@@ -11655,6 +11663,8 @@
             }
           } catch (err) {
             showToast(err.message, "error");
+          } finally {
+            pickingFolder = false;
           }
         });
         $("btnOpenExportedLocation").addEventListener("click", () => {

@@ -425,6 +425,19 @@ def _detach_launch_lock() -> Iterator[None]:
                 pass
 
 
+_DETACHED_STRIP_ENV_PREFIXES = ("ORCA_", "ANTIGRAVITY_")
+
+
+def _build_detached_env(base_env: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+    """剥离外部编排器/会话监管环境变量，防止宿主会话退出时误杀长期驻留的本地知识大脑服务。"""
+    source = os.environ if base_env is None else base_env
+    return {
+        k: v
+        for k, v in source.items()
+        if not k.startswith(_DETACHED_STRIP_ENV_PREFIXES)
+    }
+
+
 def spawn_detached_service(args: argparse.Namespace) -> subprocess.Popen:
     """在独立会话与零继承 FD 中启动后台服务进程，确保父启动器可立即退出。"""
     cmd = [sys.executable, str(Path(__file__).resolve())]
@@ -439,6 +452,7 @@ def spawn_detached_service(args: argparse.Namespace) -> subprocess.Popen:
 
     kwargs: Dict[str, Any] = {
         "cwd": BASE_DIR,
+        "env": _build_detached_env(),
         "stdin": subprocess.DEVNULL,
         "stdout": subprocess.DEVNULL,
         "stderr": subprocess.DEVNULL,

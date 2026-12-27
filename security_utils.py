@@ -180,14 +180,22 @@ def pick_folder_native(prompt: str = "请选择要接入知识大脑的文件夹
         if sys_name == "Darwin":
             script = f'POSIX path of (choose folder with prompt "{safe_prompt}")'
             res = subprocess.run(
-                ["osascript", "-e", script],
+                [
+                    "osascript",
+                    "-e",
+                    "tell current application to activate",
+                    "-e",
+                    script,
+                ],
                 capture_output=True,
                 text=True,
-                timeout=120,
+                timeout=300,
             )
             if res.returncode != 0:
                 if "-128" in (res.stderr or ""):
                     return False, "", "已取消选择文件夹"
+                if res.returncode < 0:
+                    return False, "", "目录选择器窗口已关闭，请重试"
                 return False, "", f"调起目录选择器失败：{res.stderr.strip() or '未知错误'}"
             chosen = res.stdout.strip().rstrip("/") or "/"
             return True, chosen, "已选择文件夹"
@@ -203,7 +211,7 @@ def pick_folder_native(prompt: str = "请选择要接入知识大脑的文件夹
                 ["powershell", "-NoProfile", "-STA", "-Command", ps_code],
                 capture_output=True,
                 text=True,
-                timeout=120,
+                timeout=300,
             )
             chosen = res.stdout.strip()
             if not chosen:

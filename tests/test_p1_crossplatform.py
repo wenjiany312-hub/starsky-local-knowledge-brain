@@ -392,6 +392,20 @@ def test_macos_launchservices_repeated_open_never_hangs(tmp_path):
             assert runtime is not None
             if service_pid is None:
                 service_pid = int(runtime["pid"])
+                # 脱离后台进程绝不能继承宿主编排器监管环境变量（如 ORCA_PROVIDER_TREE），
+                # 否则宿主工作会话退出时可能误杀用户长期运行的服务进程。
+                ps_env = subprocess.run(
+                    ["ps", "eww", "-p", str(service_pid)],
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                )
+                assert "ORCA_PROVIDER_TREE=" not in ps_env.stdout, (
+                    f"Detached service leaked ORCA_PROVIDER_TREE:\n{ps_env.stdout}"
+                )
+                assert "ANTIGRAVITY_AGENT=" not in ps_env.stdout, (
+                    f"Detached service leaked ANTIGRAVITY_AGENT:\n{ps_env.stdout}"
+                )
             else:
                 assert int(runtime["pid"]) == service_pid, "Repeated open must reuse the same service PID"
 
@@ -611,3 +625,68 @@ def test_other_version_does_not_reuse_or_replace_runtime(tmp_path, monkeypatch):
     with pytest.raises(launcher_service.VersionConflict, match="停止本地服务"):
         launcher_service.find_existing_healthy_instance(runtime)
     assert runtime.read_bytes() == before
+
+
+def test_build_detached_env_strips_orchestrator_vars():
+    sample = {
+        "PATH": "/usr/bin:/bin",
+        "HOME": "/tmp/starsky-home",
+        "STARSKY_DATA_DIR": "/tmp/starsky",
+        "ORCA_PROVIDER_TREE": "deadbeef1234",
+        "ORCA_AGENT_SESSION_ID": "sess-1",
+        "ANTIGRAVITY_AGENT": "1",
+        "ANTIGRAVITY_CONVERSATION_ID": "conv-1",
+    }
+    cleaned = launcher_service._build_detached_env(sample)
+    assert cleaned == {
+        "PATH": "/usr/bin:/bin",
+        "HOME": "/tmp/starsky-home",
+        "STARSKY_DATA_DIR": "/tmp/starsky",
+    }
+
+
+def test_pick_folder_native_macos_activates_and_handles_cancel_or_signal(monkeypatch):
+    import security_utils
+
+    calls = []
+    monkeypatch.setattr(security_utils.platform, "system", lambda: "Darwin")
+
+    def fake_run(cmd, **kwargs):
+        calls.append((cmd, kwargs))
+        return subprocess.CompletedProcess(cmd, 0, stdout="/tmp/starsky-docs/\n", stderr="")
+
+    monkeypatch.setattr(security_utils.subprocess, "run", fake_run)
+    ok, chosen, msg = security_utils.pick_folder_native("选择资料目录")
+    assert ok is True
+    assert chosen == "/tmp/starsky-docs"
+    assert msg == "已选择文件夹"
+    assert calls[0][0][:4] == ["osascript", "-e", "tell current application to activate", "-e"]
+    assert calls[0][1]["timeout"] == 300
+
+    # 用户取消 (-128)
+    monkeypatch.setattr(
+        security_utils.subprocess,
+        "run",
+        lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1, stdout="", stderr="execution error: User canceled. (-128)"),
+    )
+    ok, chosen, msg = security_utils.pick_folder_native()
+    assert (ok, chosen, msg) == (False, "", "已取消选择文件夹")
+
+    # 进程被外部信号关闭 (returncode < 0)
+    monkeypatch.setattr(
+        security_utils.subprocess,
+        "run",
+        lambda cmd, **kw: subprocess.CompletedProcess(cmd, -15, stdout="", stderr=""),
+    )
+    ok, chosen, msg = security_utils.pick_folder_native()
+    assert (ok, chosen, msg) == (False, "", "目录选择器窗口已关闭，请重试")
+
+
+def test_index_html_autofill_and_pick_folder_timeout_guards():
+    html = (REPO_ROOT / "index.html").read_text(encoding="utf-8")
+    assert 'id="noteSearchInput" placeholder="搜索便签标题、正文或标签..." autocomplete="off"' in html
+    assert 'id="historySearchInput" placeholder="筛选历史检索词或分类..." autocomplete="off"' in html
+    assert 'id="cfgApiBase" placeholder="https://api.deepseek.com/v1" autocomplete="off"' in html
+    assert 'id="cfgApiKey" placeholder="留空表示保持原有密钥" autocomplete="new-password"' in html
+    assert '(url === "/api/pick_folder" || url === "/api/export/pick_dir") ? 360000' in html
+    assert "let pickingFolder = false;" in html
