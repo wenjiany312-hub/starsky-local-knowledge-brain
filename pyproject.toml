@@ -1,6 +1,6 @@
 [project]
 name = "starsky-local-knowledge-brain"
-version = "0.7.0"
+version = "0.7.1"
 description = "星空本地知识大脑 — 本地优先的跨平台私有文档直搜、便签沉淀与可控 AI 整理工作台（内置标准本地 MCP Server）"
 readme = "README.md"
 requires-python = ">=3.11,<3.14"

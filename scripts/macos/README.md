@@ -31,7 +31,7 @@ set -euo pipefail
 OUT="$(mktemp -d /tmp/Starsky-signed.XXXXXXXX)/release"
 python3.12 scripts/macos/build.py "$OUT" --identity "$SIGN_IDENTITY"
 APP="$OUT/image/星空知识大脑.app"
-DMG="$OUT/Starsky-Knowledge-Brain-macOS-arm64-0.7.0.dmg"
+DMG="$OUT/Starsky-Knowledge-Brain-macOS-arm64-0.7.1.dmg"
 codesign --display --verbose=4 "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
 codesign --verify --strict --verbose=2 "$DMG"

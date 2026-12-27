@@ -24,7 +24,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlparse, urlunparse
 from functools import wraps
 
-APP_VERSION = "0.7.0"  # Version also declared in pyproject.toml
+APP_VERSION = "0.7.1"  # Version also declared in pyproject.toml
 REPO_ROOT = Path(__file__).resolve().parent
 
 _URL_CRED_RE = re.compile(r"(https?://)([^/\s@]+)@", re.IGNORECASE)

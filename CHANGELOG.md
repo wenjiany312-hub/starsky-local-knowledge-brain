@@ -1,5 +1,13 @@
 # 变更日志 (CHANGELOG)
 
+## [v0.7.1] - 2026-12-26
+
+- 修复 macOS 原生 Bash 3.2 在 `set -u` 下运行 `install-macos.command` 时因空数组展开导致安装中途报错中断的问题，确保步骤 4/5 完整执行并刷新桌面入口指向新版本目录。
+- 同步 `scripts/build_macos_app.py` 中 `Info.plist` 的 `CFBundleShortVersionString` / `CFBundleVersion` 与 `APP_VERSION` 一致（`0.7.1`），并保留系统下载来源与隔离属性。
+- 强化 `launcher_service.py` 跨版本启动保护：检测到同一资料目录正由其他版本服务占用时，不再静默复用旧版服务或覆盖 `runtime.json`，而是明确提示用户先在原窗口停止本地服务后再启动新版。
+- 新增 `scripts/macos/` 原生 Swift 启动器与 DMG 候选构建脚本（供后续签名公证路线使用，本版公开下载仍使用已验证的脚本安装包）。
+- 同步更新 Windows 离线恢复辅助包，支持受支持的 v0.6.0–v0.6.2 Windows Git 安装升级至 v0.7.0 / v0.7.1。
+
 ## [v0.7.0] - 2026-12-26
 
 - 全面升级为「曜石星穹 · 双态悬浮岛工作台」旗舰 UI（Linear / Raycast × LobeChat 精工架构），支持顶栏一键切换「星穹暗夜」与「暖曜昼白」双态主题并持久化，外层环境壳层托起三栏圆角悬浮岛，配 1px 顶部微光高光描边（Specular Rim Light）。
