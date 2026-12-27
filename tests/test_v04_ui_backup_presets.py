@@ -524,13 +524,13 @@ console.log("ALL_OK");
 def test_ui_help_notion_guardrails_version_and_audit():
     html_text = (REPO_ROOT / "index.html").read_text(encoding="utf-8")
 
-    # Notion warm-paper 浅色/深色关键色板
-    assert "#FBFBF9" in html_text
-    assert "#F7F6F3" in html_text
-    assert "#EAE8E3" in html_text
-    assert "#2F2E2B" in html_text
-    assert "#191919" in html_text
-    assert "#202020" in html_text
+    # v0.7.0 曜石星穹双态（星穹暗夜 + 暖曜昼白）核心色板
+    assert "#090A0F" in html_text
+    assert "#10131C" in html_text
+    assert "#171B26" in html_text
+    assert "#ECEAE4" in html_text
+    assert "#FCFBF8" in html_text
+    assert "#F4F2EC" in html_text
 
     # 移除笨重虚线拖拽上传盒，改为紧凑导入菜单与全窗拖拽层
     assert 'id="uploadDropzone"' not in html_text
@@ -556,10 +556,10 @@ def test_ui_help_notion_guardrails_version_and_audit():
     assert "云端数据边界与计费说明" in html_text
     assert 'id="backupPanel"' in html_text
 
-    # 版本号 0.6.2 同步 + 审计 0 违规
-    assert updater.APP_VERSION == "0.6.2"
-    assert 'version = "0.6.2"' in (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert "[v0.6.2]" in (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    # 版本号 0.7.0 同步 + 审计 0 违规
+    assert updater.APP_VERSION == "0.7.0"
+    assert 'version = "0.7.0"' in (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert "[v0.7.0]" in (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
 
     audit = pre_release_audit.run_audit(REPO_ROOT)
     assert audit["ok"] is True, f"Audit violations: {audit['violations']}"

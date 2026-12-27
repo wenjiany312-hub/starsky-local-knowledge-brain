@@ -1,12 +1,23 @@
-"""External offline rescue for an existing Starsky 0.6.0 Git installation."""
+"""External offline rescue for an existing Starsky 0.6.0-0.6.2 Git installation."""
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 
-OLD = {"4250131ea900c35524e77ac730c6b828dffa01ad", "3bd062ad5a13848feb2dda489a61243e5bb17009"}
-TARGETS = {"350d57e62df3ae21a9b494953430e126dddda07e", "@PATCH_SHA@"}
+OLD = {
+    "4250131ea900c35524e77ac730c6b828dffa01ad",  # v0.6.0
+    "3bd062ad5a13848feb2dda489a61243e5bb17009",  # v0.6.0
+    "350d57e62df3ae21a9b494953430e126dddda07e",  # v0.6.1
+    "31e116eb08d7ebcfaee3d0707e61f8f2e0582267",  # v0.6.2
+    "9f506c6e8097420afa20d319c710e793e8ea7fd0",  # v0.6.2
+}
+TARGETS = {
+    "350d57e62df3ae21a9b494953430e126dddda07e",  # v0.6.1
+    "31e116eb08d7ebcfaee3d0707e61f8f2e0582267",  # v0.6.2
+    "9f506c6e8097420afa20d319c710e793e8ea7fd0",  # v0.6.2
+    "@PATCH_SHA@",                                # v0.7.0
+}
 ORIGINS = {prefix + "wenjiany312-hub/starsky-local-knowledge-brain" + suffix
            for prefix in ("https://github.com/", "git@github.com:", "ssh://git@github.com/")
            for suffix in ("", ".git")}
@@ -52,9 +63,9 @@ def recover(path):
         run(uv, "--no-config", "sync", "--offline", "--frozen", "--no-python-downloads")
 
     before = verify()
-    require(before in OLD, "仅支持指定的 v0.6.0 安装。")
+    require(before in OLD, "仅支持指定的 v0.6.0 / v0.6.1 / v0.6.2 安装。")
     target = g("rev-parse", "--verify", "refs/remotes/origin/main")
-    require(target in TARGETS and g("cat-file", "-t", target) == "commit", "没有匹配的已缓存版本，请先检查更新。")
+    require(target in TARGETS and target != before and g("cat-file", "-t", target) == "commit", "没有匹配的已缓存版本，请先检查更新。")
     g("merge-base", "--is-ancestor", before, target)
     require(verify() == before, "本地状态变化。")
     g("merge", "--ff-only", "--no-overwrite-ignore", target)

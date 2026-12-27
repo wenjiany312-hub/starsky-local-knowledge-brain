@@ -28,7 +28,8 @@ def test_external_rescue(tmp_path, patch, monkeypatch):
     head = command(ROOT, "git", "rev-parse", "HEAD")
     helper.write_text(helper.read_text(encoding="utf-8").replace("@PATCH_SHA@", head), encoding="utf-8")
     target = head if patch else PREVIOUS
-    old = sorted(recover.OLD)[int(patch)]
+    old = ("9f506c6e8097420afa20d319c710e793e8ea7fd0" if head != "9f506c6e8097420afa20d319c710e793e8ea7fd0" else "4250131ea900c35524e77ac730c6b828dffa01ad") if patch else "3bd062ad5a13848feb2dda489a61243e5bb17009"
+    assert old in recover.OLD
     command(tmp_path, "git", "clone", "--no-checkout", str(ROOT), str(install))
 
     def git(*args):
