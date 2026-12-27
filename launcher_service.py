@@ -33,6 +33,7 @@ if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
 import config_io
+from updater import APP_VERSION
 from app_paths import ensure_config_exists, get_log_file, get_runtime_file
 
 # 修复在 Windows pythonw 下 stdout/stderr 为 None 导致第三方库写入崩溃的问题
@@ -124,6 +125,10 @@ def pick_available_port(preferred_port: int, max_span: int = 100, host: str = "1
     raise RuntimeError(f"端口 从 {start} 起尝试 {max_span} 个均被占用，无法启动本地服务。")
 
 
+class VersionConflict(RuntimeError):
+    """同一资料目录已由其他版本占用，禁止并行写入。"""
+
+
 def probe_healthy_instance(url: str, timeout: float = 1.5, expected_pid: Optional[int] = None) -> bool:
     """检查目标 URL 是否为健康的星空本地知识大脑实例（优先毫秒级 /api/health，兼容旧版 /api/system_info）。"""
     base = url.rstrip("/")
@@ -133,12 +138,22 @@ def probe_healthy_instance(url: str, timeout: float = 1.5, expected_pid: Optiona
             if resp.status_code == 200:
                 data = resp.json()
                 if isinstance(data, dict) and data.get("ok") is True and data.get("app") == "starsky-knowledge-brain":
-                    return expected_pid is None or data.get("pid") == expected_pid
+                    if expected_pid is not None:
+                        if data.get("pid") != expected_pid:
+                            return False
+                        if data.get("version") and data["version"] != APP_VERSION:
+                            raise VersionConflict(
+                                f"另一个版本正在使用此资料目录。请在原窗口点击「停止本地服务」，"
+                                f"等待退出后再双击 v{APP_VERSION} 的桌面入口。"
+                            )
+                    return True
             if resp.status_code == 404:
                 resp2 = client.get(base + "/api/system_info")
                 if resp2.status_code == 200:
                     data2 = resp2.json()
                     return isinstance(data2, dict) and "ai_model" in data2 and "boundary" in data2
+    except VersionConflict:
+        raise
     except Exception:
         return False
     return False
@@ -443,6 +458,10 @@ if __name__ == "__main__":
         raise SystemExit(main())
     except SystemExit:
         raise
+    except VersionConflict as exc:
+        log(str(exc))
+        notify_failure(str(exc))
+        raise SystemExit(1)
     except Exception:
         tb = traceback.format_exc()
         log(f"CRASH: {tb}")

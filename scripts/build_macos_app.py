@@ -1,7 +1,7 @@
 """在 macOS 本机现场组装原生 `星空知识大脑.app` Bundle 与可选桌面图标。
 
 特点：
-- 本机现场生成，天然不含 com.apple.quarantine 隔离属性，双击不触发 Gatekeeper 拦截。
+- 保留系统的下载来源和隔离属性。
 - 支持 --apps-dir / --desktop-dir / --data-dir 沙盒覆盖，绝不污染真实系统目录。
 - 生成后自动调用 `plutil -lint` 校验 Info.plist 合法性。
 """
@@ -10,7 +10,6 @@ from __future__ import annotations
 import argparse
 import os
 import plistlib
-import platform
 import shlex
 import shutil
 import stat
@@ -22,6 +21,9 @@ from typing import Dict, Optional
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
+
+
+from updater import APP_VERSION
 
 
 def build_macos_app(
@@ -72,8 +74,8 @@ def build_macos_app(
         "CFBundleInfoDictionaryVersion": "6.0",
         "CFBundleName": app_name,
         "CFBundlePackageType": "APPL",
-        "CFBundleShortVersionString": "0.2.0",
-        "CFBundleVersion": "2026.1",
+        "CFBundleShortVersionString": APP_VERSION,
+        "CFBundleVersion": APP_VERSION,
         "LSMinimumSystemVersion": "12.0",
         "LSUIElement": False,
         "NSHighResolutionCapable": True,
@@ -124,11 +126,7 @@ def build_macos_app(
     launcher_path.write_text(launcher_script, encoding="utf-8")
     launcher_path.chmod(launcher_path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
-    # 4. 确保无 quarantine 属性
-    if platform.system() == "Darwin" and shutil.which("xattr"):
-        subprocess.run(["xattr", "-dr", "com.apple.quarantine", str(bundle_path)], capture_output=True)
-
-    # 5. 可选创建桌面图标（软链至 .app Bundle）
+    # 4. 可选创建桌面图标（软链至 .app Bundle）
     desktop_link_str = ""
     if create_desktop_icon:
         target_desktop = Path(desktop_dir).expanduser().resolve() if desktop_dir else (Path.home() / "Desktop")

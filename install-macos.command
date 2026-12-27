@@ -85,13 +85,14 @@ fi
 # 3. 可选预下载本地语义向量模型（hf-mirror 优先，官方源自动回落）
 if [ "$SKIP_MODEL" -eq 0 ]; then
   echo "[3/5] 正在预载本地向量模型 BAAI/bge-small-zh-v1.5（约 90MB，可用 --skip-model 跳过）..."
-  MODEL_ENV=()
+  # macOS Bash 3.2 在 set -u 下无法展开空数组。
+  MODEL_ENV=(env)
   if [ -n "$DATA_DIR" ]; then
     MODEL_ENV+=("STARSKY_DATA_DIR=$DATA_DIR")
   fi
-  if ! env "${MODEL_ENV[@]}" HF_ENDPOINT="https://hf-mirror.com" "$PY_BIN" "$SCRIPT_DIR/prefetch_model.py"; then
+  if ! "${MODEL_ENV[@]}" HF_ENDPOINT="https://hf-mirror.com" "$PY_BIN" "$SCRIPT_DIR/prefetch_model.py"; then
     echo "[提示] 国内镜像预载未完成，尝试官方源回落..."
-    env "${MODEL_ENV[@]}" HF_ENDPOINT="https://huggingface.co" "$PY_BIN" "$SCRIPT_DIR/prefetch_model.py" || \
+    "${MODEL_ENV[@]}" HF_ENDPOINT="https://huggingface.co" "$PY_BIN" "$SCRIPT_DIR/prefetch_model.py" || \
       echo "[提示] 向量模型暂未预载，不影响纯本地 SQLite FTS5 极速直搜，可稍后重试。"
   fi
 else

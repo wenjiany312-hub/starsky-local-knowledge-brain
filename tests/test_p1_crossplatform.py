@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import platform
+import plistlib
 import socket
 import subprocess
 import sys
@@ -191,6 +192,7 @@ def test_build_icons_and_macos_app_bundle_in_sandbox(tmp_path):
 
     assert bundle.is_dir()
     assert plist.is_file()
+    assert plistlib.loads(plist.read_bytes())["CFBundleShortVersionString"] == launcher_service.APP_VERSION
     assert launcher.is_file() and os.access(launcher, os.X_OK)
     assert (bundle / "Contents" / "Resources" / "brain.icns").read_bytes()[:4] == b"icns"
     assert desktop_link.is_symlink()
@@ -424,3 +426,45 @@ def test_high_ports_preserve_requested_start_and_wrap(monkeypatch):
     assert launcher_service.pick_available_port(65534, 3) == 1024
     with pytest.raises(RuntimeError):
         launcher_service.pick_available_port(65534, 2)
+
+
+@pytest.mark.skipif(platform.system() != "Darwin", reason="macOS system Bash")
+def test_default_macos_prefetch_without_data_override(tmp_path):
+    # Run the actual default model step without contacting a model host.
+    root = tmp_path / "fresh"
+    python = root / ".venv/bin/python"
+    python.parent.mkdir(parents=True)
+    python.symlink_to(sys.executable)
+    installer = root / "install-macos.command"
+    installer.write_bytes((REPO_ROOT / installer.name).read_bytes())
+    (root / "prefetch_model.py").write_text(
+        "from pathlib import Path\nPath('attempted').touch()\nraise SystemExit(2)\n"
+    )
+    (root / "scripts").mkdir()
+    for filename in ("scripts/build_icons.py", "scripts/build_macos_app.py", "doctor.py"):
+        (root / filename).write_text("pass\n")
+    env = dict(os.environ, HOME=str(tmp_path))
+    env.pop("STARSKY_DATA_DIR", None)
+    result = subprocess.run(
+        ["/bin/bash", str(installer), "--skip-sync", "--non-interactive"],
+        cwd=root, env=env, capture_output=True, text=True, timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
+    assert (root / "attempted").exists() and "[5/5]" in result.stdout
+
+
+def test_other_version_does_not_reuse_or_replace_runtime(tmp_path, monkeypatch):
+    runtime = tmp_path / "runtime.json"
+    pid = os.getpid()
+    launcher_service.write_runtime_info(pid, 18765, "http://127.0.0.1:18765", runtime)
+    before = runtime.read_bytes()
+
+    def health(self, url):
+        return httpx.Response(200, json={
+            "ok": True, "app": "starsky-knowledge-brain", "pid": pid, "version": "0.6.2",
+        })
+
+    monkeypatch.setattr(httpx.Client, "get", health)
+    with pytest.raises(launcher_service.VersionConflict, match="停止本地服务"):
+        launcher_service.find_existing_healthy_instance(runtime)
+    assert runtime.read_bytes() == before
