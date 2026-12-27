@@ -192,8 +192,11 @@ def test_build_icons_and_macos_app_bundle_in_sandbox(tmp_path):
 
     assert bundle.is_dir()
     assert plist.is_file()
-    assert plistlib.loads(plist.read_bytes())["CFBundleShortVersionString"] == launcher_service.APP_VERSION
+    plist_info = plistlib.loads(plist.read_bytes())
+    assert plist_info["CFBundleShortVersionString"] == launcher_service.APP_VERSION
+    assert plist_info["LSUIElement"] is True
     assert launcher.is_file() and os.access(launcher, os.X_OK)
+    assert "--detach" in launcher.read_text(encoding="utf-8")
     assert (bundle / "Contents" / "Resources" / "brain.icns").read_bytes()[:4] == b"icns"
     assert desktop_link.is_symlink()
     assert desktop_link.resolve() == bundle.resolve()
@@ -247,7 +250,15 @@ def test_sandbox_macos_app_launcher_e2e_single_instance_and_shutdown(tmp_path):
         stderr=subprocess.PIPE,
     )
 
+    orig_pid = None
     try:
+        # 0. .app launcher 默认走 --detach 模式，必须在交接后台服务后迅速退出 0，绝不滞留 LaunchServices
+        launcher_exit = proc.wait(timeout=15)
+        assert launcher_exit == 0, (
+            f"Launcher exited with {launcher_exit}: "
+            f"{proc.stderr.read().decode('utf-8', errors='ignore')}"
+        )
+
         # 1. 等待 runtime.json 生成且 /api/system_info 返回 200
         runtime = None
         client = httpx.Client(trust_env=False, timeout=2.0)
@@ -264,14 +275,14 @@ def test_sandbox_macos_app_launcher_e2e_single_instance_and_shutdown(tmp_path):
                             pass
                 time.sleep(0.2)
             else:
-                stderr_out = proc.stderr.read().decode("utf-8", errors="ignore") if proc.poll() is not None else ""
-                raise AssertionError(f"Sandbox launcher did not become ready. poll={proc.poll()} stderr={stderr_out}")
+                raise AssertionError("Detached sandbox service did not become ready in time")
 
             assert runtime is not None
             actual_port = int(runtime["port"])
             orig_pid = int(runtime["pid"])
             assert actual_port != blocked_port, "Should have fallen back past occupied port"
-            assert orig_pid == proc.pid
+            assert orig_pid != proc.pid, "Service must run detached from the short-lived .app launcher"
+            assert launcher_service.is_pid_alive(orig_pid)
 
             # 2. 二次运行同一个 .app launcher：应直接复用已有健康实例并迅速退出，不重复起进程
             second = subprocess.run(
@@ -292,9 +303,10 @@ def test_sandbox_macos_app_launcher_e2e_single_instance_and_shutdown(tmp_path):
         finally:
             client.close()
 
-        exit_code = proc.wait(timeout=8)
-        assert exit_code in (0, -15, 143)
-        time.sleep(0.2)
+        for _ in range(40):
+            if not launcher_service.is_pid_alive(orig_pid):
+                break
+            time.sleep(0.2)
         assert not launcher_service.is_pid_alive(orig_pid)
         assert not rt_file.exists(), "runtime.json should be cleaned up on shutdown"
     finally:
@@ -305,6 +317,137 @@ def test_sandbox_macos_app_launcher_e2e_single_instance_and_shutdown(tmp_path):
                 proc.wait(timeout=5)
             except Exception:
                 proc.kill()
+        if orig_pid and launcher_service.is_pid_alive(orig_pid):
+            try:
+                os.kill(orig_pid, 15)
+            except OSError:
+                pass
+
+
+def test_parse_args_ignores_macos_psn_and_supports_detach():
+    args = launcher_service.parse_args(["-psn_0_1234567", "--detach", "--no-browser", "--port", "18765"])
+    assert args.detach is True
+    assert args.foreground is False
+    assert args.no_browser is True
+    assert args.port == 18765
+
+
+@pytest.mark.skipif(platform.system() != "Darwin", reason="macOS LaunchServices open regression test")
+def test_macos_launchservices_repeated_open_never_hangs(tmp_path):
+    """通过真实 macOS `open -W`（LaunchServices）连续三次拉起沙盒 .app，验证永不触发 not responding。"""
+    apps_dir = tmp_path / "Apps"
+    desktop_dir = tmp_path / "Desktop"
+    data_dir = tmp_path / "Data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    test_bundle_id = f"com.starsky.local-knowledge-brain.test.{os.getpid()}.{int(time.time())}"
+
+    # 找一个空闲高位端口
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        test_port = s.getsockname()[1]
+
+    app_res = build_macos_app(
+        project_dir=REPO_ROOT,
+        apps_dir=apps_dir,
+        desktop_dir=desktop_dir,
+        create_desktop_icon=True,
+        data_dir=data_dir,
+        app_name="星空知识大脑沙盒回归",
+        icon_icns=REPO_ROOT / "assets" / "brain.icns",
+        bundle_id=test_bundle_id,
+    )
+    desktop_link = Path(app_res["desktop_link"])
+    rt_file = data_dir / "runtime.json"
+    service_pid = None
+
+    try:
+        # 连续 3 次经由 LaunchServices (`open -W`) 打开桌面软链：冷启动 + 2 次热重开
+        for attempt in range(1, 4):
+            res = subprocess.run(
+                ["open", "-W", str(desktop_link), "--args", "--no-browser", "--port", str(test_port)],
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+            assert res.returncode == 0, f"Launch #{attempt} via open failed: {res.stderr}"
+
+            # 等待后台服务健康就绪
+            runtime = None
+            with httpx.Client(trust_env=False, timeout=2.0) as client:
+                for _ in range(50):
+                    if rt_file.exists():
+                        runtime = launcher_service.read_runtime_info(rt_file)
+                        if runtime and runtime.get("url"):
+                            try:
+                                hr = client.get(runtime["url"].rstrip("/") + "/api/health")
+                                if hr.status_code == 200 and hr.json().get("ok") is True:
+                                    assert hr.json().get("version") == launcher_service.APP_VERSION
+                                    break
+                            except Exception:
+                                pass
+                    time.sleep(0.2)
+                else:
+                    raise AssertionError(f"Detached service not healthy after open #{attempt}")
+
+            assert runtime is not None
+            if service_pid is None:
+                service_pid = int(runtime["pid"])
+            else:
+                assert int(runtime["pid"]) == service_pid, "Repeated open must reuse the same service PID"
+
+            # 确认 LaunchServices 与 launchctl 中都没有滞留活着的 .app 进程
+            lc_list = subprocess.run(
+                ["launchctl", "list"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            assert test_bundle_id not in lc_list.stdout, (
+                f"Lingering launchctl app job after open #{attempt}"
+            )
+            ls_list = subprocess.run(
+                ["lsappinfo", "list"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            assert f"pid = {service_pid} " not in ls_list.stdout, (
+                f"Detached service PID {service_pid} must not remain registered in LaunchServices"
+            )
+            if test_bundle_id in ls_list.stdout:
+                idx = ls_list.stdout.index(test_bundle_id)
+                chunk = ls_list.stdout[idx : idx + 500]
+                for ln in chunk.splitlines():
+                    if "pid = " in ln:
+                        ls_pid = int(ln.split("pid = ", 1)[1].split()[0])
+                        assert not launcher_service.is_pid_alive(ls_pid), (
+                            f"Lingering live .app launcher PID {ls_pid} in LaunchServices after open #{attempt}"
+                        )
+                        break
+
+        # 确认第 2、3 次通过 LaunchServices 打开时都真实重新执行了 launcher 并复用了后台服务
+        debug_log = (data_dir / "launcher_debug.log").read_text(encoding="utf-8")
+        assert debug_log.count("Reusing existing healthy instance") >= 2, (
+            f"Expected repeated LaunchServices opens to re-invoke launcher and reuse instance:\n{debug_log}"
+        )
+
+        # 收尾：优雅停止沙盒后台服务
+        assert runtime is not None
+        with httpx.Client(trust_env=False, timeout=2.0) as client:
+            shut = client.post(runtime["url"].rstrip("/") + "/api/shutdown")
+            assert shut.status_code == 200
+        for _ in range(40):
+            if service_pid and not launcher_service.is_pid_alive(service_pid):
+                break
+            time.sleep(0.2)
+        assert service_pid and not launcher_service.is_pid_alive(service_pid)
+        assert not rt_file.exists()
+    finally:
+        if service_pid and launcher_service.is_pid_alive(service_pid):
+            try:
+                os.kill(service_pid, 15)
+            except OSError:
+                pass
 
 
 # ==============================================================================

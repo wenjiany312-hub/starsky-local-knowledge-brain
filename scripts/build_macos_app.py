@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import platform
 import plistlib
 import shlex
 import shutil
@@ -34,6 +35,7 @@ def build_macos_app(
     data_dir: Optional[Path] = None,
     app_name: str = "星空知识大脑",
     icon_icns: Optional[Path] = None,
+    bundle_id: str = "com.starsky.local-knowledge-brain",
 ) -> Dict[str, str]:
     project_dir = Path(project_dir).resolve()
     target_apps_dir = Path(apps_dir).expanduser().resolve() if apps_dir else (Path.home() / "Applications")
@@ -65,19 +67,21 @@ def build_macos_app(
     resources_dir.mkdir(parents=True, exist_ok=True)
 
     # 1. Info.plist
+    # 使用 LSUIElement=True 搭配 launcher_service.py --detach，确保 .app 在拉起独立后台服务或
+    # 复用已有实例后立即退出，绝不在 LaunchServices 中遗留无 Cocoa 事件循环的僵死前台进程。
     plist_data = {
         "CFBundleDevelopmentRegion": "zh_CN",
         "CFBundleDisplayName": app_name,
         "CFBundleExecutable": "launcher",
         "CFBundleIconFile": "brain",
-        "CFBundleIdentifier": "com.starsky.local-knowledge-brain",
+        "CFBundleIdentifier": bundle_id,
         "CFBundleInfoDictionaryVersion": "6.0",
         "CFBundleName": app_name,
         "CFBundlePackageType": "APPL",
         "CFBundleShortVersionString": APP_VERSION,
         "CFBundleVersion": APP_VERSION,
         "LSMinimumSystemVersion": "12.0",
-        "LSUIElement": False,
+        "LSUIElement": True,
         "NSHighResolutionCapable": True,
     }
     plist_path = contents_dir / "Info.plist"
@@ -120,11 +124,20 @@ def build_macos_app(
         "  fi\n"
         "  exit 1\n"
         "fi\n"
-        'exec "$PY_BIN" "$PROJECT_DIR/launcher_service.py" "$@"\n'
+        'exec "$PY_BIN" "$PROJECT_DIR/launcher_service.py" --detach "$@"\n'
     )
     launcher_path = macos_dir / "launcher"
     launcher_path.write_text(launcher_script, encoding="utf-8")
     launcher_path.chmod(launcher_path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+
+    # 3.5 真实安装目录刷新 LaunchServices 缓存，确保系统立刻识别更新后的 LSUIElement 与版本号
+    if apps_dir is None and platform.system() == "Darwin":
+        lsregister = Path(
+            "/System/Library/Frameworks/CoreServices.framework/Frameworks/"
+            "LaunchServices.framework/Support/lsregister"
+        )
+        if lsregister.is_file():
+            subprocess.run([str(lsregister), "-f", str(bundle_path)], capture_output=True)
 
     # 4. 可选创建桌面图标（软链至 .app Bundle）
     desktop_link_str = ""

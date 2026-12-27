@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import atexit
+from contextlib import contextmanager
 import json
 import os
 import platform
@@ -24,7 +25,12 @@ import time
 import traceback
 import webbrowser
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Iterator, Optional
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - Windows
+    fcntl = None  # type: ignore[assignment]
 
 import httpx
 
@@ -34,7 +40,7 @@ if BASE_DIR not in sys.path:
 
 import config_io
 from updater import APP_VERSION
-from app_paths import ensure_config_exists, get_log_file, get_runtime_file
+from app_paths import ensure_config_exists, get_data_dir, get_log_file, get_runtime_file
 
 # 修复在 Windows pythonw 下 stdout/stderr 为 None 导致第三方库写入崩溃的问题
 if sys.stdout is None:
@@ -372,7 +378,81 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument("--check-ready", action="store_true", help="检查是否已有健康服务在运行（退出码 0/1）")
     parser.add_argument("--create-shortcut", action="store_true", help="仅在 Windows 上创建桌面快捷方式")
     parser.add_argument("--wait-pid", type=int, default=None, help="内部平滑自重启使用：等待旧进程退出并释放端口")
-    return parser.parse_args(argv)
+    parser.add_argument(
+        "--detach",
+        action="store_true",
+        help="后台脱离当前会话/FD 启动服务并立即退出（供 macOS .app 避免 LaunchServices 报无响应）",
+    )
+    parser.add_argument(
+        "--foreground",
+        action="store_true",
+        help="强制前台运行服务（覆盖 --detach，便于调试）",
+    )
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    cleaned_argv = [a for a in raw_argv if not str(a).startswith("-psn_")]
+    return parser.parse_args(cleaned_argv)
+
+
+@contextmanager
+def _detach_launch_lock() -> Iterator[None]:
+    """在 --detach 瞬间交接窗口内串行化重复双击，防止并发拉起双实例。"""
+    if fcntl is None:
+        yield
+        return
+    lock_file = None
+    try:
+        lock_path = get_data_dir() / ".launcher.lock"
+        lock_file = open(lock_path, "a+", encoding="utf-8")
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+    except OSError:
+        if lock_file is not None:
+            try:
+                lock_file.close()
+            except OSError:
+                pass
+            lock_file = None
+    try:
+        yield
+    finally:
+        if lock_file is not None:
+            try:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+            except OSError:
+                pass
+            try:
+                lock_file.close()
+            except OSError:
+                pass
+
+
+def spawn_detached_service(args: argparse.Namespace) -> subprocess.Popen:
+    """在独立会话与零继承 FD 中启动后台服务进程，确保父启动器可立即退出。"""
+    cmd = [sys.executable, str(Path(__file__).resolve())]
+    if args.no_browser:
+        cmd.append("--no-browser")
+    if args.port is not None:
+        cmd.extend(["--port", str(int(args.port))])
+    if args.data_dir:
+        cmd.extend(["--data-dir", str(args.data_dir)])
+    if args.wait_pid is not None:
+        cmd.extend(["--wait-pid", str(int(args.wait_pid))])
+
+    kwargs: Dict[str, Any] = {
+        "cwd": BASE_DIR,
+        "stdin": subprocess.DEVNULL,
+        "stdout": subprocess.DEVNULL,
+        "stderr": subprocess.DEVNULL,
+        "close_fds": True,
+    }
+    if platform.system() == "Windows":
+        kwargs["creationflags"] = (
+            int(getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            | int(getattr(subprocess, "DETACHED_PROCESS", 0))
+            | int(getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+        )
+    else:
+        kwargs["start_new_session"] = True
+    return subprocess.Popen(cmd, **kwargs)
 
 
 def main(argv=None) -> int:
@@ -403,6 +483,39 @@ def main(argv=None) -> int:
             if not is_pid_alive(args.wait_pid) and not is_port_in_use(wait_port):
                 break
             time.sleep(0.1)
+
+    # 0. macOS .app 脱离模式：复用已有实例或派发独立后台服务进程后立即退出，避免 LaunchServices 报无响应
+    if args.detach and not args.foreground:
+        existing_url: Optional[str] = None
+        child_rc: Optional[int] = None
+        with _detach_launch_lock():
+            existing = find_existing_healthy_instance()
+            if existing:
+                existing_url = str(existing["url"])
+                log(f"Reusing existing healthy instance at {existing_url} (PID {existing.get('pid')})")
+            else:
+                child = spawn_detached_service(args)
+                log(f"Spawned detached service PID={child.pid}, waiting briefly for handoff...")
+                rt_path = get_runtime_file()
+                deadline = time.time() + 3.0
+                while time.time() < deadline:
+                    rc = child.poll()
+                    if rc is not None:
+                        log(f"Detached service PID={child.pid} exited early with code {rc}")
+                        child_rc = int(rc)
+                        break
+                    info = read_runtime_info(rt_path)
+                    if info and int(info.get("pid") or 0) == child.pid:
+                        log(f"Detached handoff confirmed for PID={child.pid} on port {info.get('port')}")
+                        break
+                    time.sleep(0.05)
+                else:
+                    log(f"Detached service PID={child.pid} still starting in background, exiting launcher cleanly")
+        if existing_url is not None:
+            if not args.no_browser:
+                launch_browser(existing_url)
+            return 0
+        return 0 if child_rc is None else child_rc
 
     # 1. 单实例复用检查
     existing = find_existing_healthy_instance()
